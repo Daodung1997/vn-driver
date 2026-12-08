@@ -1,0 +1,29 @@
+name: vndrivez_core
+description: Shared Enterprise Core Kit for VnDriveZ Driver & Customer Flutter Apps (Auth, Biometrics, i18n VI/EN/JA, FlutterMap, Multilingual WS Chat)
+version: 0.1.0
+publish_to: "none"
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  dio: ^5.7.0
+  flutter_secure_storage: ^9.2.2
+  local_auth: ^2.3.0
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  geolocator: ^13.0.2
+  file_picker: ^8.1.2
+  web: ^1.1.0
+  web_socket_channel: ^3.0.1
+  intl: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0

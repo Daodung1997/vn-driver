@@ -1,0 +1,17 @@
+# /etc/systemd/system/vndrivez-api.service
+[Unit]
+Description=VnDriveZ Rust Axum Backend API & Realtime WS Hub
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/opt/vndrivez/backend-api
+EnvironmentFile=/opt/vndrivez/.env
+Environment=AUTO_MIGRATE_SEED=true
+ExecStart=/opt/vndrivez/backend-api/target/release/vndrivez-api
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

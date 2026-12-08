@@ -1,0 +1,26 @@
+name: passenger_app
+description: VnDriveZ Customer App (1-1 Executive, Sequential Shared Vehicle Slots 8-9h/9-10h, VIP Guest Booking, Live Map & Daily Km, Parked Watch, 1-Tap OT Approval, Multilingual Chat)
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  vndrivez_core:
+    path: ../../packages/vndrivez_core
+  latlong2: ^0.9.1
+  file_picker: ^8.1.2
+  intl: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

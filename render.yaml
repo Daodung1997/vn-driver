@@ -1,0 +1,25 @@
+# Render.com 1-Click Free Tier Blueprint (Rust API + WebSocket + Neon Lakebase Postgres + Neon Auth)
+services:
+  - type: web
+    name: vndrivez-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend-api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Copy DATABASE_URL from your local .env.local
+      - key: DATABASE_URL_UNPOOLED
+        sync: false # Copy DATABASE_URL_UNPOOLED from your local .env.local
+      - key: NEON_AUTH_BASE_URL
+        sync: false # Copy NEON_AUTH_BASE_URL from your local .env.local
+      - key: NEON_AUTH_JWKS_URL
+        sync: false # Copy NEON_AUTH_JWKS_URL from your local .env.local
+      - key: NEON_BRANCH
+        value: "production"
+      - key: AUTO_MIGRATE_SEED
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
