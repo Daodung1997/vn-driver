@@ -1,13 +1,13 @@
 # ==============================================================================
 # Multi-Stage Production Dockerfile for VnDriveZ Rust API (Render / Koyeb / VPS)
 # ==============================================================================
-FROM rust:1.85-bookworm AS builder
+FROM rust:1-bookworm AS builder
 WORKDIR /usr/src/app
 
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 
-RUN cargo build --release
+RUN cargo build --release --locked
 
 # Runtime Stage (~95MB slim image with TLS roots + SQL migrations/seed data)
 FROM debian:bookworm-slim
