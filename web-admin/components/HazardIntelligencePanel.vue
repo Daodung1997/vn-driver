@@ -436,10 +436,12 @@
               />
               <button
                 type="button"
+                :disabled="savingProviderCode === p.provider_code"
                 @click="saveProviderKey(p.provider_code)"
-                class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shrink-0 transition"
+                class="min-w-[132px] px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:pointer-events-none text-white font-bold text-xs shrink-0 inline-flex items-center justify-center gap-1.5 transition"
               >
-                {{ L.saveAndSyncBtn }}
+                <Loader2 v-if="savingProviderCode === p.provider_code" class="w-3.5 h-3.5 animate-spin" />
+                <span>{{ L.saveAndSyncBtn }}</span>
               </button>
             </div>
           </div>
@@ -449,49 +451,74 @@
 
     <!-- Modal 2: Dispatcher Pin New Hazard -->
     <UiModal v-model="showPinModal" :title="L.pinModalTitle" max-width="md">
-      <form @submit.prevent="submitPinHazard" class="space-y-3.5 text-xs">
+      <form @submit.prevent="submitPinHazard" novalidate class="space-y-3.5 text-xs">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">{{ L.colType }}</label>
-            <select v-model="pinForm.hazard_type" class="ui-input">
+          <UiField :label="L.colType" required :error="pinFv.errorOf('hazard_type')">
+            <select
+              v-model="pinForm.hazard_type"
+              @change="pinFv.touch('hazard_type')"
+              @focusout="pinFv.touch('hazard_type')"
+              :class="['ui-input', pinFv.hasError('hazard_type') ? 'ui-input-error' : '']"
+            >
               <option value="TRAFFIC_JAM">🚦 {{ L.typeJam }}</option>
               <option value="FLOODING">🌊 {{ L.typeFlood }}</option>
               <option value="NARROW_DIFFICULT">⚠️ {{ L.typeNarrow }}</option>
             </select>
-          </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Severity</label>
-            <select v-model="pinForm.severity" class="ui-input">
+          </UiField>
+          <UiField label="Severity" required :error="pinFv.errorOf('severity')">
+            <select
+              v-model="pinForm.severity"
+              @change="pinFv.touch('severity')"
+              @focusout="pinFv.touch('severity')"
+              :class="['ui-input', pinFv.hasError('severity') ? 'ui-input-error' : '']"
+            >
               <option value="HIGH">HIGH</option>
               <option value="WARNING">WARNING</option>
             </select>
-          </div>
+          </UiField>
         </div>
 
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">{{ L.colCorridor }} *</label>
+        <UiField :label="L.colCorridor" required :error="pinFv.errorOf('title')">
           <input
             v-model="pinForm.title"
-            required
+            @focusout="pinFv.touch('title')"
+            @keydown.enter="pinFv.onEnter('title', $event, submitPinHazard)"
             placeholder="VD: Ngập cục bộ Ngã tư Thái Hà – Chùa Bộc"
-            class="ui-input"
+            :class="['ui-input', pinFv.hasError('title') ? 'ui-input-error' : '']"
           />
-        </div>
+        </UiField>
 
         <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Latitude</label>
-            <input v-model.number="pinForm.lat" type="number" step="0.0001" required class="ui-input font-mono" />
-          </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Longitude</label>
-            <input v-model.number="pinForm.lng" type="number" step="0.0001" required class="ui-input font-mono" />
-          </div>
+          <UiField label="Latitude" required :error="pinFv.errorOf('lat')">
+            <input
+              v-model.number="pinForm.lat"
+              type="number"
+              step="0.0001"
+              @focusout="pinFv.touch('lat')"
+              @change="pinFv.touch('lat')"
+              @keydown.enter="pinFv.onEnter('lat', $event, submitPinHazard)"
+              :class="['ui-input font-mono', pinFv.hasError('lat') ? 'ui-input-error' : '']"
+            />
+          </UiField>
+          <UiField label="Longitude" required :error="pinFv.errorOf('lng')">
+            <input
+              v-model.number="pinForm.lng"
+              type="number"
+              step="0.0001"
+              @focusout="pinFv.touch('lng')"
+              @change="pinFv.touch('lng')"
+              @keydown.enter="pinFv.onEnter('lng', $event, submitPinHazard)"
+              :class="['ui-input font-mono', pinFv.hasError('lng') ? 'ui-input-error' : '']"
+            />
+          </UiField>
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" @click="showPinModal = false" class="ui-btn-secondary">Cancel</button>
-          <button type="submit" class="ui-btn-primary">{{ L.pinHazardBtn }}</button>
+          <button type="button" :disabled="pinSubmitting" @click="showPinModal = false" class="ui-btn-secondary">{{ t('cancelBtn') }}</button>
+          <button type="submit" :disabled="pinSubmitting" class="ui-btn-primary">
+            <Loader2 v-if="pinSubmitting" class="w-3.5 h-3.5 animate-spin" />
+            <span>{{ L.pinHazardBtn }}</span>
+          </button>
         </div>
       </form>
     </UiModal>
@@ -499,7 +526,7 @@
 </template>
 
 <script setup lang="ts">
-import { BarChart3, CloudRain, Plus, RefreshCw, Settings2, ShieldCheck } from 'lucide-vue-next'
+import { BarChart3, CloudRain, Loader2, Plus, RefreshCw, Settings2, ShieldCheck } from 'lucide-vue-next'
 
 const props = defineProps<{
   activeHazards: any[]
@@ -512,7 +539,7 @@ const emit = defineEmits<{
   (e: 'focus-coord', payload: { lat: number; lng: number; label: string; zoom?: number }): void
 }>()
 
-const { locale, apiFetch } = useAppState()
+const { locale, apiFetch, t } = useAppState()
 const toast = useToast()
 
 const selectedRegion = ref('ALL')
@@ -520,6 +547,8 @@ const selectedDays = ref(14)
 const syncing = ref(false)
 const showProviderModal = ref(false)
 const showPinModal = ref(false)
+const pinSubmitting = ref(false)
+const savingProviderCode = ref<string | null>(null)
 const providerKeyInputs = reactive<Record<string, string>>({
   TOMTOM_TRAFFIC: '',
   HERE_TRAFFIC: ''
@@ -844,7 +873,9 @@ const openProviderModal = () => {
 }
 
 const saveProviderKey = async (providerCode: string) => {
+  if (savingProviderCode.value) return
   const key = (providerKeyInputs[providerCode] || '').trim()
+  savingProviderCode.value = providerCode
   try {
     await apiFetch('/fleet/road-hazards/providers', {
       method: 'PUT',
@@ -860,10 +891,28 @@ const saveProviderKey = async (providerCode: string) => {
     toast.success(`✓ Đã lưu cấu hình & đồng bộ ${providerCode}!`)
   } catch (e: any) {
     toast.error('Error', e.message)
+  } finally {
+    savingProviderCode.value = null
   }
 }
 
+const { reqText: reqPinText, reqSelect: reqPinSelect, numberRangeRule: pinRangeRule } = useFieldValidators()
+const pinFv = useFormValidation(() => ({
+  hazard_type: reqPinSelect(pinForm.hazard_type, L.value.colType),
+  severity: reqPinSelect(pinForm.severity, 'Severity'),
+  title: reqPinText(pinForm.title, L.value.colCorridor),
+  lat: pinRangeRule(pinForm.lat, 'Latitude', -90, 90, true),
+  lng: pinRangeRule(pinForm.lng, 'Longitude', -180, 180, true)
+}))
+
+watch(showPinModal, (open) => {
+  if (open) pinFv.reset()
+})
+
 const submitPinHazard = async () => {
+  if (pinSubmitting.value) return
+  if (!pinFv.validateAll()) return
+  pinSubmitting.value = true
   try {
     await apiFetch('/fleet/road-hazards', {
       method: 'POST',
@@ -879,12 +928,15 @@ const submitPinHazard = async () => {
     })
     showPinModal.value = false
     pinForm.title = ''
+    pinFv.reset()
     await loadAnalytics()
     emit('refresh-hazards')
     focusMap(pinForm.lat, pinForm.lng, pinForm.title || 'Hazard', 14)
     toast.success('✓ Đã ghim điểm cảnh báo mới lên bản đồ!')
   } catch (e: any) {
     toast.error('Error', e.message)
+  } finally {
+    pinSubmitting.value = false
   }
 }
 

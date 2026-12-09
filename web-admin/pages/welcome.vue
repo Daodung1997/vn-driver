@@ -952,45 +952,52 @@
                 </div>
               </div>
 
-              <form v-else @submit.prevent="submitLeadForm" class="space-y-4">
+              <form v-else @submit.prevent="submitLeadForm" novalidate class="space-y-4">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label class="block text-xs font-extrabold text-slate-700 mb-1.5">{{ c.formCompany }}</label>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1.5">{{ c.formCompany }} <span class="text-rose-500">*</span></label>
                     <input
                       v-model="leadForm.company"
                       type="text"
-                      required
+                      @focusout="leadFv.touch('company')"
+                      @keydown.enter="leadFv.onEnter('company', $event, submitLeadForm)"
                       :placeholder="c.formCompanyPh"
-                      class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      :class="['w-full px-3.5 py-2.5 rounded-xl bg-white border text-sm focus:outline-none focus:ring-2', leadFv.hasError('company') ? 'border-rose-500 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 focus:ring-blue-600']"
                     />
+                    <p v-if="leadFv.errorOf('company')" class="text-[11px] font-semibold text-rose-600 mt-1">⚠ {{ leadFv.errorOf('company') }}</p>
                   </div>
                   <div>
-                    <label class="block text-xs font-extrabold text-slate-700 mb-1.5">{{ c.formName }}</label>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1.5">{{ c.formName }} <span class="text-rose-500">*</span></label>
                     <input
                       v-model="leadForm.name"
                       type="text"
-                      required
+                      @focusout="leadFv.touch('name')"
+                      @keydown.enter="leadFv.onEnter('name', $event, submitLeadForm)"
                       :placeholder="c.formNamePh"
-                      class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      :class="['w-full px-3.5 py-2.5 rounded-xl bg-white border text-sm focus:outline-none focus:ring-2', leadFv.hasError('name') ? 'border-rose-500 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 focus:ring-blue-600']"
                     />
+                    <p v-if="leadFv.errorOf('name')" class="text-[11px] font-semibold text-rose-600 mt-1">⚠ {{ leadFv.errorOf('name') }}</p>
                   </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label class="block text-xs font-extrabold text-slate-700 mb-1.5">{{ c.formContact }}</label>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1.5">{{ c.formContact }} <span class="text-rose-500">*</span></label>
                     <input
                       v-model="leadForm.contact"
                       type="text"
-                      required
+                      @focusout="leadFv.touch('contact')"
+                      @keydown.enter="leadFv.onEnter('contact', $event, submitLeadForm)"
                       :placeholder="c.formContactPh"
-                      class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      :class="['w-full px-3.5 py-2.5 rounded-xl bg-white border text-sm focus:outline-none focus:ring-2', leadFv.hasError('contact') ? 'border-rose-500 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 focus:ring-blue-600']"
                     />
+                    <p v-if="leadFv.errorOf('contact')" class="text-[11px] font-semibold text-rose-600 mt-1">⚠ {{ leadFv.errorOf('contact') }}</p>
                   </div>
                   <div>
                     <label class="block text-xs font-extrabold text-slate-700 mb-1.5">{{ c.formScale }}</label>
                     <select
                       v-model="leadForm.scaleIdx"
+                      @change="leadFv.touch('scaleIdx')"
                       class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
                     >
                       <option v-for="(opt, oIdx) in c.formScaleOpts" :key="oIdx" :value="oIdx">
@@ -1012,9 +1019,11 @@
 
                 <button
                   type="submit"
-                  class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 text-white font-extrabold text-sm shadow-lg shadow-blue-700/20 flex items-center justify-center gap-2 transition"
+                  :disabled="leadSubmitting"
+                  class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 disabled:opacity-60 disabled:pointer-events-none text-white font-extrabold text-sm shadow-lg shadow-blue-700/20 flex items-center justify-center gap-2 transition"
                 >
-                  <Send class="w-4 h-4" />
+                  <Loader2 v-if="leadSubmitting" class="w-4 h-4 animate-spin" />
+                  <Send v-else class="w-4 h-4" />
                   <span>{{ c.formSubmit }}</span>
                 </button>
               </form>
@@ -1071,6 +1080,7 @@ import {
   Languages,
   Layers,
   LayoutDashboard,
+  Loader2,
   MapPin,
   Menu,
   MessageSquareText,
@@ -1142,10 +1152,23 @@ const switchLang = (lang: LocaleCode) => {
   setLocale(lang)
 }
 
+const leadSubmitting = ref(false)
+const { reqText: reqLeadText, contactRule } = useFieldValidators()
+const leadFv = useFormValidation(() => ({
+  company: reqLeadText(leadForm.company, c.value.formCompany),
+  name: reqLeadText(leadForm.name, c.value.formName),
+  contact: contactRule(leadForm.contact, c.value.formContact, true)
+}))
+
 const submitLeadForm = () => {
-  if (!leadForm.company.trim() || !leadForm.name.trim() || !leadForm.contact.trim()) return
-  formSubmitted.value = true
-  toast.success(c.value.formSuccessTitle)
+  if (leadSubmitting.value) return
+  if (!leadFv.validateAll()) return
+  leadSubmitting.value = true
+  setTimeout(() => {
+    formSubmitted.value = true
+    leadSubmitting.value = false
+    toast.success(c.value.formSuccessTitle)
+  }, 250)
 }
 
 const resetLeadForm = () => {
@@ -1154,6 +1177,7 @@ const resetLeadForm = () => {
   leadForm.contact = ''
   leadForm.scaleIdx = 0
   leadForm.note = ''
+  leadFv.reset()
   formSubmitted.value = false
 }
 

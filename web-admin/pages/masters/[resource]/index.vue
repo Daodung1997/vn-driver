@@ -680,9 +680,27 @@
     <div v-if="resource === 'locations'" class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 space-y-3 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="font-bold text-sm text-slate-900">{{ t('holidaysSectionTitle') }}</div>
-        <form @submit.prevent="addHoliday" class="flex flex-wrap items-center gap-2">
-          <input v-model="holForm.holiday_date" type="date" required class="h-9 px-3 rounded-xl border border-slate-200 font-mono" />
-          <input v-model="holForm.name_vi" required :placeholder="t('holNamePh')" class="h-9 px-3 rounded-xl border border-slate-200" />
+        <form @submit.prevent="addHoliday" novalidate class="flex flex-wrap items-start gap-2">
+          <div>
+            <input
+              v-model="holForm.holiday_date"
+              type="date"
+              @change="holFv.touch('holiday_date')"
+              @focusout="holFv.touch('holiday_date')"
+              :class="['h-9 px-3 rounded-xl border border-slate-200 font-mono', holFv.hasError('holiday_date') ? 'ui-input-error' : '']"
+            />
+            <p v-if="holFv.errorOf('holiday_date')" class="text-[11px] font-semibold text-rose-600 mt-1">⚠ {{ holFv.errorOf('holiday_date') }}</p>
+          </div>
+          <div>
+            <input
+              v-model="holForm.name_vi"
+              @focusout="holFv.touch('name_vi')"
+              @keydown.enter="holFv.onEnter('name_vi', $event, addHoliday)"
+              :placeholder="t('holNamePh')"
+              :class="['h-9 px-3 rounded-xl border border-slate-200', holFv.hasError('name_vi') ? 'ui-input-error' : '']"
+            />
+            <p v-if="holFv.errorOf('name_vi')" class="text-[11px] font-semibold text-rose-600 mt-1">⚠ {{ holFv.errorOf('name_vi') }}</p>
+          </div>
           <button
             type="submit"
             :disabled="addingHoliday"
@@ -1091,8 +1109,15 @@ const confirmDeleteNow = async () => {
   }
 }
 
+const { reqText: reqHolText } = useFieldValidators()
+const holFv = useFormValidation(() => ({
+  holiday_date: reqHolText(holForm.holiday_date, t('gcalDateLabel')),
+  name_vi: reqHolText(holForm.name_vi, t('holNamePh'))
+}))
+
 const addHoliday = async () => {
-  if (!holForm.name_vi.trim() || addingHoliday.value) return
+  if (addingHoliday.value) return
+  if (!holFv.validateAll()) return
   addingHoliday.value = true
   try {
     await apiFetch('/masters/holidays', {
@@ -1105,6 +1130,7 @@ const addHoliday = async () => {
       })
     })
     holForm.name_vi = ''
+    holFv.reset()
     toast.success(t('toastSavedSuccess'))
     await fetchPage(1, false)
   } catch (e: any) {

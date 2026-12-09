@@ -14,21 +14,46 @@
       {{ t('resetDoneRedirect') }}
     </div>
 
-    <form @submit.prevent="submitReset" class="space-y-4">
-      <UiField :label="t('fieldEmailLogin')" required>
-        <input v-model="email" type="email" required class="ui-input h-11 text-sm" />
+    <form @submit.prevent="submitReset" novalidate class="space-y-4">
+      <UiField :label="t('fieldEmailLogin')" required :error="resetFv.errorOf('email')">
+        <input
+          v-model="email"
+          type="email"
+          @focusout="resetFv.touch('email')"
+          @keydown.enter="resetFv.onEnter('email', $event, submitReset)"
+          :class="['ui-input h-11 text-sm', resetFv.hasError('email') ? 'ui-input-error' : '']"
+        />
       </UiField>
 
-      <UiField :label="t('otp6DigitsLabel')" required>
-        <input v-model="resetCode" type="text" required maxlength="6" placeholder="123456" class="ui-input h-11 text-sm font-mono tracking-widest" />
+      <UiField :label="t('otp6DigitsLabel')" required :error="resetFv.errorOf('resetCode')">
+        <input
+          v-model="resetCode"
+          type="text"
+          maxlength="6"
+          @focusout="resetFv.touch('resetCode')"
+          @keydown.enter="resetFv.onEnter('resetCode', $event, submitReset)"
+          placeholder="123456"
+          :class="['ui-input h-11 text-sm font-mono tracking-widest', resetFv.hasError('resetCode') ? 'ui-input-error' : '']"
+        />
       </UiField>
 
-      <UiField :label="t('newPasswordLabel')" required>
-        <input v-model="newPassword" type="password" required minlength="6" class="ui-input h-11 text-sm" />
+      <UiField :label="t('newPasswordLabel')" required :error="resetFv.errorOf('newPassword')">
+        <input
+          v-model="newPassword"
+          type="password"
+          @focusout="resetFv.touch('newPassword')"
+          @keydown.enter="resetFv.onEnter('newPassword', $event, submitReset)"
+          :class="['ui-input h-11 text-sm', resetFv.hasError('newPassword') ? 'ui-input-error' : '']"
+        />
       </UiField>
 
-      <button type="submit" :disabled="loading" class="w-full h-11 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm transition">
-        {{ loading ? '...' : t('resetPassword') }}
+      <button
+        type="submit"
+        :disabled="loading"
+        class="w-full h-11 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed disabled:pointer-events-none text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition"
+      >
+        <Loader2 v-if="loading" class="w-4 h-4 animate-spin" />
+        <span>{{ loading ? '...' : t('resetPassword') }}</span>
       </button>
     </form>
 
@@ -41,9 +66,12 @@
 </template>
 
 <script setup lang="ts">
+import { Loader2 } from 'lucide-vue-next'
+
 definePageMeta({ layout: 'auth' })
 const route = useRoute()
 const { t, apiFetch } = useAppState()
+const { emailRule, otp6Rule, minLenRule } = useFieldValidators()
 const email = ref((route.query.email as string) || '')
 const resetCode = ref('')
 const newPassword = ref('')
@@ -51,7 +79,15 @@ const loading = ref(false)
 const errorMsg = ref('')
 const done = ref(false)
 
+const resetFv = useFormValidation(() => ({
+  email: emailRule(email.value, t('fieldEmailLogin'), true),
+  resetCode: otp6Rule(resetCode.value, t('otp6DigitsLabel')),
+  newPassword: minLenRule(newPassword.value, t('newPasswordLabel'), 6, true)
+}))
+
 const submitReset = async () => {
+  if (loading.value) return
+  if (!resetFv.validateAll()) return
   loading.value = true
   errorMsg.value = ''
   try {

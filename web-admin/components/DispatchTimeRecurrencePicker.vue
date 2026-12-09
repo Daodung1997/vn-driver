@@ -117,13 +117,19 @@
         <input
           :value="endDatePart"
           :min="startDatePart"
-          @change="onEndDateInput(($event.target as HTMLInputElement).value)"
+          @change="touchedWindow = true; onEndDateInput(($event.target as HTMLInputElement).value)"
+          @focusout="touchedWindow = true"
           type="date"
           required
-          class="ui-input h-9 font-mono text-xs"
+          :class="['ui-input h-9 font-mono text-xs', windowError ? 'ui-input-error' : '']"
         />
       </div>
     </div>
+
+    <p v-if="windowError" class="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+      <span>⚠</span>
+      <span>{{ windowError }}</span>
+    </p>
 
     <!-- ===================================================================== -->
     <!-- ROW 3: 1-CLICK SHIFT TEMPLATES + DURATION & NUDGE SHORTCUTS           -->
@@ -213,16 +219,23 @@
           @update:model-value="onRecurrenceFreqChange"
         />
 
-        <div v-if="recurrenceFreq !== 'NONE'" class="flex items-center gap-1.5">
-          <span class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">{{ t('recUntilDateLabel') }}</span>
-          <input
-            :value="untilDate"
-            :min="startDatePart"
-            @change="emit('update:untilDate', ($event.target as HTMLInputElement).value)"
-            type="date"
-            required
-            class="ui-input h-9 font-mono text-xs flex-1"
-          />
+        <div v-if="recurrenceFreq !== 'NONE'" class="space-y-1">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">{{ t('recUntilDateLabel') }}</span>
+            <input
+              :value="untilDate"
+              :min="startDatePart"
+              @change="touchedUntil = true; emit('update:untilDate', ($event.target as HTMLInputElement).value); emit('change')"
+              @focusout="touchedUntil = true"
+              type="date"
+              required
+              :class="['ui-input h-9 font-mono text-xs flex-1', untilDateError ? 'ui-input-error' : '']"
+            />
+          </div>
+          <p v-if="untilDateError" class="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+            <span>⚠</span>
+            <span>{{ untilDateError }}</span>
+          </p>
         </div>
       </div>
 
@@ -311,9 +324,51 @@ const emit = defineEmits<{
   (e: 'update:untilDate', val: string): void
   (e: 'update:skipHolidays', val: boolean): void
   (e: 'update:skipConflicts', val: boolean): void
+  (e: 'change'): void
 }>()
 
-const { t } = useAppState()
+const { t, locale } = useAppState()
+const touchedWindow = ref(false)
+const touchedUntil = ref(false)
+
+const windowError = computed(() => {
+  const s = new Date(props.startLocal).getTime()
+  const e = new Date(props.endLocal).getTime()
+  if (Number.isNaN(s) || Number.isNaN(e)) {
+    return locale.value === 'ja'
+      ? '開始日時と終了日時を正しく選択してください'
+      : locale.value === 'en'
+      ? 'Please select valid start and end times'
+      : 'Vui lòng chọn đầy đủ ngày giờ bắt đầu và kết thúc hợp lệ'
+  }
+  if (e <= s) {
+    return locale.value === 'ja'
+      ? '終了日時は開始日時より後に設定してください'
+      : locale.value === 'en'
+      ? 'End time must be later than start time'
+      : 'Thời gian kết thúc phải sau thời gian bắt đầu'
+  }
+  return ''
+})
+
+const untilDateError = computed(() => {
+  if (props.recurrenceFreq === 'NONE') return ''
+  if (!props.untilDate) {
+    return locale.value === 'ja'
+      ? '繰り返し終了日を選択してください'
+      : locale.value === 'en'
+      ? 'Please choose a repeat until date'
+      : 'Vui lòng chọn ngày kết thúc lặp'
+  }
+  if (props.untilDate < startDatePart.value) {
+    return locale.value === 'ja'
+      ? '終了日は開始日以降にしてください'
+      : locale.value === 'en'
+      ? 'Repeat until date must be on or after start date'
+      : 'Ngày kết thúc lặp phải từ ngày bắt đầu trở đi'
+  }
+  return ''
+})
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
 

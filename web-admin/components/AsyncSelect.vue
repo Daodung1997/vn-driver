@@ -1,5 +1,5 @@
 <template>
-  <div ref="rootRef" class="relative">
+  <div ref="rootRef" class="relative" @focusout="onRootFocusOut">
     <!-- Inline Combobox Trigger (Turns directly into instant search input when open!) -->
     <div
       @click="onTriggerClick"
@@ -248,6 +248,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:modelValue', val: string): void
   (e: 'select', rawItem: any | null): void
+  (e: 'change', val: string): void
+  (e: 'blur'): void
 }>()
 
 const { apiFetch, t } = useAppState()
@@ -474,6 +476,16 @@ const closeDropdown = () => {
   if (searchQuery.value) {
     searchQuery.value = ''
   }
+  emit('blur')
+}
+
+const onRootFocusOut = (e: FocusEvent) => {
+  if (isOpen.value) return
+  const nextTarget = e.relatedTarget as Node | null
+  if (nextTarget && (rootRef.value?.contains(nextTarget) || dropdownRef.value?.contains(nextTarget))) {
+    return
+  }
+  emit('blur')
 }
 
 const onTriggerClick = () => {
@@ -558,8 +570,10 @@ const onListScroll = () => {
 
 const selectItem = (raw: any, opt?: FormattedAsyncOption) => {
   if (opt?.disabled) return
+  const nextId = getItemId(raw)
   cachedSelectedRaw.value = raw
-  emit('update:modelValue', getItemId(raw))
+  emit('update:modelValue', nextId)
+  emit('change', nextId)
   emit('select', raw)
   closeDropdown()
 }
@@ -567,6 +581,7 @@ const selectItem = (raw: any, opt?: FormattedAsyncOption) => {
 const clearSelection = () => {
   cachedSelectedRaw.value = null
   emit('update:modelValue', '')
+  emit('change', '')
   emit('select', null)
   closeDropdown()
 }

@@ -1,5 +1,5 @@
 <template>
-  <div ref="rootRef" class="relative">
+  <div ref="rootRef" class="relative" @focusout="onRootFocusOut">
     <div
       @click="onTriggerClick"
       @keydown="onTriggerKeydown"
@@ -146,6 +146,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:modelValue', val: any): void
   (e: 'change', val: any): void
+  (e: 'blur'): void
 }>()
 
 const { t } = useAppState()
@@ -233,6 +234,16 @@ const closeMenu = () => {
   if (!isOpen.value) return
   isOpen.value = false
   searchQuery.value = ''
+  emit('blur')
+}
+
+const onRootFocusOut = (e: FocusEvent) => {
+  if (isOpen.value) return
+  const nextTarget = e.relatedTarget as Node | null
+  if (nextTarget && (rootRef.value?.contains(nextTarget) || dropdownRef.value?.contains(nextTarget))) {
+    return
+  }
+  emit('blur')
 }
 
 const onTriggerClick = () => {

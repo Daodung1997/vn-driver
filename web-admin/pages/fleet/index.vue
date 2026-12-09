@@ -300,17 +300,23 @@
           <div class="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              :disabled="recoveringRoute"
               @click="stepBackOntoPrescribedRoute(activeVehicle)"
-              class="px-3 py-1.5 rounded-xl bg-white hover:bg-orange-100 text-orange-800 border border-orange-400 font-bold text-xs transition"
+              class="min-w-[140px] px-3 py-1.5 rounded-xl bg-white hover:bg-orange-100 disabled:opacity-60 disabled:pointer-events-none text-orange-800 border border-orange-400 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition"
             >
-              ↩ {{ t('btnReturnPrescribed') }}
+              <Loader2 v-if="recoveringRoute" class="w-3.5 h-3.5 animate-spin" />
+              <span v-else>↩</span>
+              <span>{{ t('btnReturnPrescribed') }}</span>
             </button>
             <button
               type="button"
+              :disabled="recoveringRoute"
               @click="adoptCurrentAlternateRoad(activeVehicle)"
-              class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs transition"
+              class="min-w-[140px] px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 disabled:pointer-events-none text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition"
             >
-              🧭 {{ t('btnAdoptNewRoad') }}
+              <Loader2 v-if="recoveringRoute" class="w-3.5 h-3.5 animate-spin" />
+              <span v-else>🧭</span>
+              <span>{{ t('btnAdoptNewRoad') }}</span>
             </button>
           </div>
         </div>
@@ -367,10 +373,12 @@
                   <button
                     v-if="st.isCurrentTarget && activeTripInfo"
                     type="button"
+                    :disabled="completingStopSeq === st.seq"
                     @click="completeSequentialStop(st.seq)"
-                    class="ml-1 px-1.5 py-0.5 rounded bg-teal-700 hover:bg-teal-800 text-white text-[10px] font-extrabold no-underline"
+                    class="ml-1 px-2 py-0.5 rounded bg-teal-700 hover:bg-teal-800 disabled:opacity-60 disabled:pointer-events-none text-white text-[10px] font-extrabold no-underline inline-flex items-center gap-1"
                   >
-                    {{ t('btnMarkStopDone', { seq: st.seq }) }}
+                    <Loader2 v-if="completingStopSeq === st.seq" class="w-3 h-3 animate-spin" />
+                    <span>{{ t('btnMarkStopDone', { seq: st.seq }) }}</span>
                   </button>
                 </span>
               </template>
@@ -496,6 +504,8 @@ const autoDriving = ref(false)
 const togglingParked = ref(false)
 const simulatingGps = ref(false)
 const simulatingOffRoute = ref(false)
+const recoveringRoute = ref(false)
+const completingStopSeq = ref<number | null>(null)
 let autoDriveTimer: ReturnType<typeof setInterval> | null = null
 
 const roadHazards = ref<any[]>([])
@@ -1370,13 +1380,18 @@ const toggleParked = async (v: any) => {
 }
 
 const completeSequentialStop = async (seq: number) => {
-  if (!activeTripInfo.value || !activeVehicle.value) return
-  await apiFetch(`/dispatch/trips/${activeTripInfo.value.id}/stops/progress`, {
-    method: 'POST',
-    body: JSON.stringify({ seq, completed: true })
-  })
-  toast.success(t('toastStopCompleted', { seq }))
-  await selectVehicle(activeVehicle.value, false, true, false)
+  if (!activeTripInfo.value || !activeVehicle.value || completingStopSeq.value !== null) return
+  completingStopSeq.value = seq
+  try {
+    await apiFetch(`/dispatch/trips/${activeTripInfo.value.id}/stops/progress`, {
+      method: 'POST',
+      body: JSON.stringify({ seq, completed: true })
+    })
+    toast.success(t('toastStopCompleted', { seq }))
+    await selectVehicle(activeVehicle.value, false, true, false)
+  } finally {
+    completingStopSeq.value = null
+  }
 }
 
 const simulateOffRouteTurn = async (v: any) => {
@@ -1412,25 +1427,35 @@ const simulateOffRouteTurn = async (v: any) => {
 }
 
 const stepBackOntoPrescribedRoute = async (v: any) => {
-  if (!v || roadGuidance.returnToRouteCoords.length < 2) return
-  const poly = roadGuidance.returnToRouteCoords
-  const idx = Math.min(poly.length - 1, 5)
-  const [lat, lng] = poly[idx]
-  const prev = poly[Math.max(0, idx - 1)]
-  const hdg = computeBearingDeg(prev[0], prev[1], lat, lng)
-  await apiFetch('/fleet/telemetry', {
-    method: 'POST',
-    body: JSON.stringify({ vehicle_id: v.id, lat, lng, speed_kmh: 44, heading: hdg })
-  })
-  await loadFleet()
-  const updated = vehicles.value.find(x => x.id === v.id)
-  if (updated) await selectVehicle(updated, false, true, true)
+  if (!v || roadGuidance.returnToRouteCoords.length < 2 || recoveringRoute.value) return
+  recoveringRoute.value = true
+  try {
+    const poly = roadGuidance.returnToRouteCoords
+    const idx = Math.min(poly.length - 1, 5)
+    const [lat, lng] = poly[idx]
+    const prev = poly[Math.max(0, idx - 1)]
+    const hdg = computeBearingDeg(prev[0], prev[1], lat, lng)
+    await apiFetch('/fleet/telemetry', {
+      method: 'POST',
+      body: JSON.stringify({ vehicle_id: v.id, lat, lng, speed_kmh: 44, heading: hdg })
+    })
+    await loadFleet()
+    const updated = vehicles.value.find(x => x.id === v.id)
+    if (updated) await selectVehicle(updated, false, true, true)
+  } finally {
+    recoveringRoute.value = false
+  }
 }
 
 const adoptCurrentAlternateRoad = async (v: any) => {
-  if (!v) return
-  toast.success(t('toastAdoptedNewRoad'))
-  await selectVehicle(v, false, true, false)
+  if (!v || recoveringRoute.value) return
+  recoveringRoute.value = true
+  try {
+    toast.success(t('toastAdoptedNewRoad'))
+    await selectVehicle(v, false, true, false)
+  } finally {
+    recoveringRoute.value = false
+  }
 }
 
 // Moves the vehicle strictly ALONG the prescribed OSRM road vertices (never cutting off-road!)

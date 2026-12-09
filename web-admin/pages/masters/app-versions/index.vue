@@ -501,27 +501,42 @@
       :subtitle="L.modalSub"
       max-width="3xl"
     >
-      <form @submit.prevent="saveVersion" class="space-y-5 text-[13px]">
+      <form @submit.prevent="saveVersion" novalidate class="space-y-5 text-[13px]">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <!-- App Target -->
-          <UiField :label="L.fieldAppTarget" required>
-            <select v-model="form.app_target" class="ui-input h-11 text-[13px] font-bold">
+          <UiField :label="L.fieldAppTarget" required :error="verFv.errorOf('app_target')">
+            <select
+              v-model="form.app_target"
+              @change="verFv.touch('app_target')"
+              @focusout="verFv.touch('app_target')"
+              :class="['ui-input h-11 text-[13px] font-bold', verFv.hasError('app_target') ? 'ui-input-error' : '']"
+            >
               <option value="DRIVER">👨‍✈️ VnDriveZ Driver ({{ L.driverLabel }})</option>
               <option value="CUSTOMER">👤 VnDriveZ Customer ({{ L.customerLabel }})</option>
             </select>
           </UiField>
 
           <!-- OS Platform -->
-          <UiField :label="L.fieldPlatform" required>
-            <select v-model="form.platform" class="ui-input h-11 text-[13px] font-bold">
+          <UiField :label="L.fieldPlatform" required :error="verFv.errorOf('platform')">
+            <select
+              v-model="form.platform"
+              @change="verFv.touch('platform')"
+              @focusout="verFv.touch('platform')"
+              :class="['ui-input h-11 text-[13px] font-bold', verFv.hasError('platform') ? 'ui-input-error' : '']"
+            >
               <option value="ANDROID">🤖 Android (.APK / Google Play)</option>
               <option value="IOS">🍎 iOS (.IPA / TestFlight / App Store)</option>
             </select>
           </UiField>
 
           <!-- Environment Status: DEV vs PRODUCTION -->
-          <UiField :label="L.fieldEnvStatus" required>
-            <select v-model="form.env_status" class="ui-input h-11 text-[13px] font-bold">
+          <UiField :label="L.fieldEnvStatus" required :error="verFv.errorOf('env_status')">
+            <select
+              v-model="form.env_status"
+              @change="verFv.touch('env_status')"
+              @focusout="verFv.touch('env_status')"
+              :class="['ui-input h-11 text-[13px] font-bold', verFv.hasError('env_status') ? 'ui-input-error' : '']"
+            >
               <option value="DEV">🧪 DEV (Testing / Internal)</option>
               <option value="PRODUCTION">🚀 PRODUCTION (Official Live)</option>
             </select>
@@ -529,34 +544,40 @@
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <UiField :label="L.fieldVersionName" required>
+          <UiField :label="L.fieldVersionName" required :error="verFv.errorOf('version_name')">
             <input
               v-model="form.version_name"
               type="text"
-              required
+              @focusout="verFv.touch('version_name')"
+              @keydown.enter="verFv.onEnter('version_name', $event, saveVersion)"
               placeholder="1.3.0"
-              class="ui-input h-11 font-mono font-bold text-[13px]"
+              :class="['ui-input h-11 font-mono font-bold text-[13px]', verFv.hasError('version_name') ? 'ui-input-error' : '']"
             />
           </UiField>
 
-          <UiField :label="L.fieldBuildNumber" required>
+          <UiField :label="L.fieldBuildNumber" required :error="verFv.errorOf('build_number')">
             <input
               v-model.number="form.build_number"
               type="number"
               min="1"
-              required
-              class="ui-input h-11 font-mono font-bold text-[13px]"
+              @focusout="verFv.touch('build_number')"
+              @change="verFv.touch('build_number')"
+              @keydown.enter="verFv.onEnter('build_number', $event, saveVersion)"
+              :class="['ui-input h-11 font-mono font-bold text-[13px]', verFv.hasError('build_number') ? 'ui-input-error' : '']"
             />
           </UiField>
 
-          <UiField :label="L.fieldFileSizeMb">
+          <UiField :label="L.fieldFileSizeMb" :error="verFv.errorOf('file_size_mb')">
             <input
               v-model.number="form.file_size_mb"
               type="number"
               step="0.1"
               min="0"
+              @focusout="verFv.touch('file_size_mb')"
+              @change="verFv.touch('file_size_mb')"
+              @keydown.enter="verFv.onEnter('file_size_mb', $event, saveVersion)"
               placeholder="54.4"
-              class="ui-input h-11 font-mono text-[13px]"
+              :class="['ui-input h-11 font-mono text-[13px]', verFv.hasError('file_size_mb') ? 'ui-input-error' : '']"
             />
           </UiField>
 
@@ -598,15 +619,20 @@
           <input
             v-model="form.download_url"
             type="text"
-            required
+            @focusout="verFv.touch('download_url')"
+            @keydown.enter="verFv.onEnter('download_url', $event, saveVersion)"
             :placeholder="
               form.platform === 'ANDROID'
                 ? 'https://.../vndrivez-driver.apk hoặc link Google Play'
                 : 'https://testflight.apple.com/join/... hoặc link App Store / IPA'
             "
-            class="ui-input h-11 font-mono text-[13px] bg-white"
+            :class="['ui-input h-11 font-mono text-[13px] bg-white', verFv.hasError('download_url') ? 'ui-input-error' : '']"
           />
-          <p class="text-xs text-slate-500">{{ L.downloadUrlHint }}</p>
+          <p v-if="verFv.errorOf('download_url')" class="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+            <span>⚠</span>
+            <span>{{ verFv.errorOf('download_url') }}</span>
+          </p>
+          <p v-else class="text-xs text-slate-500">{{ L.downloadUrlHint }}</p>
         </div>
 
         <!-- Flags: Set as Latest & Force Update -->
@@ -1229,6 +1255,7 @@ const openCreateModal = (preset?: Partial<typeof form>) => {
   form.release_notes_vi = ''
   form.release_notes_en = ''
   form.release_notes_ja = ''
+  verFv.reset()
   showFormModal.value = true
 }
 
@@ -1247,6 +1274,7 @@ const openEditModal = (row: any) => {
   form.release_notes_vi = row.release_notes_vi || ''
   form.release_notes_en = row.release_notes_en || ''
   form.release_notes_ja = row.release_notes_ja || ''
+  verFv.reset()
   showFormModal.value = true
 }
 
@@ -1281,7 +1309,24 @@ const onPickAppBinary = async (evt: Event) => {
   }
 }
 
+const { reqText, reqSelect, minNumberRule, urlOrPathRule } = useFieldValidators()
+
+const verFv = useFormValidation(() => ({
+  app_target: reqSelect(form.app_target, L.value.fieldAppTarget),
+  platform: reqSelect(form.platform, L.value.fieldPlatform),
+  env_status: reqSelect(form.env_status, L.value.fieldEnvStatus),
+  version_name: reqText(form.version_name, L.value.fieldVersionName),
+  build_number: minNumberRule(form.build_number, L.value.fieldBuildNumber, 1, true),
+  file_size_mb: minNumberRule(form.file_size_mb, L.value.fieldFileSizeMb, 0, false),
+  download_url: urlOrPathRule(form.download_url, L.value.fieldDownloadUrl, true)
+}))
+
 const saveVersion = async () => {
+  if (saving.value || uploadingBinary.value) return
+  if (!verFv.validateAll()) {
+    toast.error(t('toastErrorTitle'), verFv.firstError.value)
+    return
+  }
   saving.value = true
   try {
     const payload = {

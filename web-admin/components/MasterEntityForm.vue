@@ -55,30 +55,61 @@
               <UiField :label="t('fieldFullName')" required :error="fieldError('full_name')">
                 <div class="relative">
                   <User class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="acc.full_name" :class="['ui-input pl-9', fieldError('full_name') ? 'ui-input-error' : '']" :placeholder="t('phFullName')" />
+                  <input
+                    v-model="acc.full_name"
+                    @focusout="fv.touch('full_name')"
+                    @keydown.enter="fv.onEnter('full_name', $event, handleSubmit)"
+                    :class="['ui-input pl-9', fieldError('full_name') ? 'ui-input-error' : '']"
+                    :placeholder="t('phFullName')"
+                  />
                 </div>
               </UiField>
 
               <UiField :label="t('fieldEmailLogin')" required :error="fieldError('email')">
                 <div class="relative">
                   <Mail class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="acc.email" type="email" :class="['ui-input pl-9 font-mono', fieldError('email') ? 'ui-input-error' : '']" placeholder="user@vndrivez.com" />
+                  <input
+                    v-model="acc.email"
+                    type="email"
+                    @focusout="fv.touch('email')"
+                    @keydown.enter="fv.onEnter('email', $event, handleSubmit)"
+                    :class="['ui-input pl-9 font-mono', fieldError('email') ? 'ui-input-error' : '']"
+                    placeholder="user@vndrivez.com"
+                  />
                 </div>
               </UiField>
 
-              <UiField :label="t('fieldPhone')" show-optional>
+              <UiField :label="t('fieldPhone')" show-optional :error="fieldError('phone')">
                 <div class="relative">
                   <Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="acc.phone" class="ui-input pl-9" placeholder="0901 234 567" />
+                  <input
+                    v-model="acc.phone"
+                    @focusout="fv.touch('phone')"
+                    @keydown.enter="fv.onEnter('phone', $event, handleSubmit)"
+                    :class="['ui-input pl-9', fieldError('phone') ? 'ui-input-error' : '']"
+                    placeholder="0901 234 567"
+                  />
                 </div>
               </UiField>
 
-              <UiField :label="t('colLang')" required>
-                <UiSelect v-model="acc.preferred_lang" :options="langOptions" />
+              <UiField :label="t('colLang')" required :error="fieldError('preferred_lang')">
+                <UiSelect
+                  v-model="acc.preferred_lang"
+                  :options="langOptions"
+                  :invalid="Boolean(fieldError('preferred_lang'))"
+                  @change="fv.touch('preferred_lang')"
+                  @blur="fv.touch('preferred_lang')"
+                />
               </UiField>
 
-              <UiField :label="locale === 'ja' ? '旧電話番号（自動保存／予備）' : locale === 'en' ? 'Previous Phone (Auto-saved)' : 'Số điện thoại cũ trước đó'" show-optional>
-                <input v-model="acc.previous_phone" class="ui-input font-mono" placeholder="Tự động lưu khi đổi SĐT" />
+              <UiField :label="locale === 'ja' ? '旧電話番号（自動保存／予備）' : locale === 'en' ? 'Previous Phone (Auto-saved)' : 'Số điện thoại cũ trước đó'" show-optional :error="fieldError('previous_phone')">
+                <input
+                  v-model="acc.previous_phone"
+                  @focusout="fv.touch('previous_phone')"
+                  @keydown.enter="fv.onEnter('previous_phone', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('previous_phone') ? 'ui-input-error' : '']"
+                  placeholder="Tự động lưu khi đổi SĐT"
+                />
               </UiField>
 
               <UiField :label="locale === 'ja' ? '電話番号メモ・変更理由' : locale === 'en' ? 'Phone Change Note' : 'Ghi chú SĐT / Lý do đổi số'" show-optional>
@@ -96,8 +127,14 @@
             </div>
             <div class="p-6 space-y-4">
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <UiField :label="t('fieldRole')" required>
-                  <UiSelect v-model="acc.role" :options="roleOptions" />
+                <UiField :label="t('fieldRole')" required :error="fieldError('role')">
+                  <UiSelect
+                    v-model="acc.role"
+                    :options="roleOptions"
+                    :invalid="Boolean(fieldError('role'))"
+                    @change="fv.touch('role')"
+                    @blur="fv.touch('role')"
+                  />
                 </UiField>
 
                 <UiField :label="t('colCompany')" show-optional>
@@ -113,10 +150,17 @@
                 </UiField>
               </div>
 
-              <UiField :label="t('password')" :required="false" show-optional :hint="t('fieldNewPasswordOpt')">
+              <UiField :label="t('password')" :required="false" show-optional :hint="t('fieldNewPasswordOpt')" :error="fieldError('password')">
                 <div class="relative">
                   <Lock class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="acc.password" type="password" class="ui-input pl-9" placeholder="Password@123" />
+                  <input
+                    v-model="acc.password"
+                    type="password"
+                    @focusout="fv.touch('password')"
+                    @keydown.enter="fv.onEnter('password', $event, handleSubmit)"
+                    :class="['ui-input pl-9', fieldError('password') ? 'ui-input-error' : '']"
+                    placeholder="Password@123"
+                  />
                 </div>
               </UiField>
 
@@ -144,39 +188,93 @@
               <UiField :label="t('fieldCode')" required :error="fieldError('code')">
                 <div class="relative">
                   <Hash class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="veh.code" :placeholder="t('vehCodePh')" :class="['ui-input pl-9 font-mono uppercase', fieldError('code') ? 'ui-input-error' : '']" />
+                  <input
+                    v-model="veh.code"
+                    @focusout="fv.touch('code')"
+                    @keydown.enter="fv.onEnter('code', $event, handleSubmit)"
+                    :placeholder="t('vehCodePh')"
+                    :class="['ui-input pl-9 font-mono uppercase', fieldError('code') ? 'ui-input-error' : '']"
+                  />
                 </div>
               </UiField>
 
               <UiField :label="t('fieldPlateNumber')" required :error="fieldError('plate_number')">
                 <div class="relative">
                   <Car class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="veh.plate_number" :placeholder="t('vehPlatePh')" :class="['ui-input pl-9 font-bold uppercase', fieldError('plate_number') ? 'ui-input-error' : '']" />
+                  <input
+                    v-model="veh.plate_number"
+                    @focusout="fv.touch('plate_number')"
+                    @keydown.enter="fv.onEnter('plate_number', $event, handleSubmit)"
+                    :placeholder="t('vehPlatePh')"
+                    :class="['ui-input pl-9 font-bold uppercase', fieldError('plate_number') ? 'ui-input-error' : '']"
+                  />
                 </div>
               </UiField>
 
               <UiField :label="t('fieldBrand')" required :error="fieldError('brand')">
-                <input v-model="veh.brand" :placeholder="t('vehBrandPh')" :class="['ui-input', fieldError('brand') ? 'ui-input-error' : '']" />
+                <input
+                  v-model="veh.brand"
+                  @focusout="fv.touch('brand')"
+                  @keydown.enter="fv.onEnter('brand', $event, handleSubmit)"
+                  :placeholder="t('vehBrandPh')"
+                  :class="['ui-input', fieldError('brand') ? 'ui-input-error' : '']"
+                />
               </UiField>
 
               <UiField :label="t('fieldModel')" required :error="fieldError('model')">
-                <input v-model="veh.model" :placeholder="t('vehModelPh')" :class="['ui-input', fieldError('model') ? 'ui-input-error' : '']" />
+                <input
+                  v-model="veh.model"
+                  @focusout="fv.touch('model')"
+                  @keydown.enter="fv.onEnter('model', $event, handleSubmit)"
+                  :placeholder="t('vehModelPh')"
+                  :class="['ui-input', fieldError('model') ? 'ui-input-error' : '']"
+                />
               </UiField>
 
-              <UiField :label="t('colCategory')" required>
-                <UiSelect v-model="veh.vehicle_category" :options="vehicleCatOptions" />
+              <UiField :label="t('colCategory')" required :error="fieldError('vehicle_category')">
+                <UiSelect
+                  v-model="veh.vehicle_category"
+                  :options="vehicleCatOptions"
+                  :invalid="Boolean(fieldError('vehicle_category'))"
+                  @change="fv.touch('vehicle_category')"
+                  @blur="fv.touch('vehicle_category')"
+                />
               </UiField>
 
-              <UiField :label="t('fieldBranch')" required>
-                <UiSelect v-model="veh.branch_code" :options="branchOptions" />
+              <UiField :label="t('fieldBranch')" required :error="fieldError('branch_code')">
+                <UiSelect
+                  v-model="veh.branch_code"
+                  :options="branchOptions"
+                  :invalid="Boolean(fieldError('branch_code'))"
+                  @change="fv.touch('branch_code')"
+                  @blur="fv.touch('branch_code')"
+                />
               </UiField>
 
-              <UiField :label="t('fieldSeats')" required>
-                <input v-model.number="veh.seat_capacity" type="number" min="4" max="50" class="ui-input font-mono" />
+              <UiField :label="t('fieldSeats')" required :error="fieldError('seat_capacity')">
+                <input
+                  v-model.number="veh.seat_capacity"
+                  type="number"
+                  min="2"
+                  max="60"
+                  @focusout="fv.touch('seat_capacity')"
+                  @change="fv.touch('seat_capacity')"
+                  @keydown.enter="fv.onEnter('seat_capacity', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('seat_capacity') ? 'ui-input-error' : '']"
+                />
               </UiField>
 
-              <UiField :label="t('fieldManufYear')" show-optional>
-                <input v-model.number="veh.manufacture_year" type="number" min="2015" max="2030" class="ui-input font-mono" />
+              <UiField :label="t('fieldManufYear')" show-optional :error="fieldError('manufacture_year')">
+                <input
+                  v-model.number="veh.manufacture_year"
+                  type="number"
+                  min="1995"
+                  max="2035"
+                  @focusout="fv.touch('manufacture_year')"
+                  @change="fv.touch('manufacture_year')"
+                  @keydown.enter="fv.onEnter('manufacture_year', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('manufacture_year') ? 'ui-input-error' : '']"
+                />
               </UiField>
             </div>
           </div>
@@ -214,12 +312,27 @@
                 />
               </UiField>
 
-              <UiField :label="t('colStatus')" required>
-                <UiSelect v-model="veh.status" :options="vehicleStatusOptions" />
+              <UiField :label="t('colStatus')" required :error="fieldError('status')">
+                <UiSelect
+                  v-model="veh.status"
+                  :options="vehicleStatusOptions"
+                  :invalid="Boolean(fieldError('status'))"
+                  @change="fv.touch('status')"
+                  @blur="fv.touch('status')"
+                />
               </UiField>
 
-              <UiField :label="t('fieldOdometerKm')" show-optional>
-                <input v-model.number="veh.current_odometer_km" type="number" step="10" class="ui-input font-mono" />
+              <UiField :label="t('fieldOdometerKm')" show-optional :error="fieldError('current_odometer_km')">
+                <input
+                  v-model.number="veh.current_odometer_km"
+                  type="number"
+                  min="0"
+                  step="10"
+                  @focusout="fv.touch('current_odometer_km')"
+                  @change="fv.touch('current_odometer_km')"
+                  @keydown.enter="fv.onEnter('current_odometer_km', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('current_odometer_km') ? 'ui-input-error' : '']"
+                />
               </UiField>
 
               <UiField :label="t('fieldColor')" show-optional>
@@ -254,33 +367,61 @@
               <UiField :label="t('colEmpCode')" required :error="fieldError('employee_code')">
                 <div class="relative">
                   <Hash class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="drv.employee_code" :placeholder="t('drvCodePh')" :class="['ui-input pl-9 font-mono uppercase', fieldError('employee_code') ? 'ui-input-error' : '']" />
+                  <input
+                    v-model="drv.employee_code"
+                    @focusout="fv.touch('employee_code')"
+                    @keydown.enter="fv.onEnter('employee_code', $event, handleSubmit)"
+                    :placeholder="t('drvCodePh')"
+                    :class="['ui-input pl-9 font-mono uppercase', fieldError('employee_code') ? 'ui-input-error' : '']"
+                  />
                 </div>
               </UiField>
 
               <UiField :label="t('fieldFullName')" required :error="fieldError('full_name')">
                 <div class="relative">
                   <User class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="drv.full_name" :class="['ui-input pl-9', fieldError('full_name') ? 'ui-input-error' : '']" />
+                  <input
+                    v-model="drv.full_name"
+                    @focusout="fv.touch('full_name')"
+                    @keydown.enter="fv.onEnter('full_name', $event, handleSubmit)"
+                    :class="['ui-input pl-9', fieldError('full_name') ? 'ui-input-error' : '']"
+                  />
                 </div>
               </UiField>
 
               <UiField :label="t('fieldEmailLogin')" required :error="fieldError('email')">
                 <div class="relative">
                   <Mail class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="drv.email" type="email" :class="['ui-input pl-9 font-mono', fieldError('email') ? 'ui-input-error' : '']" />
+                  <input
+                    v-model="drv.email"
+                    type="email"
+                    @focusout="fv.touch('email')"
+                    @keydown.enter="fv.onEnter('email', $event, handleSubmit)"
+                    :class="['ui-input pl-9 font-mono', fieldError('email') ? 'ui-input-error' : '']"
+                  />
                 </div>
               </UiField>
 
               <UiField :label="t('fieldPhone')" required :error="fieldError('phone')">
                 <div class="relative">
                   <Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="drv.phone" :class="['ui-input pl-9', fieldError('phone') ? 'ui-input-error' : '']" />
+                  <input
+                    v-model="drv.phone"
+                    @focusout="fv.touch('phone')"
+                    @keydown.enter="fv.onEnter('phone', $event, handleSubmit)"
+                    :class="['ui-input pl-9', fieldError('phone') ? 'ui-input-error' : '']"
+                  />
                 </div>
               </UiField>
 
-              <UiField :label="locale === 'ja' ? '旧電話番号（自動保存／予備）' : locale === 'en' ? 'Previous Phone (Auto-saved)' : 'Số điện thoại cũ trước đó'" show-optional>
-                <input v-model="drv.previous_phone" class="ui-input font-mono" placeholder="Tự động lưu khi đổi SĐT" />
+              <UiField :label="locale === 'ja' ? '旧電話番号（自動保存／予備）' : locale === 'en' ? 'Previous Phone (Auto-saved)' : 'Số điện thoại cũ trước đó'" show-optional :error="fieldError('previous_phone')">
+                <input
+                  v-model="drv.previous_phone"
+                  @focusout="fv.touch('previous_phone')"
+                  @keydown.enter="fv.onEnter('previous_phone', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('previous_phone') ? 'ui-input-error' : '']"
+                  placeholder="Tự động lưu khi đổi SĐT"
+                />
               </UiField>
 
               <UiField :label="locale === 'ja' ? '電話番号メモ・変更理由' : locale === 'en' ? 'Phone Change Note' : 'Ghi chú SĐT / Lý do đổi số'" show-optional>
@@ -298,31 +439,75 @@
             </div>
             <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
               <UiField :label="t('fieldLicenseNo')" required :error="fieldError('license_number')">
-                <input v-model="drv.license_number" :class="['ui-input font-mono', fieldError('license_number') ? 'ui-input-error' : '']" />
+                <input
+                  v-model="drv.license_number"
+                  @focusout="fv.touch('license_number')"
+                  @keydown.enter="fv.onEnter('license_number', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('license_number') ? 'ui-input-error' : '']"
+                />
               </UiField>
 
-              <UiField :label="t('fieldLicenseClass')" required>
-                <UiSelect v-model="drv.license_class" :options="licenseOptions" />
+              <UiField :label="t('fieldLicenseClass')" required :error="fieldError('license_class')">
+                <UiSelect
+                  v-model="drv.license_class"
+                  :options="licenseOptions"
+                  :invalid="Boolean(fieldError('license_class'))"
+                  @change="fv.touch('license_class')"
+                  @blur="fv.touch('license_class')"
+                />
               </UiField>
 
-              <UiField :label="t('fieldLicenseExp')" required>
-                <input v-model="drv.license_expiry" type="date" class="ui-input font-mono" />
+              <UiField :label="t('fieldLicenseExp')" required :error="fieldError('license_expiry')">
+                <input
+                  v-model="drv.license_expiry"
+                  type="date"
+                  @change="fv.touch('license_expiry')"
+                  @focusout="fv.touch('license_expiry')"
+                  :class="['ui-input font-mono', fieldError('license_expiry') ? 'ui-input-error' : '']"
+                />
               </UiField>
 
-              <UiField :label="t('colDriverType')" required>
-                <UiSelect v-model="drv.driver_type" :options="driverTypeOptions" />
+              <UiField :label="t('colDriverType')" required :error="fieldError('driver_type')">
+                <UiSelect
+                  v-model="drv.driver_type"
+                  :options="driverTypeOptions"
+                  :invalid="Boolean(fieldError('driver_type'))"
+                  @change="fv.touch('driver_type')"
+                  @blur="fv.touch('driver_type')"
+                />
               </UiField>
 
-              <UiField :label="t('fieldBranch')" required>
-                <UiSelect v-model="drv.branch_code" :options="branchOptions" />
+              <UiField :label="t('fieldBranch')" required :error="fieldError('branch_code')">
+                <UiSelect
+                  v-model="drv.branch_code"
+                  :options="branchOptions"
+                  :invalid="Boolean(fieldError('branch_code'))"
+                  @change="fv.touch('branch_code')"
+                  @blur="fv.touch('branch_code')"
+                />
               </UiField>
 
-              <UiField :label="t('colShiftStatus')" required>
-                <UiSelect v-model="drv.shift_status" :options="shiftStatusOptions" />
+              <UiField :label="t('colShiftStatus')" required :error="fieldError('shift_status')">
+                <UiSelect
+                  v-model="drv.shift_status"
+                  :options="shiftStatusOptions"
+                  :invalid="Boolean(fieldError('shift_status'))"
+                  @change="fv.touch('shift_status')"
+                  @blur="fv.touch('shift_status')"
+                />
               </UiField>
 
-              <UiField :label="t('fieldSafetyScore')" show-optional>
-                <input v-model.number="drv.safety_score" type="number" min="0" max="100" class="ui-input font-mono" />
+              <UiField :label="t('fieldSafetyScore')" show-optional :error="fieldError('safety_score')">
+                <input
+                  v-model.number="drv.safety_score"
+                  type="number"
+                  min="0"
+                  max="100"
+                  @focusout="fv.touch('safety_score')"
+                  @change="fv.touch('safety_score')"
+                  @keydown.enter="fv.onEnter('safety_score', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('safety_score') ? 'ui-input-error' : '']"
+                />
               </UiField>
 
               <UiField :label="t('fieldSpokenLangs')" show-optional>
@@ -370,6 +555,7 @@
                 :label="trMedia('Mật khẩu đăng nhập App Lái xe', 'Driver App Password', '運転手アプリ用パスワード')"
                 :required="false"
                 show-optional
+                :error="fieldError('password')"
                 :hint="
                   mode === 'create'
                     ? trMedia('Để trống sẽ dùng mật khẩu mặc định: Password@123', 'Leave blank to use default: Password@123', '空欄の場合は初期パスワード Password@123 が設定されます')
@@ -378,7 +564,14 @@
               >
                 <div class="relative">
                   <Lock class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="drv.password" type="password" class="ui-input pl-9" placeholder="Password@123" />
+                  <input
+                    v-model="drv.password"
+                    type="password"
+                    @focusout="fv.touch('password')"
+                    @keydown.enter="fv.onEnter('password', $event, handleSubmit)"
+                    :class="['ui-input pl-9', fieldError('password') ? 'ui-input-error' : '']"
+                    placeholder="Password@123"
+                  />
                 </div>
               </UiField>
 
@@ -406,33 +599,61 @@
               <UiField :label="t('colCusCode')" required :error="fieldError('customer_code')">
                 <div class="relative">
                   <Hash class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="cus.customer_code" :placeholder="t('cusCodePh')" :class="['ui-input pl-9 font-mono uppercase', fieldError('customer_code') ? 'ui-input-error' : '']" />
+                  <input
+                    v-model="cus.customer_code"
+                    @focusout="fv.touch('customer_code')"
+                    @keydown.enter="fv.onEnter('customer_code', $event, handleSubmit)"
+                    :placeholder="t('cusCodePh')"
+                    :class="['ui-input pl-9 font-mono uppercase', fieldError('customer_code') ? 'ui-input-error' : '']"
+                  />
                 </div>
               </UiField>
 
               <UiField :label="t('fieldFullName')" required :error="fieldError('full_name')">
                 <div class="relative">
                   <User class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="cus.full_name" :class="['ui-input pl-9', fieldError('full_name') ? 'ui-input-error' : '']" />
+                  <input
+                    v-model="cus.full_name"
+                    @focusout="fv.touch('full_name')"
+                    @keydown.enter="fv.onEnter('full_name', $event, handleSubmit)"
+                    :class="['ui-input pl-9', fieldError('full_name') ? 'ui-input-error' : '']"
+                  />
                 </div>
               </UiField>
 
               <UiField :label="t('fieldEmailLogin')" required :error="fieldError('email')">
                 <div class="relative">
                   <Mail class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="cus.email" type="email" :class="['ui-input pl-9 font-mono', fieldError('email') ? 'ui-input-error' : '']" />
+                  <input
+                    v-model="cus.email"
+                    type="email"
+                    @focusout="fv.touch('email')"
+                    @keydown.enter="fv.onEnter('email', $event, handleSubmit)"
+                    :class="['ui-input pl-9 font-mono', fieldError('email') ? 'ui-input-error' : '']"
+                  />
                 </div>
               </UiField>
 
-              <UiField :label="t('fieldPhone')" show-optional>
+              <UiField :label="t('fieldPhone')" show-optional :error="fieldError('phone')">
                 <div class="relative">
                   <Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="cus.phone" class="ui-input pl-9" />
+                  <input
+                    v-model="cus.phone"
+                    @focusout="fv.touch('phone')"
+                    @keydown.enter="fv.onEnter('phone', $event, handleSubmit)"
+                    :class="['ui-input pl-9', fieldError('phone') ? 'ui-input-error' : '']"
+                  />
                 </div>
               </UiField>
 
-              <UiField :label="locale === 'ja' ? '旧電話番号（自動保存／予備）' : locale === 'en' ? 'Previous Phone (Auto-saved)' : 'Số điện thoại cũ trước đó'" show-optional>
-                <input v-model="cus.previous_phone" class="ui-input font-mono" placeholder="Tự động lưu khi đổi SĐT" />
+              <UiField :label="locale === 'ja' ? '旧電話番号（自動保存／予備）' : locale === 'en' ? 'Previous Phone (Auto-saved)' : 'Số điện thoại cũ trước đó'" show-optional :error="fieldError('previous_phone')">
+                <input
+                  v-model="cus.previous_phone"
+                  @focusout="fv.touch('previous_phone')"
+                  @keydown.enter="fv.onEnter('previous_phone', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('previous_phone') ? 'ui-input-error' : '']"
+                  placeholder="Tự động lưu khi đổi SĐT"
+                />
               </UiField>
 
               <UiField :label="locale === 'ja' ? '電話番号メモ・変更理由' : locale === 'en' ? 'Phone Change Note' : 'Ghi chú SĐT / Lý do đổi số'" show-optional>
@@ -450,8 +671,14 @@
             </div>
             <div class="p-6 space-y-4">
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <UiField :label="t('colUsageTier')" required>
-                  <UiSelect v-model="cus.customer_tier" :options="customerTierOptions" />
+                <UiField :label="t('colUsageTier')" required :error="fieldError('customer_tier')">
+                  <UiSelect
+                    v-model="cus.customer_tier"
+                    :options="customerTierOptions"
+                    :invalid="Boolean(fieldError('customer_tier'))"
+                    @change="fv.touch('customer_tier')"
+                    @blur="fv.touch('customer_tier')"
+                  />
                 </UiField>
 
                 <UiField :label="t('colCompany')" show-optional>
@@ -478,8 +705,14 @@
                   />
                 </UiField>
 
-                <UiField :label="t('colLang')" required>
-                  <UiSelect v-model="cus.preferred_lang" :options="langOptions" />
+                <UiField :label="t('colLang')" required :error="fieldError('preferred_lang')">
+                  <UiSelect
+                    v-model="cus.preferred_lang"
+                    :options="langOptions"
+                    :invalid="Boolean(fieldError('preferred_lang'))"
+                    @change="fv.touch('preferred_lang')"
+                    @blur="fv.touch('preferred_lang')"
+                  />
                 </UiField>
 
                 <UiField :label="t('fieldJobTitle')" show-optional>
@@ -529,6 +762,7 @@
                 :label="trMedia('Mật khẩu đăng nhập App Khách hàng', 'Customer App Password', '顧客アプリ用パスワード')"
                 :required="false"
                 show-optional
+                :error="fieldError('password')"
                 :hint="
                   mode === 'create'
                     ? trMedia('Để trống sẽ dùng mật khẩu mặc định: Password@123', 'Leave blank to use default: Password@123', '空欄の場合は初期パスワード Password@123 が設定されます')
@@ -537,7 +771,14 @@
               >
                 <div class="relative">
                   <Lock class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="cus.password" type="password" class="ui-input pl-9" placeholder="Password@123" />
+                  <input
+                    v-model="cus.password"
+                    type="password"
+                    @focusout="fv.touch('password')"
+                    @keydown.enter="fv.onEnter('password', $event, handleSubmit)"
+                    :class="['ui-input pl-9', fieldError('password') ? 'ui-input-error' : '']"
+                    placeholder="Password@123"
+                  />
                 </div>
               </UiField>
 
@@ -565,19 +806,36 @@
               <UiField :label="t('fieldCode')" required :error="fieldError('code')">
                 <div class="relative">
                   <Hash class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input v-model="comp.code" :placeholder="t('compCodePh')" :class="['ui-input pl-9 font-mono uppercase', fieldError('code') ? 'ui-input-error' : '']" />
+                  <input
+                    v-model="comp.code"
+                    @focusout="fv.touch('code')"
+                    @keydown.enter="fv.onEnter('code', $event, handleSubmit)"
+                    :placeholder="t('compCodePh')"
+                    :class="['ui-input pl-9 font-mono uppercase', fieldError('code') ? 'ui-input-error' : '']"
+                  />
                 </div>
               </UiField>
 
-              <UiField :label="t('colCategory')" required>
-                <UiSelect v-model="comp.company_type" :options="companyTypeOptions" />
+              <UiField :label="t('colCategory')" required :error="fieldError('company_type')">
+                <UiSelect
+                  v-model="comp.company_type"
+                  :options="companyTypeOptions"
+                  :invalid="Boolean(fieldError('company_type'))"
+                  @change="fv.touch('company_type')"
+                  @blur="fv.touch('company_type')"
+                />
               </UiField>
 
               <div class="md:col-span-2">
                 <UiField :label="t('compNamePh')" required :error="fieldError('name')">
                   <div class="relative">
                     <Building2 class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input v-model="comp.name" :class="['ui-input pl-9 font-semibold', fieldError('name') ? 'ui-input-error' : '']" />
+                    <input
+                      v-model="comp.name"
+                      @focusout="fv.touch('name')"
+                      @keydown.enter="fv.onEnter('name', $event, handleSubmit)"
+                      :class="['ui-input pl-9 font-semibold', fieldError('name') ? 'ui-input-error' : '']"
+                    />
                   </div>
                 </UiField>
               </div>
@@ -586,16 +844,27 @@
                 <input v-model="comp.tax_code" class="ui-input font-mono" />
               </UiField>
 
-              <UiField :label="t('colLang')" required>
-                <UiSelect v-model="comp.default_lang" :options="langOptions" />
+              <UiField :label="t('colLang')" required :error="fieldError('default_lang')">
+                <UiSelect
+                  v-model="comp.default_lang"
+                  :options="langOptions"
+                  :invalid="Boolean(fieldError('default_lang'))"
+                  @change="fv.touch('default_lang')"
+                  @blur="fv.touch('default_lang')"
+                />
               </UiField>
 
               <UiField :label="t('fieldContactPerson')" show-optional>
                 <input v-model="comp.contact_person" class="ui-input" />
               </UiField>
 
-              <UiField :label="t('fieldPhone')" show-optional>
-                <input v-model="comp.contact_phone" class="ui-input" />
+              <UiField :label="t('fieldPhone')" show-optional :error="fieldError('contact_phone')">
+                <input
+                  v-model="comp.contact_phone"
+                  @focusout="fv.touch('contact_phone')"
+                  @keydown.enter="fv.onEnter('contact_phone', $event, handleSubmit)"
+                  :class="['ui-input', fieldError('contact_phone') ? 'ui-input-error' : '']"
+                />
               </UiField>
 
               <div class="md:col-span-2">
@@ -614,14 +883,41 @@
               <div class="font-bold text-slate-800 text-xs">{{ t('secContractPricing') }}</div>
             </div>
             <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-              <UiField :label="t('fieldMonthlyQuota')" required>
-                <input v-model.number="comp.monthly_km_quota" type="number" step="100" class="ui-input font-mono" />
+              <UiField :label="t('fieldMonthlyQuota')" required :error="fieldError('monthly_km_quota')">
+                <input
+                  v-model.number="comp.monthly_km_quota"
+                  type="number"
+                  min="0"
+                  step="100"
+                  @focusout="fv.touch('monthly_km_quota')"
+                  @change="fv.touch('monthly_km_quota')"
+                  @keydown.enter="fv.onEnter('monthly_km_quota', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('monthly_km_quota') ? 'ui-input-error' : '']"
+                />
               </UiField>
-              <UiField :label="t('fieldOverKmRate')" required>
-                <input v-model.number="comp.over_km_rate_vnd" type="number" step="500" class="ui-input font-mono" />
+              <UiField :label="t('fieldOverKmRate')" required :error="fieldError('over_km_rate_vnd')">
+                <input
+                  v-model.number="comp.over_km_rate_vnd"
+                  type="number"
+                  min="0"
+                  step="500"
+                  @focusout="fv.touch('over_km_rate_vnd')"
+                  @change="fv.touch('over_km_rate_vnd')"
+                  @keydown.enter="fv.onEnter('over_km_rate_vnd', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('over_km_rate_vnd') ? 'ui-input-error' : '']"
+                />
               </UiField>
-              <UiField :label="t('fieldOtHourlyRate')" required>
-                <input v-model.number="comp.ot_hourly_rate_vnd" type="number" step="5000" class="ui-input font-mono" />
+              <UiField :label="t('fieldOtHourlyRate')" required :error="fieldError('ot_hourly_rate_vnd')">
+                <input
+                  v-model.number="comp.ot_hourly_rate_vnd"
+                  type="number"
+                  min="0"
+                  step="5000"
+                  @focusout="fv.touch('ot_hourly_rate_vnd')"
+                  @change="fv.touch('ot_hourly_rate_vnd')"
+                  @keydown.enter="fv.onEnter('ot_hourly_rate_vnd', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('ot_hourly_rate_vnd') ? 'ui-input-error' : '']"
+                />
               </UiField>
             </div>
           </div>
@@ -641,7 +937,12 @@
             <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="md:col-span-2">
                 <UiField :label="t('fieldLocNameVi')" required :error="fieldError('name_vi')">
-                  <input v-model="loc.name_vi" :class="['ui-input font-semibold', fieldError('name_vi') ? 'ui-input-error' : '']" />
+                  <input
+                    v-model="loc.name_vi"
+                    @focusout="fv.touch('name_vi')"
+                    @keydown.enter="fv.onEnter('name_vi', $event, handleSubmit)"
+                    :class="['ui-input font-semibold', fieldError('name_vi') ? 'ui-input-error' : '']"
+                  />
                 </UiField>
               </div>
 
@@ -657,13 +958,24 @@
                 <UiField :label="t('fieldAddress')" required :error="fieldError('address')">
                   <div class="relative">
                     <MapPin class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input v-model="loc.address" :class="['ui-input pl-9', fieldError('address') ? 'ui-input-error' : '']" />
+                    <input
+                      v-model="loc.address"
+                      @focusout="fv.touch('address')"
+                      @keydown.enter="fv.onEnter('address', $event, handleSubmit)"
+                      :class="['ui-input pl-9', fieldError('address') ? 'ui-input-error' : '']"
+                    />
                   </div>
                 </UiField>
               </div>
 
-              <UiField :label="t('fieldLocType')" required>
-                <UiSelect v-model="loc.location_type" :options="locTypeOptions" />
+              <UiField :label="t('fieldLocType')" required :error="fieldError('location_type')">
+                <UiSelect
+                  v-model="loc.location_type"
+                  :options="locTypeOptions"
+                  :invalid="Boolean(fieldError('location_type'))"
+                  @change="fv.touch('location_type')"
+                  @blur="fv.touch('location_type')"
+                />
               </UiField>
 
               <UiField :label="t('colCompany')" show-optional>
@@ -677,16 +989,41 @@
                 />
               </UiField>
 
-              <UiField :label="t('fieldLatitude')" required>
-                <input v-model.number="loc.lat" type="number" step="0.0001" class="ui-input font-mono" />
+              <UiField :label="t('fieldLatitude')" required :error="fieldError('lat')">
+                <input
+                  v-model.number="loc.lat"
+                  type="number"
+                  step="0.0001"
+                  @focusout="fv.touch('lat')"
+                  @change="fv.touch('lat')"
+                  @keydown.enter="fv.onEnter('lat', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('lat') ? 'ui-input-error' : '']"
+                />
               </UiField>
 
-              <UiField :label="t('fieldLongitude')" required>
-                <input v-model.number="loc.lng" type="number" step="0.0001" class="ui-input font-mono" />
+              <UiField :label="t('fieldLongitude')" required :error="fieldError('lng')">
+                <input
+                  v-model.number="loc.lng"
+                  type="number"
+                  step="0.0001"
+                  @focusout="fv.touch('lng')"
+                  @change="fv.touch('lng')"
+                  @keydown.enter="fv.onEnter('lng', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('lng') ? 'ui-input-error' : '']"
+                />
               </UiField>
 
-              <UiField :label="t('fieldGeofenceRadius')" required>
-                <input v-model.number="loc.geofence_radius_m" type="number" min="30" max="2000" class="ui-input font-mono" />
+              <UiField :label="t('fieldGeofenceRadius')" required :error="fieldError('geofence_radius_m')">
+                <input
+                  v-model.number="loc.geofence_radius_m"
+                  type="number"
+                  min="30"
+                  max="5000"
+                  @focusout="fv.touch('geofence_radius_m')"
+                  @change="fv.touch('geofence_radius_m')"
+                  @keydown.enter="fv.onEnter('geofence_radius_m', $event, handleSubmit)"
+                  :class="['ui-input font-mono', fieldError('geofence_radius_m') ? 'ui-input-error' : '']"
+                />
               </UiField>
             </div>
           </div>
@@ -1137,12 +1474,86 @@ const requiredProgressPct = computed(() =>
   requiredChecklist.value.length ? Math.round((filledRequiredCount.value / requiredChecklist.value.length) * 100) : 100
 )
 
-const fieldError = (key: string): string => {
-  if (!submittedOnce.value) return ''
-  const item = requiredChecklist.value.find(x => x.key === key)
-  if (item && !item.ok) return t('reqBadge')
-  return ''
-}
+const { reqText, reqSelect, emailRule, phoneRule, minLenRule, numberRangeRule, minNumberRule } = useFieldValidators()
+
+const fv = useFormValidation(() => {
+  if (props.resource === 'accounts') {
+    return {
+      full_name: reqText(acc.full_name, t('fieldFullName')),
+      email: emailRule(acc.email, t('fieldEmailLogin'), true),
+      phone: phoneRule(acc.phone, t('fieldPhone'), false),
+      previous_phone: phoneRule(acc.previous_phone, t('fieldPhone'), false),
+      preferred_lang: reqSelect(acc.preferred_lang, t('colLang')),
+      role: reqSelect(acc.role, t('fieldRole')),
+      password: minLenRule(acc.password, t('password'), 6, false)
+    }
+  }
+  if (props.resource === 'vehicles') {
+    return {
+      code: reqText(veh.code, t('fieldCode')),
+      plate_number: reqText(veh.plate_number, t('fieldPlateNumber')),
+      brand: reqText(veh.brand, t('fieldBrand')),
+      model: reqText(veh.model, t('fieldModel')),
+      vehicle_category: reqSelect(veh.vehicle_category, t('colCategory')),
+      branch_code: reqSelect(veh.branch_code, t('fieldBranch')),
+      status: reqSelect(veh.status, t('colStatus')),
+      seat_capacity: numberRangeRule(veh.seat_capacity, t('fieldSeats'), 2, 60, true),
+      manufacture_year: numberRangeRule(veh.manufacture_year, t('fieldManufYear'), 1995, 2035, false),
+      current_odometer_km: minNumberRule(veh.current_odometer_km, t('fieldOdometerKm'), 0, false)
+    }
+  }
+  if (props.resource === 'drivers') {
+    return {
+      employee_code: reqText(drv.employee_code, t('colEmpCode')),
+      full_name: reqText(drv.full_name, t('fieldFullName')),
+      email: emailRule(drv.email, t('fieldEmailLogin'), true),
+      phone: phoneRule(drv.phone, t('fieldPhone'), true),
+      previous_phone: phoneRule(drv.previous_phone, t('fieldPhone'), false),
+      license_number: minLenRule(drv.license_number, t('fieldLicenseNo'), 6, true),
+      license_class: reqSelect(drv.license_class, t('fieldLicenseClass')),
+      license_expiry: reqText(drv.license_expiry, t('fieldLicenseExp')),
+      driver_type: reqSelect(drv.driver_type, t('colDriverType')),
+      branch_code: reqSelect(drv.branch_code, t('fieldBranch')),
+      shift_status: reqSelect(drv.shift_status, t('colShiftStatus')),
+      safety_score: numberRangeRule(drv.safety_score, t('fieldSafetyScore'), 0, 100, false),
+      password: minLenRule(drv.password, t('password'), 6, false)
+    }
+  }
+  if (props.resource === 'customers') {
+    return {
+      customer_code: reqText(cus.customer_code, t('colCusCode')),
+      full_name: reqText(cus.full_name, t('fieldFullName')),
+      email: emailRule(cus.email, t('fieldEmailLogin'), true),
+      phone: phoneRule(cus.phone, t('fieldPhone'), false),
+      previous_phone: phoneRule(cus.previous_phone, t('fieldPhone'), false),
+      customer_tier: reqSelect(cus.customer_tier, t('colUsageTier')),
+      preferred_lang: reqSelect(cus.preferred_lang, t('colLang')),
+      password: minLenRule(cus.password, t('password'), 6, false)
+    }
+  }
+  if (props.resource === 'companies') {
+    return {
+      code: reqText(comp.code, t('fieldCode')),
+      name: reqText(comp.name, t('compNamePh')),
+      company_type: reqSelect(comp.company_type, t('colCategory')),
+      default_lang: reqSelect(comp.default_lang, t('colLang')),
+      contact_phone: phoneRule(comp.contact_phone, t('fieldPhone'), false),
+      monthly_km_quota: minNumberRule(comp.monthly_km_quota, t('fieldMonthlyQuota'), 0, true),
+      over_km_rate_vnd: minNumberRule(comp.over_km_rate_vnd, t('fieldOverKmRate'), 0, true),
+      ot_hourly_rate_vnd: minNumberRule(comp.ot_hourly_rate_vnd, t('fieldOtHourlyRate'), 0, true)
+    }
+  }
+  return {
+    name_vi: reqText(loc.name_vi, t('fieldLocNameVi')),
+    address: reqText(loc.address, t('fieldAddress')),
+    location_type: reqSelect(loc.location_type, t('fieldLocType')),
+    lat: numberRangeRule(loc.lat, t('fieldLatitude'), -90, 90, true),
+    lng: numberRangeRule(loc.lng, t('fieldLongitude'), -180, 180, true),
+    geofence_radius_m: numberRangeRule(loc.geofence_radius_m, t('fieldGeofenceRadius'), 10, 10000, true)
+  }
+})
+
+const fieldError = (key: string): string => fv.errorOf(key)
 
 // Live Preview Computed Properties
 const previewTitle = computed(() => {
@@ -1389,12 +1800,14 @@ const apiEndpointBase = computed(() =>
 )
 
 const handleSubmit = async () => {
+  if (saving.value) return
   submittedOnce.value = true
   errorMsg.value = ''
 
-  if (!allRequiredFilled.value) {
-    errorMsg.value = t('reqMissingAlert')
-    toast.error(t('reqMissingAlert'))
+  if (!fv.validateAll() || !allRequiredFilled.value) {
+    const first = fv.firstError.value || t('reqMissingAlert')
+    errorMsg.value = first
+    toast.error(t('reqMissingAlert'), first)
     return
   }
 

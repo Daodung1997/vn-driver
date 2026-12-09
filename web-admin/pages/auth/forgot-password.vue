@@ -20,16 +20,21 @@
       </NuxtLink>
     </div>
 
-    <form @submit.prevent="submitForgot" class="space-y-4">
-      <UiField :label="t('fieldEmailLogin')" required>
+    <div v-if="errorMsg" class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+      ⚠️ {{ errorMsg }}
+    </div>
+
+    <form @submit.prevent="submitForgot" novalidate class="space-y-4">
+      <UiField :label="t('fieldEmailLogin')" required :error="forgotFv.errorOf('email')">
         <div class="relative">
           <Mail class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             v-model="email"
             type="email"
-            required
+            @focusout="forgotFv.touch('email')"
+            @keydown.enter="forgotFv.onEnter('email', $event, submitForgot)"
             placeholder="dispatcher@vndrivez.com"
-            class="ui-input pl-10 h-11 text-sm"
+            :class="['ui-input pl-10 h-11 text-sm', forgotFv.hasError('email') ? 'ui-input-error' : '']"
           />
         </div>
       </UiField>
@@ -37,9 +42,10 @@
       <button
         type="submit"
         :disabled="loading"
-        class="w-full h-11 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm transition"
+        class="w-full h-11 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed disabled:pointer-events-none text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition"
       >
-        {{ loading ? '...' : t('sendOtp') }}
+        <Loader2 v-if="loading" class="w-4 h-4 animate-spin" />
+        <span>{{ loading ? '...' : t('sendOtp') }}</span>
       </button>
     </form>
 
@@ -52,22 +58,33 @@
 </template>
 
 <script setup lang="ts">
-import { Mail } from 'lucide-vue-next'
+import { Mail, Loader2 } from 'lucide-vue-next'
 
 definePageMeta({ layout: 'auth' })
 const { t, apiFetch } = useAppState()
+const { emailRule } = useFieldValidators()
 const email = ref('dispatcher@vndrivez.com')
 const loading = ref(false)
 const sent = ref(false)
+const errorMsg = ref('')
+
+const forgotFv = useFormValidation(() => ({
+  email: emailRule(email.value, t('fieldEmailLogin'), true)
+}))
 
 const submitForgot = async () => {
+  if (loading.value) return
+  if (!forgotFv.validateAll()) return
   loading.value = true
+  errorMsg.value = ''
   try {
     await apiFetch('/auth/forgot-password', {
       method: 'POST',
       body: JSON.stringify({ email: email.value })
     })
     sent.value = true
+  } catch (e: any) {
+    errorMsg.value = e.message || 'Failed to send OTP'
   } finally {
     loading.value = false
   }

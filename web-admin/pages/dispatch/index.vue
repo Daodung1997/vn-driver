@@ -837,6 +837,7 @@
       <div v-if="showCreate" @click.self="showCreate = false" class="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] z-50 flex justify-end select-text">
         <form
           @submit.prevent="submitTripForm"
+          novalidate
           class="w-full max-w-2xl h-screen bg-white border-l border-slate-200 shadow-2xl flex flex-col text-xs animate-slide-in-right"
         >
           <div class="px-5 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-center justify-between shrink-0">
@@ -880,8 +881,14 @@
 
             <!-- Category + Title -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <UiField :label="t('fieldCustomerGroup')" required>
-                <UiSelect v-model="form.trip_category" :options="tripCategoryOptions" />
+              <UiField :label="t('fieldCustomerGroup')" required :error="tripFv.errorOf('trip_category')">
+                <UiSelect
+                  v-model="form.trip_category"
+                  :options="tripCategoryOptions"
+                  :invalid="tripFv.hasError('trip_category')"
+                  @change="tripFv.touch('trip_category')"
+                  @blur="tripFv.touch('trip_category')"
+                />
               </UiField>
 
               <UiField :label="t('fieldReqLang')" show-optional>
@@ -889,12 +896,13 @@
               </UiField>
             </div>
 
-            <UiField :label="t('fieldTripTitle')" required>
+            <UiField :label="t('fieldTripTitle')" required :error="tripFv.errorOf('title')">
               <input
                 v-model="form.title"
-                required
+                @focusout="tripFv.touch('title')"
+                @keydown.enter="tripFv.onEnter('title', $event, submitTripForm)"
                 :placeholder="t('fieldTripTitlePlaceholder')"
-                class="ui-input"
+                :class="['ui-input', tripFv.hasError('title') ? 'ui-input-error' : '']"
               />
             </UiField>
 
@@ -1097,18 +1105,20 @@
                 />
               </UiField>
 
-              <UiField :label="t('fieldContactPhone')" show-optional>
+              <UiField :label="t('fieldContactPhone')" show-optional :error="tripFv.errorOf('passenger_contact_phone')">
                 <input
                   v-model="form.passenger_contact_phone"
+                  @focusout="tripFv.touch('passenger_contact_phone')"
+                  @keydown.enter="tripFv.onEnter('passenger_contact_phone', $event, submitTripForm)"
                   :placeholder="t('fieldContactPhonePh')"
-                  class="ui-input"
+                  :class="['ui-input', tripFv.hasError('passenger_contact_phone') ? 'ui-input-error' : '']"
                 />
               </UiField>
             </div>
 
             <!-- Pickup & Dropoff -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <UiField :label="t('fieldPickupAddr')" required>
+              <UiField :label="t('fieldPickupAddr')" required :error="tripFv.errorOf('pickup_address')">
                 <div class="space-y-1.5">
                   <AsyncSelect
                     :model-value="''"
@@ -1118,19 +1128,20 @@
                     :clearable="false"
                     :placeholder="t('quickPickLocationPh')"
                     :format-item="formatLocationOption"
-                    @select="(loc) => { if (loc) { form.pickup_address = `${locNameByLocale(loc)} (${loc.address})`; form.pickup_lat = loc.lat; form.pickup_lng = loc.lng } }"
+                    @select="(loc) => { if (loc) { form.pickup_address = `${locNameByLocale(loc)} (${loc.address})`; form.pickup_lat = loc.lat; form.pickup_lng = loc.lng; tripFv.touch('pickup_address') } }"
                   />
                   <input
                     v-model="form.pickup_address"
                     @input="form.pickup_lat = null; form.pickup_lng = null"
-                    required
+                    @focusout="tripFv.touch('pickup_address')"
+                    @keydown.enter="tripFv.onEnter('pickup_address', $event, submitTripForm)"
                     :placeholder="t('enterPickupPh')"
-                    class="ui-input"
+                    :class="['ui-input', tripFv.hasError('pickup_address') ? 'ui-input-error' : '']"
                   />
                 </div>
               </UiField>
 
-              <UiField :label="t('fieldDropoffAddr')" required>
+              <UiField :label="t('fieldDropoffAddr')" required :error="tripFv.errorOf('dropoff_address')">
                 <div class="space-y-1.5">
                   <AsyncSelect
                     :model-value="''"
@@ -1140,14 +1151,15 @@
                     :clearable="false"
                     :placeholder="t('quickPickLocationPh')"
                     :format-item="formatLocationOption"
-                    @select="(loc) => { if (loc) { form.dropoff_address = `${locNameByLocale(loc)} (${loc.address})`; form.dropoff_lat = loc.lat; form.dropoff_lng = loc.lng } }"
+                    @select="(loc) => { if (loc) { form.dropoff_address = `${locNameByLocale(loc)} (${loc.address})`; form.dropoff_lat = loc.lat; form.dropoff_lng = loc.lng; tripFv.touch('dropoff_address') } }"
                   />
                   <input
                     v-model="form.dropoff_address"
                     @input="form.dropoff_lat = null; form.dropoff_lng = null"
-                    required
+                    @focusout="tripFv.touch('dropoff_address')"
+                    @keydown.enter="tripFv.onEnter('dropoff_address', $event, submitTripForm)"
                     :placeholder="t('enterDropoffPh')"
-                    class="ui-input"
+                    :class="['ui-input', tripFv.hasError('dropoff_address') ? 'ui-input-error' : '']"
                   />
                 </div>
               </UiField>
@@ -1172,8 +1184,14 @@
                   <UiField :label="t('fieldGuestCompany')" show-optional>
                     <input v-model="form.guest_company" class="ui-input" />
                   </UiField>
-                  <UiField :label="locale === 'ja' ? 'ゲスト連絡先電話番号' : locale === 'en' ? 'Guest Contact Phone' : 'SĐT Khách VIP / Trưởng đoàn'" show-optional>
-                    <input v-model="form.guest_phone" placeholder="+81-90-1234-5678 / 090..." class="ui-input font-mono" />
+                  <UiField :label="locale === 'ja' ? 'ゲスト連絡先電話番号' : locale === 'en' ? 'Guest Contact Phone' : 'SĐT Khách VIP / Trưởng đoàn'" show-optional :error="tripFv.errorOf('guest_phone')">
+                    <input
+                      v-model="form.guest_phone"
+                      @focusout="tripFv.touch('guest_phone')"
+                      @keydown.enter="tripFv.onEnter('guest_phone', $event, submitTripForm)"
+                      placeholder="+81-90-1234-5678 / 090..."
+                      :class="['ui-input font-mono', tripFv.hasError('guest_phone') ? 'ui-input-error' : '']"
+                    />
                   </UiField>
                   <UiField :label="locale === 'ja' ? '必須車両設備' : locale === 'en' ? 'Required Vehicle Equipment' : 'Yêu cầu trang bị trên xe'" show-optional>
                     <input v-model="form.required_equipment" placeholder="VD: Loa mic, DCar VIP, Ghế VIP..." class="ui-input" />
@@ -1265,6 +1283,7 @@
       <div v-if="showBlockModal" @click.self="showBlockModal = false" class="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] z-50 flex justify-end select-text">
         <form
           @submit.prevent="submitResourceBlock"
+          novalidate
           class="w-full max-w-md h-screen bg-white border-l border-slate-200 shadow-2xl flex flex-col text-xs animate-slide-in-right"
         >
           <div class="px-5 py-4 bg-gradient-to-r from-amber-600 to-orange-600 text-white flex items-center justify-between shrink-0">
@@ -1282,56 +1301,71 @@
           </div>
 
           <div class="flex-1 overflow-y-auto p-5 space-y-4">
-            <UiField :label="t('blockTypeLabel')" required>
-              <UiSelect v-model="blockForm.block_type" :options="blockTypeOptions" />
+            <UiField :label="t('blockTypeLabel')" required :error="blockFv.errorOf('block_type')">
+              <UiSelect
+                v-model="blockForm.block_type"
+                :options="blockTypeOptions"
+                :invalid="blockFv.hasError('block_type')"
+                @change="blockFv.touch('block_type')"
+                @blur="blockFv.touch('block_type')"
+              />
             </UiField>
 
-            <UiField v-if="blockForm.block_type !== 'DRIVER_LEAVE'" :label="t('blockPickVehicle')" required>
+            <UiField v-if="blockForm.block_type !== 'DRIVER_LEAVE'" :label="t('blockPickVehicle')" required :error="blockFv.errorOf('vehicle_id')">
               <AsyncSelect
                 v-model="blockForm.vehicle_id"
                 endpoint="/masters/vehicles"
                 :limit="30"
                 :clearable="false"
+                :invalid="blockFv.hasError('vehicle_id')"
                 :format-item="formatVehicleOption"
+                @change="blockFv.touch('vehicle_id')"
+                @blur="blockFv.touch('vehicle_id')"
               />
             </UiField>
 
-            <UiField v-else :label="t('blockPickDriver')" required>
+            <UiField v-else :label="t('blockPickDriver')" required :error="blockFv.errorOf('driver_id')">
               <AsyncSelect
                 v-model="blockForm.driver_id"
                 endpoint="/masters/drivers"
                 value-key="user_id"
                 :limit="30"
                 :clearable="false"
+                :invalid="blockFv.hasError('driver_id')"
                 :format-item="formatDriverOption"
+                @change="blockFv.touch('driver_id')"
+                @blur="blockFv.touch('driver_id')"
               />
             </UiField>
 
             <div class="space-y-3.5">
-              <UiField :label="t('blockFromTime')" required>
+              <UiField :label="t('blockFromTime')" required :error="blockFv.errorOf('startLocal')">
                 <input
                   v-model="blockForm.startLocal"
                   type="datetime-local"
-                  required
-                  class="ui-input font-mono"
+                  @change="blockFv.touch('startLocal')"
+                  @focusout="blockFv.touch('startLocal')"
+                  :class="['ui-input font-mono', blockFv.hasError('startLocal') ? 'ui-input-error' : '']"
                 />
               </UiField>
-              <UiField :label="t('blockToTime')" required>
+              <UiField :label="t('blockToTime')" required :error="blockFv.errorOf('endLocal')">
                 <input
                   v-model="blockForm.endLocal"
                   type="datetime-local"
-                  required
-                  class="ui-input font-mono"
+                  @change="blockFv.touch('endLocal')"
+                  @focusout="blockFv.touch('endLocal')"
+                  :class="['ui-input font-mono', blockFv.hasError('endLocal') ? 'ui-input-error' : '']"
                 />
               </UiField>
             </div>
 
-            <UiField :label="t('blockTitleLabel')" required>
+            <UiField :label="t('blockTitleLabel')" required :error="blockFv.errorOf('title')">
               <input
                 v-model="blockForm.title"
-                required
+                @focusout="blockFv.touch('title')"
+                @keydown.enter="blockFv.onEnter('title', $event, submitResourceBlock)"
                 :placeholder="t('blockTitlePh')"
-                class="ui-input"
+                :class="['ui-input', blockFv.hasError('title') ? 'ui-input-error' : '']"
               />
             </UiField>
           </div>
@@ -3554,7 +3588,42 @@ const executeDeleteTrip = async () => {
   }
 }
 
+const { reqText: reqDispText, reqSelect: reqDispSelect, phoneRule: dispPhoneRule, endAfterStartRule: dispEndAfterStartRule } = useFieldValidators()
+
+const tripFv = useFormValidation(() => ({
+  trip_category: reqDispSelect(form.trip_category, t('fieldCustomerGroup')),
+  title: reqDispText(form.title, t('fieldTripTitle')),
+  passenger_contact_phone: dispPhoneRule(form.passenger_contact_phone, t('fieldContactPhone'), false),
+  pickup_address: reqDispText(form.pickup_address, t('fieldPickupAddr')),
+  dropoff_address: reqDispText(form.dropoff_address, t('fieldDropoffAddr')),
+  guest_phone: dispPhoneRule(form.guest_phone, t('fieldPhone'), false),
+  time_window: dispEndAfterStartRule(form.startLocal, form.endLocal)
+}))
+
+const blockFv = useFormValidation(() => ({
+  block_type: reqDispSelect(blockForm.block_type, t('blockTypeLabel')),
+  vehicle_id: blockForm.block_type !== 'DRIVER_LEAVE' ? reqDispSelect(blockForm.vehicle_id, t('blockPickVehicle')) : '',
+  driver_id: blockForm.block_type === 'DRIVER_LEAVE' ? reqDispSelect(blockForm.driver_id, t('blockPickDriver')) : '',
+  startLocal: reqDispText(blockForm.startLocal, t('blockFromTime')),
+  endLocal: dispEndAfterStartRule(blockForm.startLocal, blockForm.endLocal),
+  title: reqDispText(blockForm.title, t('blockTitleLabel'))
+}))
+
+watch(showCreate, (open) => {
+  if (open) tripFv.reset()
+})
+
+watch(showBlockModal, (open) => {
+  if (open) blockFv.reset()
+})
+
 const submitTripForm = async () => {
+  if (submitting.value) return
+  if (!tripFv.validateAll()) {
+    formError.value = tripFv.firstError.value || t('reqMissingAlert')
+    toast.error(t('reqMissingAlert'), formError.value)
+    return
+  }
   if (effectiveConflictMessage.value) {
     formError.value = effectiveConflictMessage.value
     toast.error(t('toastErrorTitle'), effectiveConflictMessage.value)
@@ -3644,15 +3713,8 @@ const submitTripForm = async () => {
 
 const submitResourceBlock = async () => {
   if (savingBlock.value) return
-  if (new Date(blockForm.endLocal).getTime() <= new Date(blockForm.startLocal).getTime()) {
-    toast.error(
-      t('toastErrorTitle'),
-      locale.value === 'ja'
-        ? '終了日時は開始日時より後に設定してください'
-        : locale.value === 'en'
-        ? 'Block end time must be after start time'
-        : 'Thời gian kết thúc khóa tài nguyên phải lớn hơn thời gian bắt đầu'
-    )
+  if (!blockFv.validateAll()) {
+    toast.error(t('toastErrorTitle'), blockFv.firstError.value)
     return
   }
   savingBlock.value = true

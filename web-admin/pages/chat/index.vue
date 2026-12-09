@@ -196,8 +196,10 @@
           <button
             v-for="phrase in quickPhrases"
             :key="phrase"
+            type="button"
+            :disabled="sendingMsg"
             @click="quickSend(phrase)"
-            class="px-3 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-[11px] font-semibold whitespace-nowrap transition"
+            class="px-3 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-60 disabled:pointer-events-none text-[11px] font-semibold whitespace-nowrap transition"
           >
             {{ phrase }}
           </button>
@@ -272,11 +274,17 @@
     </div>
 
     <!-- Create New Chat Room Modal -->
-    <div v-if="showNewRoomModal" @click.self="showNewRoomModal = false" class="fixed inset-0 bg-slate-950/45 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-      <form @submit.prevent="createChatRoom" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-xs">
+    <div v-if="showNewRoomModal" @click.self="!creatingRoom && (showNewRoomModal = false)" class="fixed inset-0 bg-slate-950/45 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+      <form @submit.prevent="createChatRoom" novalidate class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-xs">
         <div class="text-sm font-bold text-slate-900">{{ t('createRoomTitle') }}</div>
-        <UiField :label="t('roomNamePh')" required>
-          <input v-model="newRoom.name" required :placeholder="t('roomNamePh')" class="ui-input" />
+        <UiField :label="t('roomNamePh')" required :error="roomFv.errorOf('name')">
+          <input
+            v-model="newRoom.name"
+            @focusout="roomFv.touch('name')"
+            @keydown.enter="roomFv.onEnter('name', $event, createChatRoom)"
+            :placeholder="t('roomNamePh')"
+            :class="['ui-input', roomFv.hasError('name') ? 'ui-input-error' : '']"
+          />
         </UiField>
         <UiField :label="t('fieldPickVehicle')" show-optional>
           <AsyncSelect v-model="newRoom.vehicle_id" endpoint="/masters/vehicles" :limit="30" :format-item="fmtVehicle" />
@@ -498,8 +506,18 @@ const quickSend = async (phrase: string) => {
   await sendChat()
 }
 
+const { reqText: reqChatText } = useFieldValidators()
+const roomFv = useFormValidation(() => ({
+  name: reqChatText(newRoom.name, t('roomNamePh'))
+}))
+
+watch(showNewRoomModal, (open) => {
+  if (open) roomFv.reset()
+})
+
 const createChatRoom = async () => {
-  if (!newRoom.name.trim() || creatingRoom.value) return
+  if (creatingRoom.value) return
+  if (!roomFv.validateAll()) return
   creatingRoom.value = true
   try {
     const res = await apiFetch('/chat/rooms', {

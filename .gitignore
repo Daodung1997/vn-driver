@@ -21,3 +21,5 @@ build/
 .neon
 .vercel
 **/.vercel
+dist
+**/dist
