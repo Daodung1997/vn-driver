@@ -467,7 +467,10 @@
                 <div class="flex items-center gap-1 truncate min-w-0">
                   <span class="truncate">{{ fmtTime(tr.scheduled_start) }}–{{ fmtTime(tr.scheduled_end) }}</span>
                   <span v-if="tr.recurrence_rule_id" class="bg-black/25 px-1 rounded text-[8.5px]">🔁</span>
-                  <span v-if="tr.is_backup_vehicle || tr.is_backup_driver" class="bg-white text-slate-900 px-1 rounded text-[9px]">BU</span>
+                  <span v-if="tr.is_backup_vehicle" class="bg-white text-slate-900 px-1 rounded text-[9px]">BU</span>
+                  <span v-if="tr.is_backup_driver" class="bg-amber-200 text-amber-950 px-1 rounded text-[9px] font-black">
+                    {{ locale === 'ja' ? '代務' : locale === 'en' ? 'Sub TX' : 'Thay TX' }}
+                  </span>
                   <span v-if="tr.customer_notified" class="bg-black/25 px-1 rounded text-[9px]">✉️(m)</span>
                 </div>
                 <!-- Hover Quick Actions: Set Time / Edit / Delete -->
@@ -580,7 +583,10 @@
                   <span class="truncate">{{ fmtTime(tr.scheduled_start) }}–{{ fmtTime(tr.scheduled_end) }}</span>
                   <span class="shrink-0 flex items-center gap-0.5">
                     <span v-if="tr.recurrence_rule_id" class="text-[8.5px]">🔁</span>
-                    <span v-if="tr.is_backup_vehicle || tr.is_backup_driver" class="bg-white text-slate-900 px-1 rounded text-[8.5px]">BU</span>
+                    <span v-if="tr.is_backup_vehicle" class="bg-white text-slate-900 px-1 rounded text-[8.5px]">BU</span>
+                    <span v-if="tr.is_backup_driver" class="bg-amber-200 text-amber-950 px-1 rounded text-[8.5px] font-black">
+                      {{ locale === 'ja' ? '代務' : locale === 'en' ? 'Sub' : 'Thay TX' }}
+                    </span>
                     <span v-if="tr.customer_notified" class="text-[8.5px]">✉️</span>
                   </span>
                 </div>
@@ -786,7 +792,12 @@
             >
               <div class="flex items-center justify-between gap-1 font-mono text-[9.5px] font-extrabold">
                 <span class="truncate">{{ fmtTime(tr.scheduled_start) }} • {{ tr.vehicle_plate || '?' }}</span>
-                <span v-if="tr.is_backup_vehicle" class="bg-white text-slate-900 px-1 rounded text-[8px] shrink-0">BU</span>
+                <span v-if="tr.is_backup_vehicle || tr.is_backup_driver" class="shrink-0 flex items-center gap-0.5">
+                  <span v-if="tr.is_backup_vehicle" class="bg-white text-slate-900 px-1 rounded text-[8px]">BU</span>
+                  <span v-if="tr.is_backup_driver" class="bg-amber-200 text-amber-950 px-1 rounded text-[8px] font-black">
+                    {{ locale === 'ja' ? '代務' : locale === 'en' ? 'Sub' : 'Thay TX' }}
+                  </span>
+                </span>
               </div>
               <div class="font-semibold truncate leading-tight mt-0.5">
                 {{ tr.title }}
@@ -966,6 +977,107 @@
                   @select="onDriverSelected"
                 />
               </UiField>
+            </div>
+
+            <!-- Fixed Driver Default / Driver Substitution ("Thay lái xe") Banner -->
+            <div v-if="form.vehicle_id && form.vehicle_fixed_driver_id" class="mt-2">
+              <div
+                v-if="isDriverSubstituted"
+                class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 space-y-2"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs font-extrabold flex items-center gap-1.5">
+                    <span>🔄</span>
+                    <span>
+                      {{
+                        locale === 'ja'
+                          ? '運転手変更（代務運転手）としてマーク'
+                          : locale === 'en'
+                          ? 'Marked as Driver Substitution'
+                          : 'Đang đánh dấu: Thay lái xe'
+                      }}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    @click="restoreDefaultVehicleDriver"
+                    class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-[11px] font-bold text-amber-900 transition"
+                  >
+                    ↩
+                    {{
+                      locale === 'ja'
+                        ? '専属運転手に戻す'
+                        : locale === 'en'
+                        ? 'Restore fixed driver'
+                        : 'Chọn lại lái xe mặc định'
+                    }}
+                  </button>
+                </div>
+                <p class="text-[11px] text-amber-900/90 leading-snug">
+                  {{
+                    locale === 'ja'
+                      ? `車両の固定運転手（${form.vehicle_fixed_driver_name || '—'}）と異なる運転手が選択されたため、配車カードに「代務」が表示されます。`
+                      : locale === 'en'
+                      ? `Vehicle fixed driver is ${form.vehicle_fixed_driver_name || '—'}. Assigning someone else marks this trip as a driver substitution.`
+                      : `Lái xe cố định mặc định của xe là ${form.vehicle_fixed_driver_name || '—'}. Chọn người khác sẽ đánh dấu chuyến này là Thay lái xe.`
+                  }}
+                </p>
+                <input
+                  v-model="form.backup_reason"
+                  type="text"
+                  :placeholder="
+                    locale === 'ja'
+                      ? '運転手変更の理由（任意：休暇、重複シフトなど）'
+                      : locale === 'en'
+                      ? 'Substitution reason (optional: on leave, schedule overlap...)'
+                      : 'Lý do thay lái xe (tùy chọn: nghỉ phép, trùng lịch...)'
+                  "
+                  class="w-full h-8 px-2.5 rounded-lg bg-white border border-amber-300 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+              </div>
+              <div
+                v-else-if="form.driver_id === form.vehicle_fixed_driver_id"
+                class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center justify-between gap-2"
+              >
+                <span>
+                  ✓
+                  {{
+                    locale === 'ja'
+                      ? `車両の固定運転手を自動セット済み: ${form.vehicle_fixed_driver_name || ''}`
+                      : locale === 'en'
+                      ? `Default fixed driver assigned: ${form.vehicle_fixed_driver_name || ''}`
+                      : `Đang chạy đúng lái xe cố định của xe: ${form.vehicle_fixed_driver_name || ''}`
+                  }}
+                </span>
+              </div>
+              <div
+                v-else
+                class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium flex flex-wrap items-center justify-between gap-2"
+              >
+                <span>
+                  {{
+                    locale === 'ja'
+                      ? `固定運転手: ${form.vehicle_fixed_driver_name || '—'}`
+                      : locale === 'en'
+                      ? `Fixed driver: ${form.vehicle_fixed_driver_name || '—'}`
+                      : `Lái xe mặc định của xe: ${form.vehicle_fixed_driver_name || '—'}`
+                  }}
+                </span>
+                <button
+                  type="button"
+                  @click="restoreDefaultVehicleDriver"
+                  class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-800 transition"
+                >
+                  👨‍✈️
+                  {{
+                    locale === 'ja'
+                      ? '固定運転手を割り当て'
+                      : locale === 'en'
+                      ? 'Use default driver'
+                      : 'Lấy lái xe mặc định'
+                  }}
+                </button>
+              </div>
             </div>
 
             <!-- Selected Vehicle Sequential Free Slots & Day Schedule Radar -->
@@ -1534,7 +1646,20 @@
                 💬 {{ selectedTrip.notes }}
               </div>
               <div v-if="selectedTrip.replaced_vehicle_plate" class="p-2.5 rounded-xl bg-amber-100/80 text-amber-900 font-semibold">
-                {{ t('inspRunningBu') }} <b>{{ selectedTrip.replaced_vehicle_plate }}</b> ({{ selectedTrip.backup_reason }})
+                {{ t('inspRunningBu') }} <b>{{ selectedTrip.replaced_vehicle_plate }}</b>
+                <span v-if="selectedTrip.backup_reason"> ({{ selectedTrip.backup_reason }})</span>
+              </div>
+              <div v-if="selectedTrip.is_backup_driver" class="p-2.5 rounded-xl bg-orange-100/85 border border-orange-200 text-orange-950 font-semibold">
+                🔄
+                {{
+                  locale === 'ja'
+                    ? '代務運転手（交代）:'
+                    : locale === 'en'
+                    ? 'Driver substitution — replacing:'
+                    : 'Thay lái xe — thay cho mặc định:'
+                }}
+                <b>{{ selectedTrip.replaced_driver_name || selectedTrip.vehicle_fixed_driver_name || '—' }}</b>
+                <span v-if="selectedTrip.backup_reason"> ({{ selectedTrip.backup_reason }})</span>
               </div>
             </div>
 
@@ -1826,7 +1951,10 @@
             </div>
             <div class="flex items-center gap-1 shrink-0 text-[10px] font-extrabold">
               <span v-if="hoverTip.trip.recurrence_rule_id" class="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">🔁</span>
-              <span v-if="hoverTip.trip.is_backup_vehicle || hoverTip.trip.is_backup_driver" class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">BU</span>
+              <span v-if="hoverTip.trip.is_backup_vehicle" class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">BU</span>
+              <span v-if="hoverTip.trip.is_backup_driver" class="px-1.5 py-0.5 rounded-md bg-orange-100 text-orange-900 border border-orange-300">
+                🔄 {{ locale === 'ja' ? '代務運転手' : locale === 'en' ? 'Driver Sub' : 'Thay TX' }}
+              </span>
               <span
                 :class="[
                   'px-1.5 py-0.5 rounded-md border',
@@ -1895,12 +2023,27 @@
               </div>
             </div>
 
-            <!-- BU Replacement Callout -->
+            <!-- BU & Driver Substitution Callouts -->
             <div
-              v-if="hoverTip.trip.replaced_vehicle_plate || hoverTip.trip.backup_reason"
+              v-if="hoverTip.trip.is_backup_vehicle || hoverTip.trip.replaced_vehicle_plate"
               class="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[10.5px] font-semibold leading-snug"
             >
               🔄 {{ t('inspRunningBu') }} <b>{{ hoverTip.trip.replaced_vehicle_plate || '—' }}</b>
+              <span v-if="hoverTip.trip.backup_reason && !hoverTip.trip.is_backup_driver"> • {{ hoverTip.trip.backup_reason }}</span>
+            </div>
+            <div
+              v-if="hoverTip.trip.is_backup_driver"
+              class="px-2.5 py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-orange-950 text-[10.5px] font-semibold leading-snug"
+            >
+              🔄
+              {{
+                locale === 'ja'
+                  ? '代務運転手（固定運転手:'
+                  : locale === 'en'
+                  ? 'Driver substitution (fixed:'
+                  : 'Thay lái xe (mặc định:'
+              }}
+              <b>{{ hoverTip.trip.replaced_driver_name || hoverTip.trip.vehicle_fixed_driver_name || '—' }}</b>)
               <span v-if="hoverTip.trip.backup_reason"> • {{ hoverTip.trip.backup_reason }}</span>
             </div>
 
@@ -2600,7 +2743,10 @@ const form = reactive({
   is_hold_keep: false,
   title: '',
   vehicle_id: '',
+  vehicle_fixed_driver_id: '',
+  vehicle_fixed_driver_name: '',
   driver_id: '',
+  backup_reason: '',
   primary_passenger_id: '',
   passenger_contact_phone: '',
   startLocal: '',
@@ -2841,13 +2987,49 @@ watch(
   }
 )
 
+const isDriverSubstituted = computed(() =>
+  Boolean(
+    form.vehicle_id &&
+      form.driver_id &&
+      form.vehicle_fixed_driver_id &&
+      form.driver_id !== form.vehicle_fixed_driver_id
+  )
+)
+
+const restoreDefaultVehicleDriver = () => {
+  if (!form.vehicle_fixed_driver_id) return
+  form.driver_id = form.vehicle_fixed_driver_id
+  formLabels.driver = form.vehicle_fixed_driver_name || ''
+  form.backup_reason = ''
+}
+
+const syncVehicleFixedDriverById = async (vehicleId: string, autoFillDriverIfEmpty = true) => {
+  if (!vehicleId) return
+  try {
+    const res = await apiFetch('/masters/vehicles?limit=200')
+    const found = (res.data || []).find((item: any) => item.id === vehicleId)
+    if (!found || form.vehicle_id !== vehicleId) return
+    form.vehicle_fixed_driver_id = found.fixed_driver_id || ''
+    form.vehicle_fixed_driver_name = found.fixed_driver_name || ''
+    if (autoFillDriverIfEmpty && !form.driver_id && found.fixed_driver_id) {
+      form.driver_id = found.fixed_driver_id
+      formLabels.driver = found.fixed_driver_name || ''
+    }
+  } catch {
+    // Non-blocking fallback
+  }
+}
+
 const pickRecommendedPair = (rv: any) => {
   form.vehicle_id = rv.id
   formLabels.vehicle = `${rv.plate_number} (${rv.seat_capacity} ${t('seatsUnit')})`
-  if (rv.fixed_driver_id && rv.fixed_driver_available) {
+  form.vehicle_fixed_driver_id = rv.fixed_driver_id || ''
+  form.vehicle_fixed_driver_name = rv.fixed_driver_name || ''
+  if (rv.fixed_driver_id) {
     form.driver_id = rv.fixed_driver_id
     formLabels.driver = rv.fixed_driver_name || ''
   }
+  form.backup_reason = ''
 }
 
 const pickRecommendedDriver = (rd: any) => {
@@ -3254,17 +3436,26 @@ const addStopRow = () => {
 const onVehicleSelected = (v: any | null) => {
   if (!v) {
     formLabels.vehicle = ''
+    form.vehicle_fixed_driver_id = ''
+    form.vehicle_fixed_driver_name = ''
+    form.backup_reason = ''
     return
   }
   formLabels.vehicle = `${v.plate_number} (${v.seat_capacity} ${t('seatsUnit')})`
+  form.vehicle_fixed_driver_id = v.fixed_driver_id || ''
+  form.vehicle_fixed_driver_name = v.fixed_driver_name || ''
   if (v.fixed_driver_id) {
     form.driver_id = v.fixed_driver_id
     formLabels.driver = v.fixed_driver_name || ''
   }
+  form.backup_reason = ''
 }
 
 const onDriverSelected = (d: any | null) => {
   formLabels.driver = d ? `${d.full_name} (${d.employee_code})` : ''
+  if (!d || d.user_id === form.vehicle_fixed_driver_id) {
+    form.backup_reason = ''
+  }
 }
 
 const onCustomerSelected = (c: any | null) => {
@@ -3279,6 +3470,7 @@ const onCustomerSelected = (c: any | null) => {
   if (c.dedicated_vehicle_id && !form.vehicle_id) {
     form.vehicle_id = c.dedicated_vehicle_id
     formLabels.vehicle = c.dedicated_vehicle_plate || ''
+    syncVehicleFixedDriverById(c.dedicated_vehicle_id, true)
   }
 }
 
@@ -3331,10 +3523,15 @@ const openCreateFromCell = (row: any, dateStr: string, startHour: number, endHou
   formLabels.vehicle = ''
   formLabels.driver = ''
   formLabels.customer = ''
+  form.vehicle_fixed_driver_id = ''
+  form.vehicle_fixed_driver_name = ''
+  form.backup_reason = ''
 
   if (dimension.value === 'VEHICLE') {
     form.vehicle_id = row.id
     formLabels.vehicle = row.primaryTitle
+    form.vehicle_fixed_driver_id = row.raw.fixed_driver_id || ''
+    form.vehicle_fixed_driver_name = row.raw.fixed_driver_name || ''
     form.driver_id = row.raw.fixed_driver_id || ''
     formLabels.driver = row.raw.fixed_driver_name || ''
   } else if (dimension.value === 'DRIVER') {
@@ -3342,12 +3539,19 @@ const openCreateFromCell = (row: any, dateStr: string, startHour: number, endHou
     formLabels.driver = row.primaryTitle
     form.vehicle_id = row.raw.fixed_vehicle_id || ''
     formLabels.vehicle = row.raw.fixed_vehicle_plate || ''
+    if (row.raw.fixed_vehicle_id) {
+      form.vehicle_fixed_driver_id = row.id
+      form.vehicle_fixed_driver_name = row.raw.full_name || row.primaryTitle
+    }
   } else if (dimension.value === 'CUSTOMER') {
     form.primary_passenger_id = row.id
     formLabels.customer = row.primaryTitle
     form.vehicle_id = row.raw.dedicated_vehicle_id || ''
     formLabels.vehicle = row.raw.dedicated_vehicle_plate || ''
     form.passenger_contact_phone = row.raw.phone || ''
+    if (row.raw.dedicated_vehicle_id) {
+      syncVehicleFixedDriverById(row.raw.dedicated_vehicle_id, true)
+    }
   }
 
   const finalEndH = endHour ?? Math.min(23, startHour + 1)
@@ -3371,7 +3575,10 @@ const openCreateModal = () => {
   form.stops = []
   resetExtraTripFields()
   form.vehicle_id = ''
+  form.vehicle_fixed_driver_id = ''
+  form.vehicle_fixed_driver_name = ''
   form.driver_id = ''
+  form.backup_reason = ''
   form.primary_passenger_id = ''
   form.passenger_contact_phone = ''
   form.pickup_address = ''
@@ -3397,8 +3604,14 @@ const populateFormFromTrip = (tr: any) => {
   form.is_hold_keep = tr.dispatch_color_status === 'HOLD_ORANGE'
   form.title = tr.title
   form.vehicle_id = tr.vehicle_id || ''
+  form.vehicle_fixed_driver_id = tr.vehicle_fixed_driver_id || ''
+  form.vehicle_fixed_driver_name = tr.vehicle_fixed_driver_name || ''
   form.driver_id = tr.driver_id || ''
+  form.backup_reason = tr.backup_reason || ''
   form.primary_passenger_id = tr.primary_passenger_id || ''
+  if (tr.vehicle_id && !tr.vehicle_fixed_driver_id) {
+    syncVehicleFixedDriverById(tr.vehicle_id, false)
+  }
   formLabels.vehicle = tr.vehicle_plate ? `${tr.vehicle_plate} (${tr.vehicle_seat_capacity || '-'} ${t('seatsUnit')})` : ''
   formLabels.driver = tr.driver_name || ''
   formLabels.customer = tr.passenger_name || ''
@@ -3638,6 +3851,7 @@ const submitTripForm = async () => {
       required_language: form.required_language || null,
       vehicle_id: form.vehicle_id || null,
       driver_id: form.driver_id || null,
+      ...(isDriverSubstituted.value ? { backup_reason: form.backup_reason.trim() || null } : {}),
       primary_passenger_id: form.primary_passenger_id || null,
       passenger_contact_phone: form.passenger_contact_phone || null,
       title: form.title,

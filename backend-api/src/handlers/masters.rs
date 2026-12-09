@@ -1014,12 +1014,37 @@ pub struct UpsertVehicleReq {
     pub attachments: Option<serde_json::Value>,
 }
 
+pub async fn ensure_vehicle_fixed_driver(pool: &sqlx::PgPool, driver_id: Option<Uuid>) -> AppResult<Uuid> {
+    let did = driver_id.ok_or_else(|| {
+        AppError::bad_request_i18n(
+            "Mỗi phương tiện phải được gán 1 Lái xe cố định (mặc định)",
+            "Each vehicle must be assigned a fixed default driver",
+            "各車両には専属ドライバーを1名割り当てる必要があります",
+        )
+    })?;
+    let valid: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM users WHERE id = $1 AND role = 'DRIVER')",
+    )
+    .bind(did)
+    .fetch_one(pool)
+    .await?;
+    if !valid {
+        return Err(AppError::bad_request_i18n(
+            "Lái xe cố định được chọn không hợp lệ hoặc không thuộc vai trò Tài xế",
+            "Selected fixed driver is invalid or does not have DRIVER role",
+            "選択された専属ドライバーが無効です",
+        ));
+    }
+    Ok(did)
+}
+
 pub async fn create_vehicle(
     State(state): State<AppState>,
     auth: AuthUser,
     Json(req): Json<UpsertVehicleReq>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_manager()?;
+    let fixed_driver_id = ensure_vehicle_fixed_driver(&state.db, req.fixed_driver_id).await?;
     let eq = req.equipments.unwrap_or_default();
     let att_json = req.attachments.unwrap_or_else(|| json!([]));
     let id: Uuid = sqlx::query_scalar(
@@ -1042,7 +1067,7 @@ pub async fn create_vehicle(
         "#,
     )
     .bind(req.company_id)
-    .bind(req.fixed_driver_id)
+    .bind(fixed_driver_id)
     .bind(req.code.trim().to_uppercase())
     .bind(req.plate_number.trim().to_uppercase())
     .bind(req.brand.trim())
@@ -1075,6 +1100,7 @@ pub async fn update_vehicle(
     Json(req): Json<UpsertVehicleReq>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_manager()?;
+    let fixed_driver_id = ensure_vehicle_fixed_driver(&state.db, req.fixed_driver_id).await?;
     sqlx::query(
         r#"
         UPDATE vehicles
@@ -1103,7 +1129,7 @@ pub async fn update_vehicle(
         "#,
     )
     .bind(req.company_id)
-    .bind(req.fixed_driver_id)
+    .bind(fixed_driver_id)
     .bind(req.code.trim().to_uppercase())
     .bind(req.plate_number.trim().to_uppercase())
     .bind(req.brand.trim())

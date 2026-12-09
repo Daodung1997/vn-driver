@@ -28,6 +28,8 @@ pub struct DispatchTripDto {
     pub vehicle_category: Option<String>,
     pub vehicle_seat_capacity: Option<i32>,
     pub vehicle_branch: Option<String>,
+    pub vehicle_fixed_driver_id: Option<Uuid>,
+    pub vehicle_fixed_driver_name: Option<String>,
     pub driver_id: Option<Uuid>,
     pub driver_name: Option<String>,
     pub driver_phone: Option<String>,
@@ -94,6 +96,7 @@ const TRIP_SELECT_SQL: &str = r#"
         t.vehicle_id, v.code AS vehicle_code, v.plate_number AS vehicle_plate,
         (v.brand || ' ' || v.model) AS vehicle_model, v.vehicle_category,
         v.seat_capacity AS vehicle_seat_capacity, v.branch_code AS vehicle_branch,
+        v.fixed_driver_id AS vehicle_fixed_driver_id, vdu.full_name AS vehicle_fixed_driver_name,
         t.driver_id, du.full_name AS driver_name, du.phone AS driver_phone,
         dp.license_class AS driver_license_class,
         t.primary_passenger_id, pu.full_name AS passenger_name, pu.phone AS passenger_phone,
@@ -117,6 +120,7 @@ const TRIP_SELECT_SQL: &str = r#"
     FROM dispatch_trips t
     LEFT JOIN companies c ON c.id = t.company_id
     LEFT JOIN vehicles v ON v.id = t.vehicle_id
+    LEFT JOIN users vdu ON vdu.id = v.fixed_driver_id
     LEFT JOIN vehicles rv ON rv.id = t.replaced_vehicle_id
     LEFT JOIN users du ON du.id = t.driver_id
     LEFT JOIN driver_profiles dp ON dp.user_id = t.driver_id
@@ -212,6 +216,7 @@ pub struct CreateTripReq {
     pub guest_phone: Option<String>,
     pub flight_code: Option<String>,
     pub welcome_sign_text: Option<String>,
+    pub backup_reason: Option<String>,
     pub is_hold_keep: Option<bool>, // Orange "Keep xe chưa fix lịch"
     pub customer_notified: Option<bool>,
     pub payment_mode: Option<String>,
@@ -884,15 +889,28 @@ pub async fn create_trip(
 
     let mut resolved_driver_id = req.driver_id;
     let mut is_backup_vehicle = false;
+    let mut is_backup_driver = false;
+    let mut replaced_driver_id: Option<Uuid> = None;
+    let mut resolved_backup_reason = req
+        .backup_reason
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     if let Some(vid) = resolved_vehicle_id {
-        let v_info: Option<(Option<Uuid>, String, String)> = sqlx::query_as(
-            "SELECT fixed_driver_id, vehicle_category, status FROM vehicles WHERE id = $1",
+        let v_info: Option<(Option<Uuid>, Option<String>, String, String)> = sqlx::query_as(
+            r#"
+            SELECT v.fixed_driver_id, fu.full_name, v.vehicle_category, v.status
+            FROM vehicles v
+            LEFT JOIN users fu ON fu.id = v.fixed_driver_id
+            WHERE v.id = $1
+            "#,
         )
         .bind(vid)
         .fetch_optional(&state.db)
         .await?;
 
-        if let Some((fixed_drv, cat, st)) = v_info {
+        if let Some((fixed_drv, fixed_drv_name, cat, st)) = v_info {
             if (st == "MAINTENANCE" || st == "INACTIVE") && !is_hold {
                 return Err(AppError::conflict_i18n(
                     "Xe đang ở trạng thái Bảo dưỡng / Ngừng khai thác. Vui lòng chọn Xe dự phòng (BU).",
@@ -902,6 +920,18 @@ pub async fn create_trip(
             }
             if resolved_driver_id.is_none() && !is_hold {
                 resolved_driver_id = fixed_drv;
+            }
+            if let (Some(assigned_d), Some(fixed_d)) = (resolved_driver_id, fixed_drv) {
+                if assigned_d != fixed_d {
+                    is_backup_driver = true;
+                    replaced_driver_id = Some(fixed_d);
+                    if resolved_backup_reason.is_none() {
+                        resolved_backup_reason = Some(format!(
+                            "Thay lái xe mặc định ({})",
+                            fixed_drv_name.as_deref().unwrap_or("Lái xe chính")
+                        ));
+                    }
+                }
             }
             if cat == "BACKUP" {
                 is_backup_vehicle = true;
@@ -1094,7 +1124,8 @@ pub async fn create_trip(
             INSERT INTO dispatch_trips (
                 trip_code, booking_code, company_id, recurrence_rule_id,
                 vehicle_id, driver_id, primary_passenger_id, passenger_contact_phone,
-                is_backup_vehicle, trip_category, title, scheduled_start, scheduled_end,
+                is_backup_vehicle, is_backup_driver, replaced_driver_id, backup_reason,
+                trip_category, title, scheduled_start, scheduled_end,
                 pickup_address, pickup_lat, pickup_lng, dropoff_address, dropoff_lat, dropoff_lng,
                 estimated_km, guest_name, guest_company, guest_phone, flight_code, welcome_sign_text,
                 status, dispatch_color_status, customer_notified, customer_notified_at,
@@ -1104,7 +1135,8 @@ pub async fn create_trip(
             VALUES (
                 $1, $2, $3, $4,
                 $5, $6, $7, $8,
-                $9, $10, $11, $12, $13,
+                $9, $36, $37, $38,
+                $10, $11, $12, $13,
                 $14, $15, $16, $17, $18, $19,
                 COALESCE($20, 15.0), $21, $22, $23, $24, $25,
                 'SCHEDULED', $26, $27, CASE WHEN $27 THEN NOW() ELSE NULL END,
@@ -1149,6 +1181,9 @@ pub async fn create_trip(
         .bind(&color)
         .bind(&req.notes)
         .bind(auth.user_id)
+        .bind(is_backup_driver)
+        .bind(replaced_driver_id)
+        .bind(&resolved_backup_reason)
         .fetch_one(&state.db)
         .await?;
 
@@ -1234,7 +1269,30 @@ pub struct UpdateTripReq {
     pub payment_mode: Option<String>,
     pub cash_collect_vnd: Option<f64>,
     pub itinerary_stops: Option<serde_json::Value>,
+    pub backup_reason: Option<String>,
     pub notes: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct CurrentTripUpdateRow {
+    vehicle_id: Option<Uuid>,
+    driver_id: Option<Uuid>,
+    scheduled_start: DateTime<Utc>,
+    scheduled_end: DateTime<Utc>,
+    pickup_address: String,
+    primary_passenger_id: Option<Uuid>,
+    passenger_contact_phone: Option<String>,
+    guest_phone: Option<String>,
+    dispatch_color_status: String,
+    status: String,
+    guest_name: Option<String>,
+    title: String,
+    dropoff_address: String,
+    guest_company: Option<String>,
+    required_language: Option<String>,
+    required_equipment: Option<String>,
+    is_backup_vehicle: bool,
+    backup_reason: Option<String>,
 }
 
 pub async fn update_trip(
@@ -1243,29 +1301,13 @@ pub async fn update_trip(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateTripReq>,
 ) -> AppResult<Json<serde_json::Value>> {
-    let current: (
-        Option<Uuid>,
-        Option<Uuid>,
-        DateTime<Utc>,
-        DateTime<Utc>,
-        String,
-        Option<Uuid>,
-        Option<String>,
-        Option<String>,
-        String,
-        String,
-        Option<String>,
-        String,
-        String,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-    ) = sqlx::query_as(
+    let current = sqlx::query_as::<_, CurrentTripUpdateRow>(
         r#"
         SELECT vehicle_id, driver_id, scheduled_start, scheduled_end,
                pickup_address, primary_passenger_id, passenger_contact_phone, guest_phone,
                dispatch_color_status, status, guest_name,
-               title, dropoff_address, guest_company, required_language, required_equipment
+               title, dropoff_address, guest_company, required_language, required_equipment,
+               is_backup_vehicle, backup_reason
         FROM dispatch_trips
         WHERE id = $1
         "#,
@@ -1280,34 +1322,81 @@ pub async fn update_trip(
     } else if let Some(ref cs) = req.dispatch_color_status {
         cs == "HOLD_ORANGE"
     } else {
-        current.8 == "HOLD_ORANGE"
+        current.dispatch_color_status == "HOLD_ORANGE"
     };
 
     let new_vid = if req.clear_vehicle.unwrap_or(false) {
         None
     } else {
-        req.vehicle_id.or(current.0)
+        req.vehicle_id.or(current.vehicle_id)
     };
     let mut new_did = if req.clear_driver.unwrap_or(false) {
         None
     } else {
-        req.driver_id.or(current.1)
+        req.driver_id.or(current.driver_id)
     };
-    // Auto-fill fixed_driver_id when assigning a vehicle to a trip that previously had no driver
-    if new_did.is_none() && !req.clear_driver.unwrap_or(false) && !is_hold {
-        if let Some(vid) = new_vid {
-            if current.0 != Some(vid) {
-                new_did = sqlx::query_scalar("SELECT fixed_driver_id FROM vehicles WHERE id = $1")
-                    .bind(vid)
-                    .fetch_optional(&state.db)
-                    .await?
-                    .flatten();
-            }
+
+    let mut veh_fixed_drv: Option<Uuid> = None;
+    let mut veh_fixed_drv_name: Option<String> = None;
+    if let Some(vid) = new_vid {
+        let f_info: Option<(Option<Uuid>, Option<String>)> = sqlx::query_as(
+            "SELECT v.fixed_driver_id, fu.full_name FROM vehicles v LEFT JOIN users fu ON fu.id = v.fixed_driver_id WHERE v.id = $1",
+        )
+        .bind(vid)
+        .fetch_optional(&state.db)
+        .await?;
+        if let Some((fd, fname)) = f_info {
+            veh_fixed_drv = fd;
+            veh_fixed_drv_name = fname;
+        }
+        // Auto-fill fixed_driver_id when assigning a new vehicle and no driver was explicitly supplied
+        if (new_did.is_none() || (req.driver_id.is_none() && current.vehicle_id != Some(vid)))
+            && !req.clear_driver.unwrap_or(false)
+            && !is_hold
+            && veh_fixed_drv.is_some()
+        {
+            new_did = veh_fixed_drv;
         }
     }
 
-    let new_start = req.scheduled_start.unwrap_or(current.2);
-    let new_end = req.scheduled_end.unwrap_or(current.3);
+    let (next_is_backup_driver, next_replaced_driver_id, next_backup_reason) =
+        match (new_vid, new_did, veh_fixed_drv) {
+            (Some(_), Some(assigned_d), Some(fixed_d)) if assigned_d != fixed_d => {
+                let r = req
+                    .backup_reason
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .or_else(|| current.backup_reason.clone())
+                    .or_else(|| {
+                        Some(format!(
+                            "Thay lái xe mặc định ({})",
+                            veh_fixed_drv_name.as_deref().unwrap_or("Lái xe chính")
+                        ))
+                    });
+                (true, Some(fixed_d), r)
+            }
+            _ => {
+                let r = req
+                    .backup_reason
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .or_else(|| {
+                        if current.is_backup_vehicle {
+                            current.backup_reason.clone()
+                        } else {
+                            None
+                        }
+                    });
+                (false, None, r)
+            }
+        };
+
+    let new_start = req.scheduled_start.unwrap_or(current.scheduled_start);
+    let new_end = req.scheduled_end.unwrap_or(current.scheduled_end);
     if new_end <= new_start {
         return Err(AppError::bad_request_i18n(
             "Thời gian kết thúc phải lớn hơn thời gian bắt đầu",
@@ -1318,42 +1407,42 @@ pub async fn update_trip(
     let new_pickup = req
         .pickup_address
         .clone()
-        .unwrap_or_else(|| current.4.clone());
+        .unwrap_or_else(|| current.pickup_address.clone());
     let new_dropoff = req
         .dropoff_address
         .clone()
-        .unwrap_or_else(|| current.12.clone());
-    let new_title = req.title.clone().unwrap_or_else(|| current.11.clone());
+        .unwrap_or_else(|| current.dropoff_address.clone());
+    let new_title = req.title.clone().unwrap_or_else(|| current.title.clone());
     let new_pid = if req.clear_passenger.unwrap_or(false) {
         None
     } else {
-        req.primary_passenger_id.or(current.5)
+        req.primary_passenger_id.or(current.primary_passenger_id)
     };
     let new_phone = match &req.passenger_contact_phone {
         Some(p) => Some(p.clone()),
-        None => current.6.clone(),
+        None => current.passenger_contact_phone.clone(),
     };
     let new_guest_phone = match &req.guest_phone {
         Some(gp) => Some(gp.clone()),
-        None => current.7.clone(),
+        None => current.guest_phone.clone(),
     };
     let new_guest_name = match &req.guest_name {
         Some(g) => Some(g.clone()),
-        None => current.10.clone(),
+        None => current.guest_name.clone(),
     };
     let new_guest_company = match &req.guest_company {
         Some(gc) => Some(gc.clone()),
-        None => current.13.clone(),
+        None => current.guest_company.clone(),
     };
     let new_req_lang = match &req.required_language {
         Some(rl) => Some(rl.clone()),
-        None => current.14.clone(),
+        None => current.required_language.clone(),
     };
     let new_req_equip = match &req.required_equipment {
         Some(re) => Some(re.clone()),
-        None => current.15.clone(),
+        None => current.required_equipment.clone(),
     };
-    let final_status = req.status.clone().unwrap_or_else(|| current.9.clone());
+    let final_status = req.status.clone().unwrap_or_else(|| current.status.clone());
 
     if final_status != "CANCELLED" {
         let upd_ctx_str = format!(
@@ -1468,6 +1557,9 @@ pub async fn update_trip(
             pickup_lng = COALESCE($29, pickup_lng),
             dropoff_lat = COALESCE($30, dropoff_lat),
             dropoff_lng = COALESCE($31, dropoff_lng),
+            is_backup_driver = $32,
+            replaced_driver_id = $33,
+            backup_reason = $34,
             actual_start = CASE WHEN $10 = 'IN_PROGRESS' AND actual_start IS NULL THEN NOW() ELSE actual_start END,
             actual_end = CASE WHEN $10 = 'COMPLETED' THEN NOW() ELSE actual_end END
         WHERE id = $19
@@ -1504,6 +1596,9 @@ pub async fn update_trip(
     .bind(upd_p_lng)
     .bind(upd_d_lat)
     .bind(upd_d_lng)
+    .bind(next_is_backup_driver)
+    .bind(next_replaced_driver_id)
+    .bind(&next_backup_reason)
     .execute(&state.db)
     .await?;
 

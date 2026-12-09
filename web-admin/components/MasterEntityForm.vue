@@ -287,16 +287,31 @@
               <div class="font-bold text-slate-800 text-xs">{{ t('secOperationalSpecs') }}</div>
             </div>
             <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-              <UiField :label="t('colFixedDriver')" show-optional>
+              <UiField
+                :label="t('colFixedDriver')"
+                required
+                :error="fieldError('fixed_driver_id')"
+                :hint="
+                  trMedia(
+                    'Mỗi xe phải có 1 lái xe mặc định cố định. Khi điều phối chọn xe, hệ thống sẽ tự chọn lái xe này (nếu đổi người khác sẽ đánh dấu Thay lái xe).',
+                    'Every vehicle requires 1 fixed default chauffeur. Dispatch auto-fills this driver when picking the vehicle and flags any substitution.',
+                    '各車両には専属ドライバー1名が必須です。配車時に自動設定され、別ドライバー選択時は運転手交代として記録されます。'
+                  )
+                "
+              >
                 <AsyncSelect
                   v-model="veh.fixed_driver_id"
                   endpoint="/masters/drivers"
                   value-key="user_id"
                   :limit="30"
+                  :clearable="false"
                   :initial-label="veh.fixed_driver_name"
-                  :empty-option-label="t('flexibleLabel')"
+                  :invalid="Boolean(fieldError('fixed_driver_id'))"
+                  :placeholder="t('fieldPickDriverPh')"
                   :format-item="fmtDriver"
-                  @select="(d) => { veh.fixed_driver_name = d?.full_name || '' }"
+                  @select="(d) => { veh.fixed_driver_name = d?.full_name || ''; fv.touch('fixed_driver_id') }"
+                  @change="fv.touch('fixed_driver_id')"
+                  @blur="fv.touch('fixed_driver_id')"
                 />
               </UiField>
 
@@ -1437,7 +1452,8 @@ const requiredChecklist = computed(() => {
       { key: 'code', label: t('fieldCode'), ok: Boolean(veh.code.trim()) },
       { key: 'plate_number', label: t('fieldPlateNumber'), ok: Boolean(veh.plate_number.trim()) },
       { key: 'brand', label: t('fieldBrand'), ok: Boolean(veh.brand.trim()) },
-      { key: 'model', label: t('fieldModel'), ok: Boolean(veh.model.trim()) }
+      { key: 'model', label: t('fieldModel'), ok: Boolean(veh.model.trim()) },
+      { key: 'fixed_driver_id', label: t('colFixedDriver'), ok: Boolean(veh.fixed_driver_id) }
     ]
   }
   if (props.resource === 'drivers') {
@@ -1496,6 +1512,7 @@ const fv = useFormValidation(() => {
       model: reqText(veh.model, t('fieldModel')),
       vehicle_category: reqSelect(veh.vehicle_category, t('colCategory')),
       branch_code: reqSelect(veh.branch_code, t('fieldBranch')),
+      fixed_driver_id: reqSelect(veh.fixed_driver_id, t('colFixedDriver')),
       status: reqSelect(veh.status, t('colStatus')),
       seat_capacity: numberRangeRule(veh.seat_capacity, t('fieldSeats'), 2, 60, true),
       manufacture_year: numberRangeRule(veh.manufacture_year, t('fieldManufYear'), 1995, 2035, false),
