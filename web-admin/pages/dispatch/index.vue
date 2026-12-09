@@ -849,75 +849,118 @@
         <form
           @submit.prevent="submitTripForm"
           novalidate
-          class="w-full max-w-2xl h-screen bg-white border-l border-slate-200 shadow-2xl flex flex-col text-xs animate-slide-in-right"
+          class="w-full max-w-[660px] h-screen bg-slate-100/85 border-l border-slate-200 shadow-2xl flex flex-col text-xs animate-slide-in-right"
         >
-          <div class="px-5 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-center justify-between shrink-0">
-            <div>
-              <div class="text-[10px] uppercase tracking-wider text-cyan-200 font-extrabold">{{ t('drawerDispatchBadge') }}</div>
-              <h3 class="text-sm font-extrabold text-white mt-0.5">
+          <div class="px-4 py-3 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="px-2 py-0.5 rounded-md bg-white/15 border border-white/20 text-[10px] uppercase tracking-wider text-cyan-100 font-extrabold shrink-0">
+                {{ t('drawerDispatchBadge') }}
+              </span>
+              <h3 class="text-sm font-extrabold text-white truncate">
                 {{ editingTripId ? t('drawerEditTripTitle') : t('drawerCreateTripTitle') }}
               </h3>
             </div>
             <button
               type="button"
               @click="showCreate = false"
-              class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold flex items-center justify-center transition"
+              class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold flex items-center justify-center transition shrink-0"
             >
               ✕
             </button>
           </div>
 
-          <div class="flex-1 overflow-y-auto p-5 space-y-4">
-            <div v-if="formError" class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+          <div class="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+            <div v-if="formError" class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-xs">
               ⚠️ {{ formError }}
             </div>
 
-            <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 flex items-center gap-2">
-              <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-              <span>{{ t('reqLegendBanner') }}</span>
+            <!-- BOX 1: BASIC TRIP DETAILS -->
+            <div class="rounded-xl bg-white border border-slate-200/95 shadow-2xs p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-4 h-4 rounded-full bg-blue-100 text-blue-700 font-extrabold text-[10px] inline-flex items-center justify-center shrink-0">1</span>
+                  <span class="text-xs font-extrabold text-slate-800">
+                    {{ locale === 'ja' ? '基本運行情報' : locale === 'en' ? 'Trip Information' : 'Thông tin chuyến đi' }}
+                  </span>
+                </div>
+
+                <!-- Compact Inline Hold Switch -->
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="form.is_hold_keep"
+                  @click="form.is_hold_keep = !form.is_hold_keep"
+                  :class="[
+                    'inline-flex items-center gap-2 px-2.5 py-1 rounded-full border text-[11px] font-bold transition',
+                    form.is_hold_keep
+                      ? 'bg-amber-50 border-amber-300 text-amber-900'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
+                  ]"
+                >
+                  <span>{{ t('fieldKeepTemp') }}</span>
+                  <span
+                    :class="[
+                      'relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors duration-200',
+                      form.is_hold_keep ? 'bg-amber-500' : 'bg-slate-300'
+                    ]"
+                  >
+                    <span
+                      :class="[
+                        'pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow-sm transition duration-200 mt-0.5',
+                        form.is_hold_keep ? 'translate-x-3.5' : 'translate-x-0.5'
+                      ]"
+                    />
+                  </span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <div class="sm:col-span-7">
+                  <UiField compact :label="t('fieldTripTitle')" required :error="tripFv.errorOf('title')">
+                    <input
+                      v-model="form.title"
+                      @focusout="tripFv.touch('title')"
+                      @keydown.enter="tripFv.onEnter('title', $event, submitTripForm)"
+                      :placeholder="t('fieldTripTitlePlaceholder')"
+                      :class="['ui-input-sm', tripFv.hasError('title') ? 'ui-input-error' : '']"
+                    />
+                  </UiField>
+                </div>
+
+                <div class="sm:col-span-5">
+                  <UiField compact :label="t('fieldCustomerGroup')" required :error="tripFv.errorOf('trip_category')">
+                    <UiSelect
+                      compact
+                      v-model="form.trip_category"
+                      :options="tripCategoryOptions"
+                      :invalid="tripFv.hasError('trip_category')"
+                      @change="tripFv.touch('trip_category')"
+                      @blur="tripFv.touch('trip_category')"
+                    />
+                  </UiField>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <div class="sm:col-span-6">
+                  <UiField compact :label="t('fieldBookingCode')">
+                    <input
+                      v-model="form.booking_code"
+                      :placeholder="t('fieldBookingPlaceholder')"
+                      class="ui-input-sm font-mono"
+                    />
+                  </UiField>
+                </div>
+
+                <div class="sm:col-span-6">
+                  <UiField compact :label="t('fieldReqLang')">
+                    <UiSelect compact v-model="form.required_language" :options="reqLangOptions" />
+                  </UiField>
+                </div>
+              </div>
             </div>
 
-            <!-- Booking Code + Hold Switch -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
-              <UiField :label="t('fieldBookingCode')" show-optional>
-                <input
-                  v-model="form.booking_code"
-                  :placeholder="t('fieldBookingPlaceholder')"
-                  class="ui-input font-mono"
-                />
-              </UiField>
-
-              <UiSwitch v-model="form.is_hold_keep" :label="t('fieldKeepTemp')" />
-            </div>
-
-            <!-- Category + Title -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <UiField :label="t('fieldCustomerGroup')" required :error="tripFv.errorOf('trip_category')">
-                <UiSelect
-                  v-model="form.trip_category"
-                  :options="tripCategoryOptions"
-                  :invalid="tripFv.hasError('trip_category')"
-                  @change="tripFv.touch('trip_category')"
-                  @blur="tripFv.touch('trip_category')"
-                />
-              </UiField>
-
-              <UiField :label="t('fieldReqLang')" show-optional>
-                <UiSelect v-model="form.required_language" :options="reqLangOptions" />
-              </UiField>
-            </div>
-
-            <UiField :label="t('fieldTripTitle')" required :error="tripFv.errorOf('title')">
-              <input
-                v-model="form.title"
-                @focusout="tripFv.touch('title')"
-                @keydown.enter="tripFv.onEnter('title', $event, submitTripForm)"
-                :placeholder="t('fieldTripTitlePlaceholder')"
-                :class="['ui-input', tripFv.hasError('title') ? 'ui-input-error' : '']"
-              />
-            </UiField>
-
-            <!-- Google Calendar-Style Time Window, Quick Presets & Recurrence Builder -->
+            <!-- BOX 2: TIME WINDOW & RECURRENCE -->
             <DispatchTimeRecurrencePicker
               v-model:start-local="form.startLocal"
               v-model:end-local="form.endLocal"
@@ -928,20 +971,20 @@
               v-model:skip-conflicts="form.skip_conflicts"
             >
               <template #conflict-banner>
-                <div v-if="recLoading" class="text-[11px] text-slate-500 flex items-center gap-1.5 pt-1">
+                <div v-if="recLoading" class="text-[11px] text-slate-500 flex items-center gap-1.5 pt-0.5">
                   <Loader2 class="w-3.5 h-3.5 animate-spin text-blue-600" />
                   <span>{{ t('smartSlotCheckLoading') }}</span>
                 </div>
                 <div
                   v-else-if="effectiveConflictMessage"
-                  class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[11px] flex items-center gap-2"
+                  class="px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[11px] flex items-center gap-1.5"
                 >
                   <span>⛔</span>
                   <span>{{ effectiveConflictMessage }}</span>
                 </div>
                 <div
                   v-else-if="form.vehicle_id || form.driver_id || form.primary_passenger_id"
-                  class="px-3 py-2 rounded-xl bg-emerald-50/85 border border-emerald-200 text-emerald-800 font-semibold text-[11px] flex items-center gap-1.5"
+                  class="px-2.5 py-1.5 rounded-lg bg-emerald-50/85 border border-emerald-200 text-emerald-800 font-semibold text-[11px] flex items-center gap-1.5"
                 >
                   <span>✓</span>
                   <span>{{ t('smartSlotAllClear') }}</span>
@@ -949,168 +992,194 @@
               </template>
             </DispatchTimeRecurrencePicker>
 
-            <!-- Vehicle & Driver Pickers -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <UiField :label="t('fieldPickVehicle')" show-optional>
-                <AsyncSelect
-                  v-model="form.vehicle_id"
-                  endpoint="/masters/vehicles"
-                  :limit="30"
-                  :placeholder="t('fieldPickVehiclePh')"
-                  :empty-option-label="t('fieldPickVehicleEmpty')"
-                  :initial-label="formLabels.vehicle"
-                  :format-item="formatVehicleOption"
-                  @select="onVehicleSelected"
-                />
-              </UiField>
+            <!-- BOX 3: VEHICLE, DRIVER & CUSTOMER ASSIGNMENT -->
+            <div class="rounded-xl bg-white border border-slate-200/95 shadow-2xs p-3 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-4 h-4 rounded-full bg-blue-100 text-blue-700 font-extrabold text-[10px] inline-flex items-center justify-center shrink-0">3</span>
+                  <span class="text-xs font-extrabold text-slate-800">
+                    {{ locale === 'ja' ? '車両・運転手・顧客' : locale === 'en' ? 'Vehicle, Driver & Customer' : 'Xe, Lái xe & Khách hàng' }}
+                  </span>
+                </div>
 
-              <UiField :label="t('fieldPickDriver')" show-optional>
-                <AsyncSelect
-                  v-model="form.driver_id"
-                  endpoint="/masters/drivers"
-                  value-key="user_id"
-                  :limit="30"
-                  :placeholder="t('fieldPickDriverPh')"
-                  :empty-option-label="t('fieldPickDriverEmpty')"
-                  :initial-label="formLabels.driver"
-                  :format-item="formatDriverOption"
-                  @select="onDriverSelected"
-                />
-              </UiField>
-            </div>
+                <button
+                  type="button"
+                  @click="showSmartRecs = !showSmartRecs"
+                  :class="[
+                    'px-2.5 py-1 rounded-lg border text-[10.5px] font-bold inline-flex items-center gap-1 transition',
+                    showSmartRecs
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200'
+                  ]"
+                >
+                  <Sparkles class="w-3 h-3" />
+                  <span>
+                    {{
+                      locale === 'ja'
+                        ? `空き車両提案 (${recData.available_vehicles.length})`
+                        : locale === 'en'
+                        ? `Quick Suggest (${recData.available_vehicles.length})`
+                        : `Gợi ý xe trống (${recData.available_vehicles.length})`
+                    }}
+                  </span>
+                </button>
+              </div>
 
-            <!-- Fixed Driver Default / Driver Substitution ("Thay lái xe") Banner -->
-            <div v-if="form.vehicle_id && form.vehicle_fixed_driver_id" class="mt-2">
-              <div
-                v-if="isDriverSubstituted"
-                class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 space-y-2"
-              >
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="text-xs font-extrabold flex items-center gap-1.5">
-                    <span>🔄</span>
-                    <span>
+              <!-- Vehicle & Driver Pickers -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <UiField compact :label="t('fieldPickVehicle')">
+                  <AsyncSelect
+                    compact
+                    v-model="form.vehicle_id"
+                    endpoint="/masters/vehicles"
+                    :limit="30"
+                    :placeholder="t('fieldPickVehiclePh')"
+                    :empty-option-label="t('fieldPickVehicleEmpty')"
+                    :initial-label="formLabels.vehicle"
+                    :format-item="formatVehicleOption"
+                    @select="onVehicleSelected"
+                  />
+                </UiField>
+
+                <UiField compact :label="t('fieldPickDriver')">
+                  <AsyncSelect
+                    compact
+                    v-model="form.driver_id"
+                    endpoint="/masters/drivers"
+                    value-key="user_id"
+                    :limit="30"
+                    :placeholder="t('fieldPickDriverPh')"
+                    :empty-option-label="t('fieldPickDriverEmpty')"
+                    :initial-label="formLabels.driver"
+                    :format-item="formatDriverOption"
+                    @select="onDriverSelected"
+                  />
+                </UiField>
+              </div>
+
+              <!-- Fixed Driver Default / Driver Substitution ("Thay lái xe") Banner -->
+              <div v-if="form.vehicle_id && form.vehicle_fixed_driver_id">
+                <div
+                  v-if="isDriverSubstituted"
+                  class="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 space-y-1.5"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-[11px] font-extrabold flex items-center gap-1.5">
+                      <span>🔄</span>
+                      <span>
+                        {{
+                          locale === 'ja'
+                            ? '運転手変更（代務）'
+                            : locale === 'en'
+                            ? 'Driver Substitution'
+                            : 'Đang đánh dấu: Thay lái xe'
+                        }}
+                      </span>
+                      <span class="font-normal text-amber-900/90">
+                        ({{ locale === 'ja' ? '固定' : locale === 'en' ? 'Fixed' : 'Mặc định' }}: {{ form.vehicle_fixed_driver_name || '—' }})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      @click="restoreDefaultVehicleDriver"
+                      class="px-2 py-0.5 rounded-md bg-white hover:bg-amber-100 border border-amber-300 text-[10.5px] font-bold text-amber-900 transition"
+                    >
+                      ↩
                       {{
                         locale === 'ja'
-                          ? '運転手変更（代務運転手）としてマーク'
+                          ? '専属に戻す'
                           : locale === 'en'
-                          ? 'Marked as Driver Substitution'
-                          : 'Đang đánh dấu: Thay lái xe'
+                          ? 'Restore fixed'
+                          : 'Lấy lại mặc định'
                       }}
-                    </span>
+                    </button>
                   </div>
+                  <input
+                    v-model="form.backup_reason"
+                    type="text"
+                    :placeholder="
+                      locale === 'ja'
+                        ? '代務理由（任意：休暇、重複シフトなど）'
+                        : locale === 'en'
+                        ? 'Substitution reason (optional: on leave, overlap...)'
+                        : 'Lý do thay lái xe (tùy chọn: nghỉ phép, trùng lịch...)'
+                    "
+                    class="ui-input-sm !border-amber-300"
+                  />
+                </div>
+                <div
+                  v-else-if="form.driver_id === form.vehicle_fixed_driver_id"
+                  class="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-semibold flex items-center justify-between gap-2"
+                >
+                  <span>
+                    ✓
+                    {{
+                      locale === 'ja'
+                        ? `固定運転手をセット済み: ${form.vehicle_fixed_driver_name || ''}`
+                        : locale === 'en'
+                        ? `Default fixed driver: ${form.vehicle_fixed_driver_name || ''}`
+                        : `Đúng lái xe cố định của xe: ${form.vehicle_fixed_driver_name || ''}`
+                    }}
+                  </span>
+                </div>
+                <div
+                  v-else
+                  class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-medium flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span>
+                    {{
+                      locale === 'ja'
+                        ? `固定運転手: ${form.vehicle_fixed_driver_name || '—'}`
+                        : locale === 'en'
+                        ? `Fixed driver: ${form.vehicle_fixed_driver_name || '—'}`
+                        : `Lái xe mặc định của xe: ${form.vehicle_fixed_driver_name || '—'}`
+                    }}
+                  </span>
                   <button
                     type="button"
                     @click="restoreDefaultVehicleDriver"
-                    class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-[11px] font-bold text-amber-900 transition"
+                    class="px-2 py-0.5 rounded-md bg-white hover:bg-slate-100 border border-slate-300 text-[10.5px] font-bold text-slate-800 transition"
                   >
-                    ↩
+                    👨‍✈️
                     {{
                       locale === 'ja'
-                        ? '専属運転手に戻す'
+                        ? '固定を適用'
                         : locale === 'en'
-                        ? 'Restore fixed driver'
-                        : 'Chọn lại lái xe mặc định'
+                        ? 'Use default'
+                        : 'Lấy lái xe mặc định'
                     }}
                   </button>
                 </div>
-                <p class="text-[11px] text-amber-900/90 leading-snug">
-                  {{
-                    locale === 'ja'
-                      ? `車両の固定運転手（${form.vehicle_fixed_driver_name || '—'}）と異なる運転手が選択されたため、配車カードに「代務」が表示されます。`
-                      : locale === 'en'
-                      ? `Vehicle fixed driver is ${form.vehicle_fixed_driver_name || '—'}. Assigning someone else marks this trip as a driver substitution.`
-                      : `Lái xe cố định mặc định của xe là ${form.vehicle_fixed_driver_name || '—'}. Chọn người khác sẽ đánh dấu chuyến này là Thay lái xe.`
-                  }}
-                </p>
-                <input
-                  v-model="form.backup_reason"
-                  type="text"
-                  :placeholder="
-                    locale === 'ja'
-                      ? '運転手変更の理由（任意：休暇、重複シフトなど）'
-                      : locale === 'en'
-                      ? 'Substitution reason (optional: on leave, schedule overlap...)'
-                      : 'Lý do thay lái xe (tùy chọn: nghỉ phép, trùng lịch...)'
-                  "
-                  class="w-full h-8 px-2.5 rounded-lg bg-white border border-amber-300 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                />
               </div>
+
+              <!-- Compact Selected Vehicle Day Schedule & Free Slots -->
               <div
-                v-else-if="form.driver_id === form.vehicle_fixed_driver_id"
-                class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center justify-between gap-2"
+                v-if="form.vehicle_id && (recData.vehicle_day_slots.length || recData.suggested_free_slots.length)"
+                class="px-2.5 py-2 rounded-lg bg-violet-50/70 border border-violet-200/80 space-y-1.5"
               >
-                <span>
-                  ✓
-                  {{
-                    locale === 'ja'
-                      ? `車両の固定運転手を自動セット済み: ${form.vehicle_fixed_driver_name || ''}`
-                      : locale === 'en'
-                      ? `Default fixed driver assigned: ${form.vehicle_fixed_driver_name || ''}`
-                      : `Đang chạy đúng lái xe cố định của xe: ${form.vehicle_fixed_driver_name || ''}`
-                  }}
-                </span>
-              </div>
-              <div
-                v-else
-                class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium flex flex-wrap items-center justify-between gap-2"
-              >
-                <span>
-                  {{
-                    locale === 'ja'
-                      ? `固定運転手: ${form.vehicle_fixed_driver_name || '—'}`
-                      : locale === 'en'
-                      ? `Fixed driver: ${form.vehicle_fixed_driver_name || '—'}`
-                      : `Lái xe mặc định của xe: ${form.vehicle_fixed_driver_name || '—'}`
-                  }}
-                </span>
-                <button
-                  type="button"
-                  @click="restoreDefaultVehicleDriver"
-                  class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-800 transition"
-                >
-                  👨‍✈️
-                  {{
-                    locale === 'ja'
-                      ? '固定運転手を割り当て'
-                      : locale === 'en'
-                      ? 'Use default driver'
-                      : 'Lấy lái xe mặc định'
-                  }}
-                </button>
-              </div>
-            </div>
-
-            <!-- Selected Vehicle Sequential Free Slots & Day Schedule Radar -->
-            <div
-              v-if="form.vehicle_id && (recData.vehicle_day_slots.length || recData.suggested_free_slots.length)"
-              class="p-3.5 rounded-2xl bg-violet-50/60 border border-violet-200/80 space-y-2.5"
-            >
-              <div class="font-bold text-violet-950 flex items-center justify-between">
-                <span>🗓️ {{ t('vehDayTimelineTitle') }}</span>
-                <span class="text-[10px] font-mono text-violet-700">{{ form.startLocal.slice(0, 10) }}</span>
-              </div>
-
-              <div v-if="recData.vehicle_day_slots.length" class="flex flex-wrap gap-1.5">
-                <span
-                  v-for="(sl, idx) in recData.vehicle_day_slots"
-                  :key="idx"
-                  class="px-2 py-1 rounded-lg bg-white border border-violet-200 text-[10px] font-semibold text-slate-700"
-                >
-                  <b class="font-mono text-violet-800">{{ fmtTime(sl.start_time) }}–{{ fmtTime(sl.end_time) }}</b>
-                  • {{ sl.label }}
-                </span>
-              </div>
-
-              <div v-if="recData.suggested_free_slots.length" class="space-y-1">
-                <div class="text-[11px] text-violet-800 font-medium">{{ t('vehFreeSlotsHint') }}</div>
-                <div class="flex flex-wrap gap-1.5">
+                <div class="flex items-center justify-between gap-2 text-[10.5px] font-bold text-violet-950">
+                  <span>🗓️ {{ t('vehDayTimelineTitle') }}</span>
+                  <span class="font-mono text-violet-700">{{ form.startLocal.slice(0, 10) }}</span>
+                </div>
+                <div v-if="recData.vehicle_day_slots.length" class="flex flex-wrap gap-1">
+                  <span
+                    v-for="(sl, idx) in recData.vehicle_day_slots"
+                    :key="idx"
+                    class="px-1.5 py-0.5 rounded bg-white border border-violet-200 text-[10px] font-medium text-slate-700"
+                  >
+                    <b class="font-mono text-violet-800">{{ fmtTime(sl.start_time) }}–{{ fmtTime(sl.end_time) }}</b>
+                    • {{ sl.label }}
+                  </span>
+                </div>
+                <div v-if="recData.suggested_free_slots.length" class="flex flex-wrap items-center gap-1">
+                  <span class="text-[10px] text-violet-800 font-semibold mr-0.5">{{ locale === 'ja' ? '空き:' : locale === 'en' ? 'Free:' : 'Giờ trống:' }}</span>
                   <button
                     v-for="fs in recData.suggested_free_slots"
                     :key="fs.label"
                     type="button"
                     @click="form.startLocal = fs.start_local; form.endLocal = fs.end_local"
                     :class="[
-                      'px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold border transition',
+                      'px-2 py-0.5 rounded font-mono text-[10px] font-bold border transition',
                       form.startLocal === fs.start_local && form.endLocal === fs.end_local
                         ? 'bg-violet-700 text-white border-violet-700'
                         : 'bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -1120,245 +1189,272 @@
                   </button>
                 </div>
               </div>
-            </div>
 
-            <!-- SMART RECOMMENDATION ENGINE: 1-CLICK ASSIGN FREE VEHICLE + DRIVER -->
-            <div class="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-200/80 space-y-2.5">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <div class="font-bold text-blue-950 flex items-center gap-1.5">
-                    <Sparkles class="w-3.5 h-3.5 text-blue-600" />
-                    <span>{{ t('smartSuggestTitle') }}</span>
-                  </div>
-                  <p class="text-[10px] text-blue-800/80 mt-0.5">{{ t('smartSuggestSub') }}</p>
+              <!-- Collapsible Smart Recommendations -->
+              <div v-if="showSmartRecs" class="p-2.5 rounded-lg bg-blue-50/60 border border-blue-200/80 space-y-2">
+                <div v-if="!recLoading && recData.available_vehicles.length === 0" class="text-[11px] text-amber-800 font-medium">
+                  {{ t('smartNoVehicles') }}
                 </div>
-              </div>
+                <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <button
+                    v-for="rv in recData.available_vehicles.slice(0, 4)"
+                    :key="rv.id"
+                    type="button"
+                    @click="pickRecommendedPair(rv)"
+                    :class="[
+                      'p-2 rounded-lg border text-left transition flex flex-col gap-0.5',
+                      form.vehicle_id === rv.id
+                        ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
+                        : 'bg-white hover:border-blue-400 border-slate-200/90 text-slate-800'
+                    ]"
+                  >
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="font-mono font-extrabold text-[11px]">{{ rv.plate_number }} ({{ rv.seat_capacity }}c)</span>
+                      <span
+                        v-if="rv.released_by_customer"
+                        class="px-1 py-0.2 rounded bg-cyan-500 text-white text-[9px] font-bold"
+                      >
+                        {{ t('smartReleasedTag') }}
+                      </span>
+                      <span
+                        v-else
+                        :class="[
+                          'px-1 py-0.2 rounded text-[9px] font-bold',
+                          form.vehicle_id === rv.id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+                        ]"
+                      >
+                        {{ te(rv.vehicle_category) }}
+                      </span>
+                    </div>
+                    <div :class="['text-[10px] truncate', form.vehicle_id === rv.id ? 'text-blue-100' : 'text-slate-500']">
+                      {{ rv.brand }} {{ rv.model }} •
+                      <span v-if="rv.fixed_driver_name" class="font-semibold">
+                        👨‍✈️ {{ rv.fixed_driver_name }}
+                      </span>
+                    </div>
+                  </button>
+                </div>
 
-              <div v-if="!recLoading && recData.available_vehicles.length === 0" class="text-[11px] text-amber-800 font-medium">
-                {{ t('smartNoVehicles') }}
-              </div>
-
-              <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  v-for="rv in recData.available_vehicles.slice(0, 4)"
-                  :key="rv.id"
-                  type="button"
-                  @click="pickRecommendedPair(rv)"
-                  :class="[
-                    'p-2.5 rounded-xl border text-left transition flex flex-col justify-between gap-1',
-                    form.vehicle_id === rv.id
-                      ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
-                      : 'bg-white hover:border-blue-400 border-slate-200/90 text-slate-800'
-                  ]"
-                >
-                  <div class="flex items-center justify-between gap-1">
-                    <span class="font-mono font-extrabold text-xs">{{ rv.plate_number }} ({{ rv.seat_capacity }}c)</span>
-                    <span
-                      v-if="rv.released_by_customer"
-                      class="px-1.5 py-0.2 rounded bg-cyan-500 text-white text-[9px] font-bold"
-                    >
-                      {{ t('smartReleasedTag') }}
-                    </span>
-                    <span
-                      v-else
-                      :class="[
-                        'px-1.5 py-0.2 rounded text-[9px] font-bold',
-                        form.vehicle_id === rv.id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-                      ]"
-                    >
-                      {{ te(rv.vehicle_category) }}
-                    </span>
-                  </div>
-                  <div :class="['text-[10px] truncate', form.vehicle_id === rv.id ? 'text-blue-100' : 'text-slate-500']">
-                    {{ rv.brand }} {{ rv.model }} •
-                    <span v-if="rv.fixed_driver_name && rv.fixed_driver_available" class="font-semibold">
-                      👨‍✈️ {{ rv.fixed_driver_name }} ({{ t('smartFixedDrvFree') }})
-                    </span>
-                    <span v-else>{{ t('flexibleLabel') }}</span>
-                  </div>
-                </button>
-              </div>
-
-              <!-- Quick Free Drivers Strip (when vehicle has no fixed driver or fixed driver is busy) -->
-              <div v-if="recData.available_drivers.length" class="pt-1 space-y-1">
-                <div class="text-[10px] font-bold text-blue-900">{{ t('smartFreeDriversTitle') }}</div>
-                <div class="flex flex-wrap gap-1.5">
+                <div v-if="recData.available_drivers.length" class="flex flex-wrap items-center gap-1 pt-0.5">
+                  <span class="text-[10px] font-bold text-blue-900 mr-0.5">{{ locale === 'ja' ? '空き運転手:' : locale === 'en' ? 'Free drivers:' : 'Tài xế rảnh:' }}</span>
                   <button
                     v-for="rd in recData.available_drivers.slice(0, 5)"
                     :key="rd.user_id"
                     type="button"
                     @click="pickRecommendedDriver(rd)"
                     :class="[
-                      'px-2.5 py-1 rounded-lg border text-[10px] font-semibold transition',
+                      'px-2 py-0.5 rounded-md border text-[10px] font-semibold transition',
                       form.driver_id === rd.user_id
                         ? 'bg-emerald-600 text-white border-emerald-700'
                         : 'bg-white hover:bg-emerald-50 text-slate-700 border-slate-200'
                     ]"
                   >
-                    👨‍✈️ {{ rd.full_name }} ({{ rd.license_class }} • {{ (rd.spoken_languages || []).join('/').toUpperCase() }})
+                    👨‍✈️ {{ rd.full_name }} ({{ rd.license_class }})
                   </button>
                 </div>
               </div>
-            </div>
 
-            <!-- Customer & Contact -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <UiField :label="t('fieldPickCustomer')" show-optional>
-                <AsyncSelect
-                  v-model="form.primary_passenger_id"
-                  endpoint="/masters/customers"
-                  value-key="user_id"
-                  :limit="30"
-                  :placeholder="t('fieldPickCustomerPh')"
-                  :empty-option-label="t('fieldPickCustomerEmpty')"
-                  :initial-label="formLabels.customer"
-                  :format-item="formatCustomerOption"
-                  @select="onCustomerSelected"
-                />
-              </UiField>
-
-              <UiField :label="t('fieldContactPhone')" show-optional :error="tripFv.errorOf('passenger_contact_phone')">
-                <input
-                  v-model="form.passenger_contact_phone"
-                  @focusout="tripFv.touch('passenger_contact_phone')"
-                  @keydown.enter="tripFv.onEnter('passenger_contact_phone', $event, submitTripForm)"
-                  :placeholder="t('fieldContactPhonePh')"
-                  :class="['ui-input', tripFv.hasError('passenger_contact_phone') ? 'ui-input-error' : '']"
-                />
-              </UiField>
-            </div>
-
-            <!-- Pickup & Dropoff -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <UiField :label="t('fieldPickupAddr')" required :error="tripFv.errorOf('pickup_address')">
-                <div class="space-y-1.5">
+              <!-- Customer & Contact Phone -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
+                <UiField compact :label="t('fieldPickCustomer')">
                   <AsyncSelect
-                    :model-value="''"
-                    endpoint="/masters/locations"
-                    :limit="30"
                     compact
-                    :clearable="false"
-                    :placeholder="t('quickPickLocationPh')"
-                    :format-item="formatLocationOption"
-                    @select="(loc) => { if (loc) { form.pickup_address = `${locNameByLocale(loc)} (${loc.address})`; form.pickup_lat = loc.lat; form.pickup_lng = loc.lng; tripFv.touch('pickup_address') } }"
-                  />
-                  <input
-                    v-model="form.pickup_address"
-                    @input="form.pickup_lat = null; form.pickup_lng = null"
-                    @focusout="tripFv.touch('pickup_address')"
-                    @keydown.enter="tripFv.onEnter('pickup_address', $event, submitTripForm)"
-                    :placeholder="t('enterPickupPh')"
-                    :class="['ui-input', tripFv.hasError('pickup_address') ? 'ui-input-error' : '']"
-                  />
-                </div>
-              </UiField>
-
-              <UiField :label="t('fieldDropoffAddr')" required :error="tripFv.errorOf('dropoff_address')">
-                <div class="space-y-1.5">
-                  <AsyncSelect
-                    :model-value="''"
-                    endpoint="/masters/locations"
+                    v-model="form.primary_passenger_id"
+                    endpoint="/masters/customers"
+                    value-key="user_id"
                     :limit="30"
-                    compact
-                    :clearable="false"
-                    :placeholder="t('quickPickLocationPh')"
-                    :format-item="formatLocationOption"
-                    @select="(loc) => { if (loc) { form.dropoff_address = `${locNameByLocale(loc)} (${loc.address})`; form.dropoff_lat = loc.lat; form.dropoff_lng = loc.lng; tripFv.touch('dropoff_address') } }"
+                    :placeholder="t('fieldPickCustomerPh')"
+                    :empty-option-label="t('fieldPickCustomerEmpty')"
+                    :initial-label="formLabels.customer"
+                    :format-item="formatCustomerOption"
+                    @select="onCustomerSelected"
                   />
+                </UiField>
+
+                <UiField compact :label="t('fieldContactPhone')" :error="tripFv.errorOf('passenger_contact_phone')">
                   <input
-                    v-model="form.dropoff_address"
-                    @input="form.dropoff_lat = null; form.dropoff_lng = null"
-                    @focusout="tripFv.touch('dropoff_address')"
-                    @keydown.enter="tripFv.onEnter('dropoff_address', $event, submitTripForm)"
-                    :placeholder="t('enterDropoffPh')"
-                    :class="['ui-input', tripFv.hasError('dropoff_address') ? 'ui-input-error' : '']"
+                    v-model="form.passenger_contact_phone"
+                    @focusout="tripFv.touch('passenger_contact_phone')"
+                    @keydown.enter="tripFv.onEnter('passenger_contact_phone', $event, submitTripForm)"
+                    :placeholder="t('fieldContactPhonePh')"
+                    :class="['ui-input-sm font-mono', tripFv.hasError('passenger_contact_phone') ? 'ui-input-error' : '']"
                   />
-                </div>
-              </UiField>
-            </div>
-
-            <!-- VIP Guest / Airport Flight & Dispatcher Notes -->
-            <div class="rounded-2xl border border-slate-200 overflow-hidden">
-              <button
-                type="button"
-                @click="showVipSection = !showVipSection"
-                class="w-full px-4 py-2.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between font-bold text-slate-800 transition"
-              >
-                <span>✈️ {{ t('secVipGuestOpt') }}</span>
-                <span class="text-slate-400">{{ showVipSection ? '▲' : '▼' }}</span>
-              </button>
-
-              <div v-if="showVipSection" class="p-4 space-y-3 bg-white border-t border-slate-200">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <UiField :label="t('fieldGuestName')" show-optional>
-                    <input v-model="form.guest_name" class="ui-input" />
-                  </UiField>
-                  <UiField :label="t('fieldGuestCompany')" show-optional>
-                    <input v-model="form.guest_company" class="ui-input" />
-                  </UiField>
-                  <UiField :label="locale === 'ja' ? 'ゲスト連絡先電話番号' : locale === 'en' ? 'Guest Contact Phone' : 'SĐT Khách VIP / Trưởng đoàn'" show-optional :error="tripFv.errorOf('guest_phone')">
-                    <input
-                      v-model="form.guest_phone"
-                      @focusout="tripFv.touch('guest_phone')"
-                      @keydown.enter="tripFv.onEnter('guest_phone', $event, submitTripForm)"
-                      placeholder="+81-90-1234-5678 / 090..."
-                      :class="['ui-input font-mono', tripFv.hasError('guest_phone') ? 'ui-input-error' : '']"
-                    />
-                  </UiField>
-                  <UiField :label="locale === 'ja' ? '必須車両設備' : locale === 'en' ? 'Required Vehicle Equipment' : 'Yêu cầu trang bị trên xe'" show-optional>
-                    <input v-model="form.required_equipment" placeholder="VD: Loa mic, DCar VIP, Ghế VIP..." class="ui-input" />
-                  </UiField>
-                  <UiField :label="t('fieldFlightCode')" show-optional>
-                    <input v-model="form.flight_code" placeholder="VN214 / NH897" class="ui-input font-mono" />
-                  </UiField>
-                  <UiField :label="t('fieldWelcomeSign')" show-optional>
-                    <input v-model="form.welcome_sign_text" class="ui-input" />
-                  </UiField>
-                </div>
-
-                <UiField :label="t('fieldTripNotes')" show-optional>
-                  <textarea
-                    v-model="form.notes"
-                    rows="2"
-                    :placeholder="t('phTripNotes')"
-                    class="ui-input h-auto py-2"
-                  ></textarea>
                 </UiField>
               </div>
             </div>
 
-            <!-- Multi-Stop Itinerary Builder -->
-            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="font-bold text-slate-800">{{ t('itineraryBuilderTitle') }}</span>
+            <!-- BOX 4: PICKUP & DROPOFF LOCATIONS -->
+            <div class="rounded-xl bg-white border border-slate-200/95 shadow-2xs p-3 space-y-2.5">
+              <div class="flex items-center gap-1.5 pb-1.5 border-b border-slate-100">
+                <span class="w-4 h-4 rounded-full bg-blue-100 text-blue-700 font-extrabold text-[10px] inline-flex items-center justify-center shrink-0">4</span>
+                <span class="text-xs font-extrabold text-slate-800">
+                  {{ locale === 'ja' ? '乗降場所・ルート' : locale === 'en' ? 'Pickup & Dropoff' : 'Điểm đón & Điểm trả' }}
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <UiField compact :label="t('fieldPickupAddr')" required :error="tripFv.errorOf('pickup_address')">
+                  <div class="space-y-1">
+                    <AsyncSelect
+                      :model-value="''"
+                      endpoint="/masters/locations"
+                      :limit="30"
+                      compact
+                      :clearable="false"
+                      :placeholder="t('quickPickLocationPh')"
+                      :format-item="formatLocationOption"
+                      @select="(loc) => { if (loc) { form.pickup_address = `${locNameByLocale(loc)} (${loc.address})`; form.pickup_lat = loc.lat; form.pickup_lng = loc.lng; tripFv.touch('pickup_address') } }"
+                    />
+                    <input
+                      v-model="form.pickup_address"
+                      @input="form.pickup_lat = null; form.pickup_lng = null"
+                      @focusout="tripFv.touch('pickup_address')"
+                      @keydown.enter="tripFv.onEnter('pickup_address', $event, submitTripForm)"
+                      :placeholder="t('enterPickupPh')"
+                      :class="['ui-input-sm', tripFv.hasError('pickup_address') ? 'ui-input-error' : '']"
+                    />
+                  </div>
+                </UiField>
+
+                <UiField compact :label="t('fieldDropoffAddr')" required :error="tripFv.errorOf('dropoff_address')">
+                  <div class="space-y-1">
+                    <AsyncSelect
+                      :model-value="''"
+                      endpoint="/masters/locations"
+                      :limit="30"
+                      compact
+                      :clearable="false"
+                      :placeholder="t('quickPickLocationPh')"
+                      :format-item="formatLocationOption"
+                      @select="(loc) => { if (loc) { form.dropoff_address = `${locNameByLocale(loc)} (${loc.address})`; form.dropoff_lat = loc.lat; form.dropoff_lng = loc.lng; tripFv.touch('dropoff_address') } }"
+                    />
+                    <input
+                      v-model="form.dropoff_address"
+                      @input="form.dropoff_lat = null; form.dropoff_lng = null"
+                      @focusout="tripFv.touch('dropoff_address')"
+                      @keydown.enter="tripFv.onEnter('dropoff_address', $event, submitTripForm)"
+                      :placeholder="t('enterDropoffPh')"
+                      :class="['ui-input-sm', tripFv.hasError('dropoff_address') ? 'ui-input-error' : '']"
+                    />
+                  </div>
+                </UiField>
+              </div>
+            </div>
+
+            <!-- BOX 5: OPTIONAL ACCORDIONS (VIP/NOTES & MULTI-STOP WAYPOINTS) -->
+            <div class="space-y-2">
+              <!-- VIP Guest / Airport Flight & Dispatcher Notes -->
+              <div class="rounded-xl bg-white border border-slate-200/95 shadow-2xs overflow-hidden">
                 <button
                   type="button"
-                  @click="addStopRow"
-                  class="min-w-[108px] px-3 py-1.5 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-700 font-semibold inline-flex items-center justify-center gap-1 transition"
+                  @click="showVipSection = !showVipSection"
+                  class="w-full px-3 py-2 bg-white hover:bg-slate-50 flex items-center justify-between font-bold text-slate-700 transition"
                 >
-                  <Plus class="w-3.5 h-3.5" />
-                  <span>{{ t('addStopBtn') }}</span>
+                  <span class="flex items-center gap-1.5 text-[11.5px]">
+                    <span>✈️</span>
+                    <span>{{ t('secVipGuestOpt') }}</span>
+                  </span>
+                  <span class="text-[10px] text-slate-400">{{ showVipSection ? '▲' : '▼' }}</span>
                 </button>
-              </div>
-              <div v-for="(st, idx) in form.stops" :key="idx" class="space-y-1.5 p-2.5 rounded-xl bg-white border border-slate-200">
-                <div class="flex items-center gap-2">
-                  <input v-model="st.time" placeholder="08:30" class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-mono" />
-                  <input v-model="st.location" :placeholder="t('stopLocationPh')" class="flex-1 px-2.5 py-1 rounded-lg border border-slate-200" />
-                  <button type="button" @click="form.stops.splice(idx, 1)" class="text-rose-600 font-bold px-1">✕</button>
+
+                <div v-if="showVipSection" class="p-3 space-y-2 bg-slate-50/40 border-t border-slate-100">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <UiField compact :label="t('fieldGuestName')">
+                      <input v-model="form.guest_name" class="ui-input-sm" />
+                    </UiField>
+                    <UiField compact :label="t('fieldGuestCompany')">
+                      <input v-model="form.guest_company" class="ui-input-sm" />
+                    </UiField>
+                    <UiField compact :label="locale === 'ja' ? 'ゲスト連絡先' : locale === 'en' ? 'Guest Phone' : 'SĐT Khách VIP'" :error="tripFv.errorOf('guest_phone')">
+                      <input
+                        v-model="form.guest_phone"
+                        @focusout="tripFv.touch('guest_phone')"
+                        @keydown.enter="tripFv.onEnter('guest_phone', $event, submitTripForm)"
+                        placeholder="+81-90-1234-5678 / 090..."
+                        :class="['ui-input-sm font-mono', tripFv.hasError('guest_phone') ? 'ui-input-error' : '']"
+                      />
+                    </UiField>
+                    <UiField compact :label="locale === 'ja' ? '車両設備要望' : locale === 'en' ? 'Vehicle Equipment' : 'Trang bị trên xe'">
+                      <input v-model="form.required_equipment" placeholder="VD: Loa mic, Ghế VIP..." class="ui-input-sm" />
+                    </UiField>
+                    <UiField compact :label="t('fieldFlightCode')">
+                      <input v-model="form.flight_code" placeholder="VN214 / NH897" class="ui-input-sm font-mono" />
+                    </UiField>
+                    <UiField compact :label="t('fieldWelcomeSign')">
+                      <input v-model="form.welcome_sign_text" class="ui-input-sm" />
+                    </UiField>
+                  </div>
+
+                  <UiField compact :label="t('fieldTripNotes')">
+                    <textarea
+                      v-model="form.notes"
+                      rows="2"
+                      :placeholder="t('phTripNotes')"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200/95 bg-white text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/12"
+                    ></textarea>
+                  </UiField>
                 </div>
-                <input v-model="st.map_url" :placeholder="t('stopMapUrlPh')" class="w-full px-2.5 py-1 rounded-lg border border-slate-100 text-[11px]" />
+              </div>
+
+              <!-- Collapsible Multi-Stop Itinerary Builder -->
+              <div class="rounded-xl bg-white border border-slate-200/95 shadow-2xs overflow-hidden">
+                <div class="px-3 py-2 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    @click="showStopsSection = !showStopsSection"
+                    class="flex items-center gap-1.5 font-bold text-[11.5px] text-slate-700 hover:text-slate-900 transition"
+                  >
+                    <span>🗺️</span>
+                    <span>{{ t('itineraryBuilderTitle') }}</span>
+                    <span
+                      v-if="form.stops.length"
+                      class="px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-700 text-[10px] font-extrabold"
+                    >
+                      {{ form.stops.length }}
+                    </span>
+                  </button>
+
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      @click="showStopsSection = true; addStopRow()"
+                      class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[10.5px] font-bold inline-flex items-center gap-1 transition"
+                    >
+                      <Plus class="w-3 h-3" />
+                      <span>{{ t('addStopBtn') }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="showStopsSection = !showStopsSection"
+                      class="text-[10px] text-slate-400 px-1"
+                    >
+                      {{ showStopsSection ? '▲' : '▼' }}
+                    </button>
+                  </div>
+                </div>
+
+                <div v-if="showStopsSection && form.stops.length" class="p-3 pt-2 bg-slate-50/40 border-t border-slate-100 space-y-2">
+                  <div v-for="(st, idx) in form.stops" :key="idx" class="space-y-1.5 p-2 rounded-lg bg-white border border-slate-200">
+                    <div class="flex items-center gap-1.5">
+                      <input v-model="st.time" placeholder="08:30" class="ui-input-sm !w-20 font-mono" />
+                      <input v-model="st.location" :placeholder="t('stopLocationPh')" class="ui-input-sm flex-1" />
+                      <button type="button" @click="form.stops.splice(idx, 1)" class="text-rose-600 font-bold px-1.5 hover:bg-rose-50 rounded">✕</button>
+                    </div>
+                    <input v-model="st.map_url" :placeholder="t('stopMapUrlPh')" class="ui-input-sm !h-7 text-[11px]" />
+                  </div>
+                </div>
               </div>
             </div>
 
           </div>
 
-          <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2.5 shrink-0">
+          <div class="px-4 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
             <div class="flex items-center gap-2">
               <button
                 type="button"
                 :disabled="submitting"
                 @click="showCreate = false"
-                class="ui-btn-secondary"
+                class="ui-btn-secondary !h-9"
               >
                 <X class="w-3.5 h-3.5" />
                 <span>{{ t('closeBtn') }}</span>
@@ -1368,7 +1464,7 @@
                 type="button"
                 :disabled="submitting"
                 @click="promptDeleteTrip(editingTripObj)"
-                class="ui-btn-danger inline-flex items-center gap-1.5"
+                class="ui-btn-danger !h-9 inline-flex items-center gap-1.5"
               >
                 <Trash2 class="w-3.5 h-3.5" />
                 <span>{{ t('deleteTripBtn') }}</span>
@@ -1377,7 +1473,7 @@
             <button
               type="submit"
               :disabled="submitting || Boolean(effectiveConflictMessage)"
-              class="flex-1 ui-btn-primary disabled:opacity-50"
+              class="flex-1 ui-btn-primary !h-9 disabled:opacity-50"
             >
               <Loader2 v-if="submitting" class="w-4 h-4 animate-spin" />
               <Save v-else class="w-4 h-4" />
@@ -2359,6 +2455,8 @@ let recDebounce: ReturnType<typeof setTimeout> | null = null
 
 const showCreate = ref(false)
 const showVipSection = ref(false)
+const showStopsSection = ref(false)
+const showSmartRecs = ref(false)
 const showBlockModal = ref(false)
 const submitting = ref(false)
 const savingBlock = ref(false)
@@ -3512,6 +3610,7 @@ const resetExtraTripFields = () => {
   form.dropoff_lat = null
   form.dropoff_lng = null
   showVipSection.value = false
+  showStopsSection.value = false
 }
 
 const openCreateFromCell = (row: any, dateStr: string, startHour: number, endHour?: number) => {
@@ -3563,6 +3662,7 @@ const openCreateFromCell = (row: any, dateStr: string, startHour: number, endHou
   const nextD = new Date(dateStr + 'T00:00:00')
   nextD.setDate(nextD.getDate() + 13)
   form.until_date = nextD.toISOString().slice(0, 10)
+  showSmartRecs.value = !form.vehicle_id
   showCreate.value = true
 }
 
@@ -3594,6 +3694,7 @@ const openCreateModal = () => {
   const nextD = new Date(selectedDate.value + 'T00:00:00')
   nextD.setDate(nextD.getDate() + 13)
   form.until_date = nextD.toISOString().slice(0, 10)
+  showSmartRecs.value = true
   showCreate.value = true
 }
 
@@ -3637,6 +3738,8 @@ const populateFormFromTrip = (tr: any) => {
   form.until_date = baseD.toISOString().slice(0, 10)
   showVipSection.value = Boolean(tr.guest_name || tr.flight_code || tr.notes || tr.trip_category === 'EXTERNAL_GUEST')
   form.stops = Array.isArray(tr.itinerary_stops) ? JSON.parse(JSON.stringify(tr.itinerary_stops)) : []
+  showStopsSection.value = form.stops.length > 0
+  showSmartRecs.value = false
 }
 
 const openEditTripModal = (tr: any) => {

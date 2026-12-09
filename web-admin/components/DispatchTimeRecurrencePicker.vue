@@ -1,18 +1,18 @@
 <template>
-  <div class="rounded-2xl bg-slate-50/95 border border-slate-200/95 p-3.5 space-y-3">
+  <div class="rounded-xl bg-white border border-slate-200/95 shadow-2xs p-3 space-y-2">
     <!-- ===================================================================== -->
-    <!-- ROW 1: DATE PICKER + DAY STEPPERS + GOOGLE-CALENDAR QUICK DATE CHIPS  -->
+    <!-- ROW 1: DATE PICKER + QUICK DATE CHIPS + DURATION PILL                 -->
     <!-- ===================================================================== -->
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-1.5">
       <div class="flex items-center gap-1.5 flex-wrap">
-        <CalendarDays class="w-4 h-4 text-blue-600 shrink-0" />
-        <span class="text-xs font-bold text-slate-800 mr-1">{{ t('gcalDateLabel') }}</span>
+        <span class="w-4 h-4 rounded-full bg-blue-100 text-blue-700 font-extrabold text-[10px] inline-flex items-center justify-center shrink-0">2</span>
+        <span class="text-xs font-extrabold text-slate-800 mr-0.5">{{ t('gcalDateLabel') }}</span>
 
-        <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+        <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden h-7">
           <button
             type="button"
             @click="shiftBaseDate(-1)"
-            class="px-2 py-1.5 hover:bg-slate-50 text-[11px] font-bold text-slate-600 border-r border-slate-200"
+            class="px-1.5 h-full hover:bg-slate-50 text-[10px] font-bold text-slate-600 border-r border-slate-200"
           >
             ◀
           </button>
@@ -21,12 +21,12 @@
             @change="onStartDateInput(($event.target as HTMLInputElement).value)"
             type="date"
             required
-            class="px-2.5 py-1 bg-white text-xs font-mono font-bold text-slate-900 outline-none"
+            class="px-2 h-full bg-white text-[11px] font-mono font-bold text-slate-900 outline-none"
           />
           <button
             type="button"
             @click="shiftBaseDate(1)"
-            class="px-2 py-1.5 hover:bg-slate-50 text-[11px] font-bold text-slate-600 border-l border-slate-200"
+            class="px-1.5 h-full hover:bg-slate-50 text-[10px] font-bold text-slate-600 border-l border-slate-200"
           >
             ▶
           </button>
@@ -37,10 +37,10 @@
           type="button"
           @click="setQuickDate('TODAY')"
           :class="[
-            'px-2 py-1 rounded-lg text-[11px] font-semibold border transition',
+            'px-2 py-0.5 rounded-md text-[10.5px] font-semibold border transition',
             isStartDateOffset(0)
               ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-              : 'bg-white hover:bg-blue-50 text-slate-700 border-slate-200'
+              : 'bg-slate-50 hover:bg-blue-50 text-slate-700 border-slate-200'
           ]"
         >
           {{ t('gcalTodayChip') }}
@@ -49,36 +49,29 @@
           type="button"
           @click="setQuickDate('TOMORROW')"
           :class="[
-            'px-2 py-1 rounded-lg text-[11px] font-semibold border transition',
+            'px-2 py-0.5 rounded-md text-[10.5px] font-semibold border transition',
             isStartDateOffset(1)
               ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-              : 'bg-white hover:bg-blue-50 text-slate-700 border-slate-200'
+              : 'bg-slate-50 hover:bg-blue-50 text-slate-700 border-slate-200'
           ]"
         >
           {{ t('gcalTomorrowChip') }}
         </button>
-        <button
-          type="button"
-          @click="setQuickDate('NEXT_MON')"
-          class="px-2 py-1 rounded-lg bg-white hover:bg-blue-50 text-slate-700 border border-slate-200 text-[11px] font-semibold transition"
-        >
-          {{ t('gcalNextMonChip') }}
-        </button>
       </div>
 
       <!-- Live Duration Pill + Multi-Day Toggle -->
-      <div class="flex items-center gap-2">
-        <span class="px-2.5 py-1 rounded-full bg-blue-100/90 text-blue-800 font-mono text-[11px] font-extrabold">
+      <div class="flex items-center gap-1.5">
+        <span class="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200/80 text-blue-800 font-mono text-[10.5px] font-extrabold">
           ⏱ {{ formattedDurationBadge }}
         </span>
         <button
           type="button"
           @click="toggleMultiDay"
           :class="[
-            'px-2 py-1 rounded-lg text-[10.5px] font-semibold border transition',
+            'px-2 py-0.5 rounded-md text-[10.5px] font-semibold border transition',
             isMultiDay
               ? 'bg-indigo-600 text-white border-indigo-600'
-              : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200'
+              : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200'
           ]"
         >
           {{ t('gcalMultiDayToggle') }}
@@ -87,11 +80,11 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- ROW 2: GOOGLE CALENDAR START TIME -> END TIME PILLS (15-MIN SLOTS)    -->
+    <!-- ROW 2: START TIME -> END TIME SELECTORS + COMPACT QUICK SLOTS         -->
     <!-- ===================================================================== -->
-    <div :class="['grid gap-2.5 items-end', isMultiDay ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2']">
+    <div :class="['grid gap-2 items-end', isMultiDay ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2']">
       <div>
-        <label class="text-[11px] font-semibold text-slate-600 block mb-1">{{ t('gcalStartClock') }} *</label>
+        <label class="text-[11px] font-semibold text-slate-600 block mb-1">{{ t('gcalStartClock') }} <span class="text-rose-500">*</span></label>
         <UiSelect
           :model-value="startTimePart"
           :options="startClockOptions"
@@ -102,7 +95,7 @@
       </div>
 
       <div>
-        <label class="text-[11px] font-semibold text-slate-600 block mb-1">{{ t('gcalEndClock') }} *</label>
+        <label class="text-[11px] font-semibold text-slate-600 block mb-1">{{ t('gcalEndClock') }} <span class="text-rose-500">*</span></label>
         <UiSelect
           :model-value="endTimePart"
           :options="endClockOptions"
@@ -113,7 +106,7 @@
       </div>
 
       <div v-if="isMultiDay">
-        <label class="text-[11px] font-semibold text-indigo-700 block mb-1">{{ t('gcalEndDateLabel') }} *</label>
+        <label class="text-[11px] font-semibold text-indigo-700 block mb-1">{{ t('gcalEndDateLabel') }} <span class="text-rose-500">*</span></label>
         <input
           :value="endDatePart"
           :min="startDatePart"
@@ -121,7 +114,7 @@
           @focusout="touchedWindow = true"
           type="date"
           required
-          :class="['ui-input h-9 font-mono text-xs', windowError ? 'ui-input-error' : '']"
+          :class="['ui-input-sm font-mono text-xs', windowError ? 'ui-input-error' : '']"
         />
       </div>
     </div>
@@ -132,159 +125,161 @@
     </p>
 
     <!-- ===================================================================== -->
-    <!-- ROW 3: 1-CLICK SHIFT TEMPLATES + DURATION & NUDGE SHORTCUTS           -->
+    <!-- ROW 3: COMPACT 1-LINE SHIFT & DURATION SHORTCUTS                      -->
     <!-- ===================================================================== -->
-    <div class="space-y-1.5 pt-0.5">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="text-[10.5px] font-bold text-slate-500 mr-0.5">{{ t('gcalQuickSlotLabel') }}</span>
-        <button
-          v-for="tpl in shiftTemplates"
-          :key="tpl.id"
-          type="button"
-          @click="applyShiftWindow(tpl.start, tpl.end)"
-          :class="[
-            'px-2 py-1 rounded-lg text-[10.5px] font-semibold border transition',
-            !isMultiDay && startTimePart === tpl.start && endTimePart === tpl.end
-              ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-              : 'bg-white hover:bg-blue-50 hover:text-blue-700 text-slate-700 border-slate-200'
-          ]"
-        >
-          {{ tpl.label }}
-        </button>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="text-[10.5px] font-semibold text-slate-500 mr-0.5">{{ t('quickDurationLabel') }}</span>
-        <button
-          v-for="dur in quickDurations"
-          :key="dur.mins"
-          type="button"
-          @click="applyDurationMins(dur.mins)"
-          :class="[
-            'px-2 py-0.5 rounded-lg text-[10.5px] font-semibold border transition',
-            durationMinutes === dur.mins
-              ? 'bg-blue-600 text-white border-blue-600'
-              : 'bg-white hover:bg-blue-50 text-slate-700 border-slate-200'
-          ]"
-        >
-          {{ dur.label }}
-        </button>
-
-        <span class="text-slate-300 mx-0.5">|</span>
-
-        <button
-          type="button"
-          @click="nudgeWindow(-30)"
-          class="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[10.5px] font-mono font-bold text-slate-700 transition"
-        >
-          {{ t('gcalNudgeMinus30') }}
-        </button>
-        <button
-          type="button"
-          @click="nudgeWindow(30)"
-          class="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[10.5px] font-mono font-bold text-slate-700 transition"
-        >
-          {{ t('gcalNudgePlus30') }}
-        </button>
-      </div>
+    <div class="flex flex-wrap items-center gap-1 pt-0.5">
+      <button
+        v-for="tpl in shiftTemplates"
+        :key="tpl.id"
+        type="button"
+        @click="applyShiftWindow(tpl.start, tpl.end)"
+        :class="[
+          'px-2 py-0.5 rounded-md text-[10px] font-semibold border transition',
+          !isMultiDay && startTimePart === tpl.start && endTimePart === tpl.end
+            ? 'bg-blue-600 text-white border-blue-600'
+            : 'bg-slate-50 hover:bg-blue-50 hover:text-blue-700 text-slate-600 border-slate-200'
+        ]"
+      >
+        {{ tpl.label }}
+      </button>
+      <span class="text-slate-200 mx-0.5">|</span>
+      <button
+        v-for="dur in quickDurations"
+        :key="dur.mins"
+        type="button"
+        @click="applyDurationMins(dur.mins)"
+        :class="[
+          'px-1.5 py-0.5 rounded-md text-[10px] font-semibold border transition',
+          durationMinutes === dur.mins
+            ? 'bg-blue-600 text-white border-blue-600'
+            : 'bg-slate-50 hover:bg-blue-50 text-slate-600 border-slate-200'
+        ]"
+      >
+        {{ dur.label }}
+      </button>
+      <button
+        type="button"
+        @click="nudgeWindow(-30)"
+        class="px-1.5 py-0.5 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-600 transition"
+      >
+        {{ t('gcalNudgeMinus30') }}
+      </button>
+      <button
+        type="button"
+        @click="nudgeWindow(30)"
+        class="px-1.5 py-0.5 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-600 transition"
+      >
+        {{ t('gcalNudgePlus30') }}
+      </button>
     </div>
 
     <!-- Optional Slot for Live Conflict Pre-Check Banner -->
     <slot name="conflict-banner" />
 
     <!-- ===================================================================== -->
-    <!-- ROW 4: GOOGLE CALENDAR RECURRENCE / REPEAT RULE BUILDER               -->
+    <!-- ROW 4: COLLAPSIBLE RECURRENCE BUILDER                                 -->
     <!-- ===================================================================== -->
-    <div v-if="showRecurrence" class="pt-2.5 border-t border-slate-200/90 space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="font-bold text-slate-800 flex items-center gap-1.5 text-xs">
-          <Repeat class="w-3.5 h-3.5 text-blue-600" />
+    <div v-if="showRecurrence" class="pt-2 border-t border-slate-100">
+      <button
+        type="button"
+        @click="expandRecurrence = !expandRecurrence"
+        class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-700 transition"
+      >
+        <span class="flex items-center gap-1.5">
+          <Repeat class="w-3.5 h-3.5 text-blue-600 shrink-0" />
           <span>{{ t('recurrenceTitle') }}</span>
+          <span
+            v-if="recurrenceFreq !== 'NONE'"
+            class="px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold"
+          >
+            {{ t('recPreviewCountBadge', { count: estimatedOccurrenceCount }) }}
+          </span>
+          <span v-else class="text-[10.5px] text-slate-400 font-normal">
+            ({{ locale === 'ja' ? '繰り返しなし' : locale === 'en' ? 'Does not repeat' : 'Chạy 1 lần' }})
+          </span>
+        </span>
+        <span class="text-[10px] text-slate-400">{{ isRecurrenceOpen ? '▲' : '▼' }}</span>
+      </button>
+
+      <div v-if="isRecurrenceOpen" class="pt-2.5 space-y-2">
+        <div :class="['grid gap-2', recurrenceFreq !== 'NONE' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1']">
+          <UiSelect
+            :model-value="recurrenceFreq"
+            :options="recurrencePresetOptions"
+            :searchable="false"
+            compact
+            @update:model-value="onRecurrenceFreqChange"
+          />
+
+          <div v-if="recurrenceFreq !== 'NONE'" class="space-y-1">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">{{ t('recUntilDateLabel') }}</span>
+              <input
+                :value="untilDate"
+                :min="startDatePart"
+                @change="touchedUntil = true; emit('update:untilDate', ($event.target as HTMLInputElement).value); emit('change')"
+                @focusout="touchedUntil = true"
+                type="date"
+                required
+                :class="['ui-input-sm font-mono text-xs flex-1', untilDateError ? 'ui-input-error' : '']"
+              />
+            </div>
+            <p v-if="untilDateError" class="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+              <span>⚠</span>
+              <span>{{ untilDateError }}</span>
+            </p>
+          </div>
         </div>
 
-        <span
-          v-if="recurrenceFreq !== 'NONE'"
-          class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10.5px] font-extrabold"
-        >
-          📅 {{ t('recPreviewCountBadge', { count: estimatedOccurrenceCount }) }}
-        </span>
-      </div>
+        <!-- Google Calendar Circular Weekday Selector (Shown for CUSTOM or WEEKLY) -->
+        <div v-if="recurrenceFreq === 'CUSTOM' || recurrenceFreq === 'WEEKLY'" class="space-y-1">
+          <div class="text-[11px] font-semibold text-slate-600">{{ t('recPickWeekdaysLabel') }}</div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button
+              v-for="wd in weekdayButtons"
+              :key="wd.iso"
+              type="button"
+              @click="toggleWeekday(wd.iso)"
+              :class="[
+                'w-7 h-7 rounded-full text-[11px] font-extrabold transition flex items-center justify-center border',
+                daysOfWeek.includes(wd.iso)
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                  : 'bg-white hover:bg-blue-50 text-slate-600 border-slate-200'
+              ]"
+            >
+              {{ wd.short }}
+            </button>
+          </div>
+        </div>
 
-      <div :class="['grid gap-2.5', recurrenceFreq !== 'NONE' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1']">
-        <UiSelect
-          :model-value="recurrenceFreq"
-          :options="recurrencePresetOptions"
-          :searchable="false"
-          compact
-          @update:model-value="onRecurrenceFreqChange"
-        />
+        <!-- Quick Repeat-Until Range Presets + Holiday & Conflict Toggles -->
+        <div v-if="recurrenceFreq !== 'NONE'" class="space-y-1.5 pt-0.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              v-for="rng in untilRangeChips"
+              :key="rng.id"
+              type="button"
+              @click="applyUntilPreset(rng.id)"
+              class="px-2 py-0.5 rounded-md bg-slate-50 hover:bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold transition"
+            >
+              {{ rng.label }}
+            </button>
+          </div>
 
-        <div v-if="recurrenceFreq !== 'NONE'" class="space-y-1">
-          <div class="flex items-center gap-1.5">
-            <span class="text-[11px] font-semibold text-slate-600 whitespace-nowrap">{{ t('recUntilDateLabel') }}</span>
-            <input
-              :value="untilDate"
-              :min="startDatePart"
-              @change="touchedUntil = true; emit('update:untilDate', ($event.target as HTMLInputElement).value); emit('change')"
-              @focusout="touchedUntil = true"
-              type="date"
-              required
-              :class="['ui-input h-9 font-mono text-xs flex-1', untilDateError ? 'ui-input-error' : '']"
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <UiSwitch
+              compact
+              :model-value="skipHolidays"
+              :label="t('skipHolidays')"
+              @update:model-value="emit('update:skipHolidays', $event)"
+            />
+            <UiSwitch
+              compact
+              :model-value="skipConflicts"
+              :label="t('recSkipConflictsSwitch')"
+              @update:model-value="emit('update:skipConflicts', $event)"
             />
           </div>
-          <p v-if="untilDateError" class="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
-            <span>⚠</span>
-            <span>{{ untilDateError }}</span>
-          </p>
-        </div>
-      </div>
-
-      <!-- Google Calendar Circular Weekday Selector (Shown for CUSTOM or WEEKLY) -->
-      <div v-if="recurrenceFreq === 'CUSTOM' || recurrenceFreq === 'WEEKLY'" class="space-y-1.5">
-        <div class="text-[11px] font-semibold text-slate-600">{{ t('recPickWeekdaysLabel') }}</div>
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <button
-            v-for="wd in weekdayButtons"
-            :key="wd.iso"
-            type="button"
-            @click="toggleWeekday(wd.iso)"
-            :class="[
-              'w-8 h-8 rounded-full text-[11px] font-extrabold transition flex items-center justify-center border',
-              daysOfWeek.includes(wd.iso)
-                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                : 'bg-white hover:bg-blue-50 text-slate-600 border-slate-200'
-            ]"
-          >
-            {{ wd.short }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Quick Repeat-Until Range Presets + Holiday & Conflict Toggles -->
-      <div v-if="recurrenceFreq !== 'NONE'" class="space-y-2 pt-0.5">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button
-            v-for="rng in untilRangeChips"
-            :key="rng.id"
-            type="button"
-            @click="applyUntilPreset(rng.id)"
-            class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 text-[10.5px] font-semibold transition"
-          >
-            {{ rng.label }}
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <UiSwitch
-            :model-value="skipHolidays"
-            :label="t('skipHolidays')"
-            @update:model-value="emit('update:skipHolidays', $event)"
-          />
-          <UiSwitch
-            :model-value="skipConflicts"
-            :label="t('recSkipConflictsSwitch')"
-            @update:model-value="emit('update:skipConflicts', $event)"
-          />
         </div>
       </div>
     </div>
@@ -328,6 +323,8 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useAppState()
+const expandRecurrence = ref(false)
+const isRecurrenceOpen = computed(() => expandRecurrence.value || props.recurrenceFreq !== 'NONE')
 const touchedWindow = ref(false)
 const touchedUntil = ref(false)
 

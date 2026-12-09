@@ -18,10 +18,15 @@
   .ui-input {
     @apply w-full h-10 px-3.5 rounded-xl border border-slate-200/95 bg-white text-xs text-slate-900 placeholder-slate-400 shadow-2xs outline-none transition-all duration-150;
   }
-  .ui-input:hover {
+  .ui-input-sm {
+    @apply w-full h-8 px-2.5 rounded-lg border border-slate-200/95 bg-white text-xs text-slate-900 placeholder-slate-400 shadow-2xs outline-none transition-all duration-150;
+  }
+  .ui-input:hover,
+  .ui-input-sm:hover {
     @apply border-slate-300;
   }
-  .ui-input:focus {
+  .ui-input:focus,
+  .ui-input-sm:focus {
     @apply border-blue-600 ring-4 ring-blue-500/12 bg-white;
   }
   .ui-input-error {

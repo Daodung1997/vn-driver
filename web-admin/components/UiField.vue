@@ -1,7 +1,7 @@
 <template>
-  <div class="space-y-1.5">
+  <div :class="compact ? 'space-y-1' : 'space-y-1.5'">
     <div class="flex items-center justify-between gap-2">
-      <label class="text-xs font-semibold text-slate-700 flex items-center gap-1.5 leading-none">
+      <label :class="['font-semibold text-slate-700 flex items-center gap-1.5 leading-none', compact ? 'text-[11px]' : 'text-xs']">
         <span>{{ label }}</span>
         <span
           v-if="required"
@@ -39,10 +39,12 @@ withDefaults(
     showOptional?: boolean
     hint?: string
     error?: string
+    compact?: boolean
   }>(),
   {
     required: false,
-    showOptional: false
+    showOptional: false,
+    compact: false
   }
 )
 

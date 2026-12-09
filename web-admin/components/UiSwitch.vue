@@ -5,7 +5,8 @@
     :aria-checked="modelValue"
     @click="$emit('update:modelValue', !modelValue)"
     :class="[
-      'w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-left transition-all cursor-pointer',
+      'w-full flex items-center justify-between gap-3 border text-left transition-all cursor-pointer',
+      compact ? 'px-3 py-1.5 rounded-lg' : 'px-4 py-3 rounded-xl',
       modelValue
         ? 'bg-blue-50/50 border-blue-200 ring-2 ring-blue-500/10'
         : 'bg-slate-50/70 border-slate-200/90 hover:border-slate-300'
@@ -37,6 +38,7 @@ defineProps<{
   modelValue: boolean
   label: string
   description?: string
+  compact?: boolean
 }>()
 
 defineEmits<{

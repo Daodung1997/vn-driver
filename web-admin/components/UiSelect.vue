@@ -7,8 +7,8 @@
       role="combobox"
       :aria-expanded="isOpen"
       :class="[
-        'w-full flex items-center justify-between gap-2 rounded-xl border bg-white text-left transition-all duration-150 outline-none',
-        compact ? 'px-3 h-9 text-xs' : 'px-3.5 h-10 text-xs',
+        'w-full flex items-center justify-between gap-2 border bg-white text-left transition-all duration-150 outline-none',
+        compact ? 'rounded-lg px-2.5 h-8 text-xs' : 'rounded-xl px-3.5 h-10 text-xs',
         invalid
           ? 'border-rose-500 ring-4 ring-rose-500/12'
           : isOpen
