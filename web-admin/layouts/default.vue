@@ -222,11 +222,14 @@
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" @click="showProfileModal = false" class="ui-btn-secondary">
-            {{ locale === 'ja' ? 'キャンセル' : locale === 'en' ? 'Cancel' : 'Đóng' }}
+          <button type="button" :disabled="savingProfile || uploadingAvatar" @click="showProfileModal = false" class="ui-btn-secondary">
+            <X class="w-3.5 h-3.5" />
+            <span>{{ locale === 'ja' ? 'キャンセル' : locale === 'en' ? 'Cancel' : 'Đóng' }}</span>
           </button>
           <button type="button" :disabled="savingProfile || uploadingAvatar" @click="saveSelfProfile" class="ui-btn-primary">
-            {{ savingProfile ? '...' : (locale === 'ja' ? '保存する' : locale === 'en' ? 'Save Profile' : 'Lưu thông tin') }}
+            <Loader2 v-if="savingProfile" class="w-3.5 h-3.5 animate-spin" />
+            <Save v-else class="w-3.5 h-3.5" />
+            <span>{{ savingProfile ? '...' : (locale === 'ja' ? '保存する' : locale === 'en' ? 'Save Profile' : 'Lưu thông tin') }}</span>
           </button>
         </div>
       </div>
@@ -244,7 +247,10 @@ import {
   MessageSquareText,
   Globe,
   Search,
-  LogOut
+  LogOut,
+  Save,
+  X,
+  Loader2
 } from 'lucide-vue-next'
 import type { LocaleCode } from '~/utils/i18n'
 

@@ -8,26 +8,23 @@
       <div
         :class="[
           'w-full bg-white rounded-3xl border border-slate-200 shadow-2xl shadow-blue-950/20 overflow-hidden',
-          maxWidth === 'xl'
-            ? 'max-w-2xl'
-            : maxWidth === 'lg'
-            ? 'max-w-xl'
-            : maxWidth === 'sm'
-            ? 'max-w-sm'
-            : 'max-w-md'
+          resolvedWidthClass
         ]"
       >
-        <div class="px-5 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-center justify-between gap-3">
-          <h3 class="text-sm sm:text-base font-extrabold text-white">{{ title }}</h3>
+        <div class="px-6 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h3 class="text-sm sm:text-base font-extrabold text-white">{{ title }}</h3>
+            <p v-if="subtitle" class="text-[11.5px] text-blue-100 mt-0.5 truncate">{{ subtitle }}</p>
+          </div>
           <button
             type="button"
             @click="$emit('update:modelValue', false)"
-            class="w-7 h-7 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white flex items-center justify-center transition"
+            class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white flex items-center justify-center shrink-0 transition"
           >
             ✕
           </button>
         </div>
-        <div class="p-5 max-h-[82vh] overflow-y-auto">
+        <div class="p-6 max-h-[86vh] overflow-y-auto">
           <slot />
         </div>
       </div>
@@ -36,17 +33,41 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(
+type ModalWidthSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl'
+
+const props = withDefaults(
   defineProps<{
     modelValue: boolean
     title?: string
-    maxWidth?: 'sm' | 'md' | 'lg' | 'xl'
+    subtitle?: string
+    maxWidth?: ModalWidthSize
+    size?: ModalWidthSize
   }>(),
   {
     title: '',
-    maxWidth: 'md'
+    subtitle: '',
+    maxWidth: undefined,
+    size: undefined
   }
 )
+
+const resolvedWidthClass = computed(() => {
+  const sz = props.maxWidth || props.size || 'md'
+  switch (sz) {
+    case '3xl':
+      return 'max-w-4xl'
+    case '2xl':
+      return 'max-w-3xl'
+    case 'xl':
+      return 'max-w-2xl'
+    case 'lg':
+      return 'max-w-xl'
+    case 'sm':
+      return 'max-w-sm'
+    default:
+      return 'max-w-md'
+  }
+})
 
 defineEmits<{
   (e: 'update:modelValue', val: boolean): void

@@ -33,6 +33,18 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-01-01',
   ssr: false,
   devtools: { enabled: false },
+  routeRules: {
+    '/_nuxt/**': {
+      headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }
+    },
+    '/**': {
+      headers: {
+        'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+        Pragma: 'no-cache',
+        Expires: '0'
+      }
+    }
+  },
   modules: ['@nuxtjs/tailwindcss'],
   css: ['~/assets/css/main.css'],
   app: {
@@ -63,8 +75,8 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     public: {
-      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:8088/api/v1',
-      wsUrl: process.env.NUXT_PUBLIC_WS_URL || 'ws://localhost:8088/ws',
+      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'https://vndrivez-api.onrender.com/api/v1',
+      wsUrl: process.env.NUXT_PUBLIC_WS_URL || 'wss://vndrivez-api.onrender.com/ws',
       neonAuthUrl:
         process.env.NUXT_PUBLIC_NEON_AUTH_URL ||
         process.env.VITE_NEON_AUTH_URL ||

@@ -14,7 +14,9 @@
           ? 'border-rose-500 ring-4 ring-rose-500/12'
           : isOpen
           ? 'border-blue-600 ring-4 ring-blue-500/12 shadow-xs cursor-text'
-          : 'border-slate-200/95 hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 shadow-2xs cursor-pointer select-none'
+          : compact && modelValue
+          ? 'border-blue-400 bg-blue-50/25 hover:border-blue-500 shadow-2xs cursor-pointer select-none'
+          : 'border-slate-200/95 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 shadow-2xs cursor-pointer select-none'
       ]"
     >
       <!-- OPEN STATE: Direct Inline Search Input (0ms focus, zero lost keystrokes!) -->

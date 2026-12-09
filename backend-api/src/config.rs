@@ -29,14 +29,18 @@ pub struct AppConfig {
 
 impl AppConfig {
     pub fn from_env() -> Self {
-        let database_url = env::var("DATABASE_URL").unwrap_or_else(|_| {
+        let non_empty = |key: &str| -> Option<String> {
+            env::var(key)
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        };
+
+        let database_url = non_empty("DATABASE_URL").unwrap_or_else(|| {
             "postgres://vndrivez:vndrivez_secret@127.0.0.1:5438/vndrivez_db".to_string()
         });
-        let database_url_unpooled = env::var("DATABASE_URL_UNPOOLED")
-            .ok()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| database_url.clone());
+        let database_url_unpooled =
+            non_empty("DATABASE_URL_UNPOOLED").unwrap_or_else(|| database_url.clone());
 
         Self {
             host: env::var("API_HOST").unwrap_or_else(|_| "0.0.0.0".to_string()),
@@ -81,14 +85,21 @@ impl AppConfig {
                 .unwrap_or(1028),
             smtp_from: env::var("SMTP_FROM")
                 .unwrap_or_else(|_| "no-reply@vndrivez.com".to_string()),
-            s3_endpoint: env::var("S3_ENDPOINT")
-                .unwrap_or_else(|_| "http://127.0.0.1:9008".to_string()),
-            s3_region: env::var("S3_REGION").unwrap_or_else(|_| "ap-southeast-1".to_string()),
-            s3_bucket: env::var("S3_BUCKET").unwrap_or_else(|_| "vndrivez-media".to_string()),
-            s3_access_key: env::var("S3_ACCESS_KEY")
-                .unwrap_or_else(|_| "vndrivez_s3_admin".to_string()),
-            s3_secret_key: env::var("S3_SECRET_KEY")
-                .unwrap_or_else(|_| "vndrivez_s3_secret_2026".to_string()),
+            // Prefer Neon Object Storage / AWS-standard S3 variables (`AWS_*`), falling back to `S3_*`
+            s3_endpoint: non_empty("AWS_ENDPOINT_URL_S3")
+                .or_else(|| non_empty("S3_ENDPOINT"))
+                .unwrap_or_else(|| "http://127.0.0.1:9008".to_string()),
+            s3_region: non_empty("AWS_REGION")
+                .or_else(|| non_empty("S3_REGION"))
+                .unwrap_or_else(|| "ap-southeast-1".to_string()),
+            s3_bucket: non_empty("S3_BUCKET")
+                .unwrap_or_else(|| "vndrivez-media".to_string()),
+            s3_access_key: non_empty("AWS_ACCESS_KEY_ID")
+                .or_else(|| non_empty("S3_ACCESS_KEY"))
+                .unwrap_or_else(|| "vndrivez_s3_admin".to_string()),
+            s3_secret_key: non_empty("AWS_SECRET_ACCESS_KEY")
+                .or_else(|| non_empty("S3_SECRET_KEY"))
+                .unwrap_or_else(|| "vndrivez_s3_secret_2026".to_string()),
             s3_public_cdn_url: env::var("S3_PUBLIC_CDN_URL")
                 .ok()
                 .map(|s| s.trim().trim_end_matches('/').to_string())

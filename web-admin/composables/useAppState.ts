@@ -42,6 +42,11 @@ export interface SessionPayload {
   user: UserProfile
 }
 
+export const WEB_ADMIN_ROLES = ['SUPER_ADMIN', 'DISPATCHER', 'COMPANY_ADMIN'] as const
+
+export const isWebAdminRole = (role?: string | null): boolean =>
+  WEB_ADMIN_ROLES.includes(String(role || '').trim().toUpperCase() as any)
+
 // Single-flight lock on client so concurrent 401 calls share a single /auth/refresh rotation
 let inflightRefreshPromise: Promise<'OK' | 'AUTH_INVALID' | 'NETWORK_ERR'> | null = null
 let proactiveRefreshTimer: ReturnType<typeof setTimeout> | null = null
@@ -108,6 +113,12 @@ export const useAppState = () => {
       locale.value = savedLang
     }
 
+    // Purge any stale non-Web-Admin (DRIVER / PASSENGER) browser session
+    if (user.value && !isWebAdminRole(user.value.role)) {
+      clearSession()
+      return
+    }
+
     if (!storageSyncBound) {
       storageSyncBound = true
       window.addEventListener('storage', (e) => {
@@ -145,6 +156,17 @@ export const useAppState = () => {
             user: legacyProfile!
           }
         : tokenOrPayload
+
+    if (!isWebAdminRole(payload.user?.role)) {
+      clearSession()
+      const msg =
+        locale.value === 'ja'
+          ? 'このアカウント（運転手／顧客）はモバイルアプリ専用のため、Web管理コンソールにはログインできません。'
+          : locale.value === 'en'
+          ? 'This account (Driver / Customer) is restricted to the VnDriveZ Mobile App and cannot access the Web Admin Console.'
+          : 'Tài khoản Lái xe / Khách hàng chỉ có quyền đăng nhập trên ứng dụng di động VnDriveZ, không có quyền truy cập Web Quản lý.'
+      throw new Error(msg)
+    }
 
     accessToken.value = payload.access_token
     if (payload.refresh_token !== undefined) {
@@ -212,7 +234,8 @@ export const useAppState = () => {
           },
           body: JSON.stringify({
             refresh_token: refreshToken.value,
-            device_info: 'Nuxt3-Web-AutoRefresh'
+            device_info: 'Nuxt3-Web-AutoRefresh',
+            client_portal: 'WEB_ADMIN'
           })
         })
         const json = await res.json().catch(() => ({}))
@@ -428,6 +451,7 @@ export const useAppState = () => {
     apiFetch,
     resolveMediaUrl,
     uploadToS3,
-    connectRealtime
+    connectRealtime,
+    isWebAdminRole
   }
 }

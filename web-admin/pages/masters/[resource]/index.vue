@@ -15,108 +15,106 @@
             </span>
           </div>
           <p class="text-xs text-slate-500 mt-0.5">{{ pageSubtitle }}</p>
+          <div
+            v-if="resource === 'accounts'"
+            class="mt-2 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50/80 border border-indigo-200/70 text-[11px] text-indigo-900"
+          >
+            <ShieldCheck class="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+            <span>
+              {{
+                locale === 'ja'
+                  ? 'Web管理専用ロールのみ表示（運転手・顧客のアプリ権限は各マスタで自動管理）：'
+                  : locale === 'en'
+                  ? 'Showing Web Console roles only (Driver & Customer App access is managed implicitly):'
+                  : 'Chỉ hiển thị tài khoản đăng nhập Web Quản lý. Quyền đăng nhập App được xử lý ngầm tại:'
+              }}
+            </span>
+            <NuxtLink to="/masters/drivers" class="font-extrabold text-emerald-700 hover:underline">
+              {{ locale === 'ja' ? '運転手マスタ' : locale === 'en' ? 'Drivers Master' : 'Master Lái xe' }}
+            </NuxtLink>
+            <span class="text-slate-400">•</span>
+            <NuxtLink to="/masters/customers" class="font-extrabold text-blue-700 hover:underline">
+              {{ locale === 'ja' ? '顧客マスタ' : locale === 'en' ? 'Customers Master' : 'Master Khách hàng' }}
+            </NuxtLink>
+          </div>
         </div>
 
         <NuxtLink
           :to="`/masters/${resource}/create`"
           class="ui-btn-primary"
         >
-          <Plus class="w-4 h-4" />
-          <span>{{ t('btnCreateNew') }}</span>
+          <Plus class="w-4 h-4 shrink-0" />
+          <span>{{ t('btnCreateNew').replace(/^\+\s*/, '') }}</span>
         </NuxtLink>
       </div>
 
       <!-- ================================================================= -->
-      <!-- MULTI-FIELD FILTER & LIVE SEARCH TOOLBAR                          -->
+      <!-- LABELED MULTI-FIELD FILTER & LIVE SEARCH PANEL                    -->
       <!-- ================================================================= -->
-      <div class="p-4 bg-slate-50/70 border-b border-slate-200 space-y-2.5">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-center">
-          <!-- Search Input -->
-          <div class="relative lg:col-span-2">
-            <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              v-model="filters.q"
-              @input="onSearchInput"
-              :placeholder="resource === 'accounts' ? t('accSearchPh') : t('masterSearchPh')"
-              class="w-full pl-8 pr-7 py-2 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/15"
-            />
-            <button
-              v-if="filters.q"
-              @click="filters.q = ''; reloadFirstPage()"
-              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 hover:text-slate-700 font-bold"
+      <div class="ui-filter-panel">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-blue-100/80 text-blue-700 inline-flex items-center justify-center">
+              <SlidersHorizontal class="w-3.5 h-3.5" />
+            </span>
+            <span class="text-xs font-extrabold text-slate-800">{{ FL.panelTitle }}</span>
+            <span
+              v-if="activeFilterCount > 0"
+              class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-extrabold"
             >
-              ✕
-            </button>
+              {{ FL.activeBadge(activeFilterCount) }}
+            </span>
+          </div>
+
+          <button
+            v-if="hasActiveFilters"
+            type="button"
+            @click="resetAllFilters"
+            class="h-7 px-3 rounded-lg bg-white hover:bg-rose-50 border border-slate-200/90 hover:border-rose-200 text-[11px] font-bold text-slate-600 hover:text-rose-700 inline-flex items-center gap-1.5 shadow-2xs transition"
+          >
+            <RotateCcw class="w-3 h-3" />
+            <span>{{ t('btnResetFilters') }}</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+          <!-- Keyword Search Input (2 cols on 4-select tabs, 3 cols on 3-select/2-select tabs) -->
+          <div :class="['accounts', 'vehicles', 'drivers'].includes(resource) ? 'lg:col-span-2' : 'lg:col-span-3'">
+            <label class="ui-filter-label">
+              <Search class="w-3 h-3 text-blue-600" />
+              <span>{{ FL.searchLabel }}</span>
+            </label>
+            <div class="relative">
+              <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                v-model="filters.q"
+                @input="onSearchInput"
+                :placeholder="resource === 'accounts' ? t('accSearchPh') : t('masterSearchPh')"
+                :class="['ui-filter-input pl-8 pr-7', filters.q.trim() ? 'ui-filter-input-active' : '']"
+              />
+              <button
+                v-if="filters.q"
+                type="button"
+                @click="filters.q = ''; reloadFirstPage()"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 hover:text-rose-600 font-bold"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <!-- 1) ACCOUNTS FILTERS: Role + Active Status + Company + Lang -->
           <template v-if="resource === 'accounts'">
-            <UiSelect v-model="filters.role" :options="roleFilterOptions" compact />
-            <UiSelect v-model="filters.is_active" :options="activeFilterOptions" compact />
-            <AsyncSelect
-              v-model="filters.company_id"
-              endpoint="/masters/companies"
-              :limit="30"
-              compact
-              :placeholder="t('filterCompanyPh')"
-              :format-item="fmtCompany"
-            />
-          </template>
-
-          <!-- 2) VEHICLES FILTERS: Category + Branch + Status -->
-          <template v-else-if="resource === 'vehicles'">
-            <UiSelect v-model="filters.category" :options="vehCatFilterOptions" compact />
-            <UiSelect v-model="filters.branch" :options="branchFilterOptions" compact />
-            <UiSelect v-model="filters.status" :options="vehStatusFilterOptions" compact />
-          </template>
-
-          <!-- 3) DRIVERS FILTERS: Branch + License + Shift Status -->
-          <template v-else-if="resource === 'drivers'">
-            <UiSelect v-model="filters.branch" :options="branchFilterOptions" compact />
-            <UiSelect v-model="filters.license_class" :options="licFilterOptions" compact />
-            <UiSelect v-model="filters.shift_status" :options="shiftFilterOptions" compact />
-          </template>
-
-          <!-- 4) CUSTOMERS FILTERS: Tier + Company + Lang -->
-          <template v-else-if="resource === 'customers'">
-            <UiSelect v-model="filters.tier" :options="tierFilterOptions" compact />
-            <AsyncSelect
-              v-model="filters.company_id"
-              endpoint="/masters/companies"
-              :limit="30"
-              compact
-              :placeholder="t('filterCompanyPh')"
-              :format-item="fmtCompany"
-            />
-            <UiSelect v-model="filters.lang" :options="langFilterOptions" compact />
-          </template>
-
-          <!-- 5) COMPANIES FILTERS: Type + Active + Lang -->
-          <template v-else-if="resource === 'companies'">
-            <UiSelect v-model="filters.company_type" :options="compTypeFilterOptions" compact />
-            <UiSelect v-model="filters.is_active" :options="activeFilterOptions" compact />
-            <UiSelect v-model="filters.lang" :options="langFilterOptions" compact />
-          </template>
-
-          <!-- 6) LOCATIONS FILTERS: Location Type + Company -->
-          <template v-else>
-            <UiSelect v-model="filters.location_type" :options="locTypeFilterOptions" compact />
-            <AsyncSelect
-              v-model="filters.company_id"
-              endpoint="/masters/companies"
-              :limit="30"
-              compact
-              :placeholder="t('filterCompanyPh')"
-              :format-item="fmtCompany"
-            />
-            <div></div>
-          </template>
-        </div>
-
-        <!-- Secondary Filter Row (Company for Vehicles / Driver Type for Drivers / Reset Button) -->
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <div v-if="resource === 'vehicles'" class="w-56">
+            <div>
+              <label class="ui-filter-label">{{ FL.role }}</label>
+              <UiSelect v-model="filters.role" :options="roleFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.status }}</label>
+              <UiSelect v-model="filters.is_active" :options="activeFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.company }}</label>
               <AsyncSelect
                 v-model="filters.company_id"
                 endpoint="/masters/companies"
@@ -126,23 +124,116 @@
                 :format-item="fmtCompany"
               />
             </div>
-            <div v-else-if="resource === 'drivers'" class="w-56">
-              <UiSelect v-model="filters.driver_type" :options="drvTypeFilterOptions" compact />
-            </div>
-            <div v-else-if="resource === 'accounts'" class="w-44">
+            <div>
+              <label class="ui-filter-label">{{ FL.lang }}</label>
               <UiSelect v-model="filters.lang" :options="langFilterOptions" compact />
             </div>
-          </div>
+          </template>
 
-          <button
-            v-if="hasActiveFilters"
-            type="button"
-            @click="resetAllFilters"
-            class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 flex items-center gap-1.5 transition"
-          >
-            <RotateCcw class="w-3.5 h-3.5" />
-            <span>{{ t('btnResetFilters') }}</span>
-          </button>
+          <!-- 2) VEHICLES FILTERS: Category + Branch + Status + Company -->
+          <template v-else-if="resource === 'vehicles'">
+            <div>
+              <label class="ui-filter-label">{{ FL.vehCategory }}</label>
+              <UiSelect v-model="filters.category" :options="vehCatFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.branch }}</label>
+              <UiSelect v-model="filters.branch" :options="branchFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.vehStatus }}</label>
+              <UiSelect v-model="filters.status" :options="vehStatusFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.company }}</label>
+              <AsyncSelect
+                v-model="filters.company_id"
+                endpoint="/masters/companies"
+                :limit="30"
+                compact
+                :placeholder="t('filterCompanyPh')"
+                :format-item="fmtCompany"
+              />
+            </div>
+          </template>
+
+          <!-- 3) DRIVERS FILTERS: Branch + License + Shift Status + Driver Type -->
+          <template v-else-if="resource === 'drivers'">
+            <div>
+              <label class="ui-filter-label">{{ FL.branch }}</label>
+              <UiSelect v-model="filters.branch" :options="branchFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.license }}</label>
+              <UiSelect v-model="filters.license_class" :options="licFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.shiftStatus }}</label>
+              <UiSelect v-model="filters.shift_status" :options="shiftFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.driverType }}</label>
+              <UiSelect v-model="filters.driver_type" :options="drvTypeFilterOptions" compact />
+            </div>
+          </template>
+
+          <!-- 4) CUSTOMERS FILTERS: Tier + Company + Lang -->
+          <template v-else-if="resource === 'customers'">
+            <div>
+              <label class="ui-filter-label">{{ FL.cusTier }}</label>
+              <UiSelect v-model="filters.tier" :options="tierFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.company }}</label>
+              <AsyncSelect
+                v-model="filters.company_id"
+                endpoint="/masters/companies"
+                :limit="30"
+                compact
+                :placeholder="t('filterCompanyPh')"
+                :format-item="fmtCompany"
+              />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.lang }}</label>
+              <UiSelect v-model="filters.lang" :options="langFilterOptions" compact />
+            </div>
+          </template>
+
+          <!-- 5) COMPANIES FILTERS: Type + Active + Lang -->
+          <template v-else-if="resource === 'companies'">
+            <div>
+              <label class="ui-filter-label">{{ FL.compType }}</label>
+              <UiSelect v-model="filters.company_type" :options="compTypeFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.status }}</label>
+              <UiSelect v-model="filters.is_active" :options="activeFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.lang }}</label>
+              <UiSelect v-model="filters.lang" :options="langFilterOptions" compact />
+            </div>
+          </template>
+
+          <!-- 6) LOCATIONS FILTERS: Location Type + Company -->
+          <template v-else>
+            <div>
+              <label class="ui-filter-label">{{ FL.locType }}</label>
+              <UiSelect v-model="filters.location_type" :options="locTypeFilterOptions" compact />
+            </div>
+            <div class="lg:col-span-2">
+              <label class="ui-filter-label">{{ FL.company }}</label>
+              <AsyncSelect
+                v-model="filters.company_id"
+                endpoint="/masters/companies"
+                :limit="30"
+                compact
+                :placeholder="t('filterCompanyPh')"
+                :format-item="fmtCompany"
+              />
+            </div>
+          </template>
         </div>
       </div>
 
@@ -221,14 +312,17 @@
               </td>
               <td class="p-3.5 text-right whitespace-nowrap">
                 <div class="inline-flex items-center gap-1.5">
-                  <NuxtLink :to="`/masters/accounts/${u.id}`" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold transition">
-                    {{ t('btnViewDetail') }}
+                  <NuxtLink :to="`/masters/accounts/${u.id}`" class="ui-btn-table-view">
+                    <Eye class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnViewDetail') }}</span>
                   </NuxtLink>
-                  <NuxtLink :to="`/masters/accounts/${u.id}/edit`" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold transition">
-                    {{ t('btnEditRecord') }}
+                  <NuxtLink :to="`/masters/accounts/${u.id}/edit`" class="ui-btn-table-edit">
+                    <Pencil class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnEditRecord') }}</span>
                   </NuxtLink>
-                  <button @click="promptDelete(u.id, u.full_name)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition">
-                    {{ t('btnDeleteRecord') }}
+                  <button type="button" @click="promptDelete(u.id, u.full_name)" class="ui-btn-table-delete">
+                    <Trash2 class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnDeleteRecord') }}</span>
                   </button>
                 </div>
               </td>
@@ -282,14 +376,17 @@
               </td>
               <td class="p-3.5 text-right whitespace-nowrap">
                 <div class="inline-flex items-center gap-1.5">
-                  <NuxtLink :to="`/masters/vehicles/${v.id}`" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold transition">
-                    {{ t('btnViewDetail') }}
+                  <NuxtLink :to="`/masters/vehicles/${v.id}`" class="ui-btn-table-view">
+                    <Eye class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnViewDetail') }}</span>
                   </NuxtLink>
-                  <NuxtLink :to="`/masters/vehicles/${v.id}/edit`" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold transition">
-                    {{ t('btnEditRecord') }}
+                  <NuxtLink :to="`/masters/vehicles/${v.id}/edit`" class="ui-btn-table-edit">
+                    <Pencil class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnEditRecord') }}</span>
                   </NuxtLink>
-                  <button @click="promptDelete(v.id, v.plate_number)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition">
-                    {{ t('btnDeleteRecord') }}
+                  <button type="button" @click="promptDelete(v.id, v.plate_number)" class="ui-btn-table-delete">
+                    <Trash2 class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnDeleteRecord') }}</span>
                   </button>
                 </div>
               </td>
@@ -320,6 +417,16 @@
                     <div class="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
                       <span>{{ d.full_name }}</span>
                       <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600">{{ te(d.branch_code) }}</span>
+                      <span
+                        :class="[
+                          'px-1.5 py-0.5 rounded border text-[10px] font-bold',
+                          d.is_active !== false
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                            : 'bg-rose-50 text-rose-700 border-rose-200/80'
+                        ]"
+                      >
+                        {{ d.is_active !== false ? '📱 Driver App' : '🔒 App Locked' }}
+                      </span>
                       <span v-if="(d.attachments || []).length || d.license_image_url" class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-mono">📎 {{ (d.attachments || []).length + (d.license_image_url ? 1 : 0) }}</span>
                     </div>
                     <div class="text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
@@ -345,14 +452,17 @@
               <td class="p-3.5 font-bold text-slate-700">{{ te(d.shift_status) }}</td>
               <td class="p-3.5 text-right whitespace-nowrap">
                 <div class="inline-flex items-center gap-1.5">
-                  <NuxtLink :to="`/masters/drivers/${d.user_id}`" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold transition">
-                    {{ t('btnViewDetail') }}
+                  <NuxtLink :to="`/masters/drivers/${d.user_id}`" class="ui-btn-table-view">
+                    <Eye class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnViewDetail') }}</span>
                   </NuxtLink>
-                  <NuxtLink :to="`/masters/drivers/${d.user_id}/edit`" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold transition">
-                    {{ t('btnEditRecord') }}
+                  <NuxtLink :to="`/masters/drivers/${d.user_id}/edit`" class="ui-btn-table-edit">
+                    <Pencil class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnEditRecord') }}</span>
                   </NuxtLink>
-                  <button @click="promptDelete(d.user_id, d.full_name)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition">
-                    {{ t('btnDeleteRecord') }}
+                  <button type="button" @click="promptDelete(d.user_id, d.full_name)" class="ui-btn-table-delete">
+                    <Trash2 class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnDeleteRecord') }}</span>
                   </button>
                 </div>
               </td>
@@ -380,8 +490,18 @@
                 <div class="flex items-center gap-2.5">
                   <img v-if="resolveMediaUrl(c.avatar_url)" :src="resolveMediaUrl(c.avatar_url)" class="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0" alt="Customer" />
                   <div>
-                    <div class="font-bold text-slate-900 flex items-center gap-1.5">
+                    <div class="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
                       <span>{{ c.full_name }}</span>
+                      <span
+                        :class="[
+                          'px-1.5 py-0.5 rounded border text-[10px] font-bold',
+                          c.is_active !== false
+                            ? 'bg-indigo-50 text-indigo-700 border-indigo-200/80'
+                            : 'bg-rose-50 text-rose-700 border-rose-200/80'
+                        ]"
+                      >
+                        {{ c.is_active !== false ? '📱 Customer App' : '🔒 App Locked' }}
+                      </span>
                       <span v-if="(c.attachments || []).length" class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-mono">📎 {{ c.attachments.length }}</span>
                     </div>
                     <div class="text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
@@ -405,14 +525,17 @@
               <td class="p-3.5 uppercase font-bold text-slate-600">{{ c.preferred_lang }}</td>
               <td class="p-3.5 text-right whitespace-nowrap">
                 <div class="inline-flex items-center gap-1.5">
-                  <NuxtLink :to="`/masters/customers/${c.user_id}`" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold transition">
-                    {{ t('btnViewDetail') }}
+                  <NuxtLink :to="`/masters/customers/${c.user_id}`" class="ui-btn-table-view">
+                    <Eye class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnViewDetail') }}</span>
                   </NuxtLink>
-                  <NuxtLink :to="`/masters/customers/${c.user_id}/edit`" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold transition">
-                    {{ t('btnEditRecord') }}
+                  <NuxtLink :to="`/masters/customers/${c.user_id}/edit`" class="ui-btn-table-edit">
+                    <Pencil class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnEditRecord') }}</span>
                   </NuxtLink>
-                  <button @click="promptDelete(c.user_id, c.full_name)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition">
-                    {{ t('btnDeleteRecord') }}
+                  <button type="button" @click="promptDelete(c.user_id, c.full_name)" class="ui-btn-table-delete">
+                    <Trash2 class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnDeleteRecord') }}</span>
                   </button>
                 </div>
               </td>
@@ -466,14 +589,17 @@
               </td>
               <td class="p-3.5 text-right whitespace-nowrap">
                 <div class="inline-flex items-center gap-1.5">
-                  <NuxtLink :to="`/masters/companies/${cp.id}`" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold transition">
-                    {{ t('btnViewDetail') }}
+                  <NuxtLink :to="`/masters/companies/${cp.id}`" class="ui-btn-table-view">
+                    <Eye class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnViewDetail') }}</span>
                   </NuxtLink>
-                  <NuxtLink :to="`/masters/companies/${cp.id}/edit`" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold transition">
-                    {{ t('btnEditRecord') }}
+                  <NuxtLink :to="`/masters/companies/${cp.id}/edit`" class="ui-btn-table-edit">
+                    <Pencil class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnEditRecord') }}</span>
                   </NuxtLink>
-                  <button @click="promptDelete(cp.id, cp.name)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition">
-                    {{ t('btnDeleteRecord') }}
+                  <button type="button" @click="promptDelete(cp.id, cp.name)" class="ui-btn-table-delete">
+                    <Trash2 class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnDeleteRecord') }}</span>
                   </button>
                 </div>
               </td>
@@ -515,14 +641,17 @@
               </td>
               <td class="p-3.5 text-right whitespace-nowrap">
                 <div class="inline-flex items-center gap-1.5">
-                  <NuxtLink :to="`/masters/locations/${lc.id}`" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold transition">
-                    {{ t('btnViewDetail') }}
+                  <NuxtLink :to="`/masters/locations/${lc.id}`" class="ui-btn-table-view">
+                    <Eye class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnViewDetail') }}</span>
                   </NuxtLink>
-                  <NuxtLink :to="`/masters/locations/${lc.id}/edit`" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold transition">
-                    {{ t('btnEditRecord') }}
+                  <NuxtLink :to="`/masters/locations/${lc.id}/edit`" class="ui-btn-table-edit">
+                    <Pencil class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnEditRecord') }}</span>
                   </NuxtLink>
-                  <button @click="promptDelete(lc.id, lc.name_vi)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition">
-                    {{ t('btnDeleteRecord') }}
+                  <button type="button" @click="promptDelete(lc.id, lc.name_vi)" class="ui-btn-table-delete">
+                    <Trash2 class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('btnDeleteRecord') }}</span>
                   </button>
                 </div>
               </td>
@@ -552,35 +681,70 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="font-bold text-sm text-slate-900">{{ t('holidaysSectionTitle') }}</div>
         <form @submit.prevent="addHoliday" class="flex flex-wrap items-center gap-2">
-          <input v-model="holForm.holiday_date" type="date" required class="px-3 py-1.5 rounded-xl border border-slate-200 font-mono" />
-          <input v-model="holForm.name_vi" required :placeholder="t('holNamePh')" class="px-3 py-1.5 rounded-xl border border-slate-200" />
-          <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition">{{ t('addHolidayBtn') }}</button>
+          <input v-model="holForm.holiday_date" type="date" required class="h-9 px-3 rounded-xl border border-slate-200 font-mono" />
+          <input v-model="holForm.name_vi" required :placeholder="t('holNamePh')" class="h-9 px-3 rounded-xl border border-slate-200" />
+          <button
+            type="submit"
+            :disabled="addingHoliday"
+            class="inline-flex items-center justify-center gap-1.5 min-w-[120px] h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:pointer-events-none text-white font-bold transition"
+          >
+            <Loader2 v-if="addingHoliday" class="w-3.5 h-3.5 animate-spin" />
+            <Plus v-else class="w-3.5 h-3.5" />
+            <span>{{ t('addHolidayBtn') }}</span>
+          </button>
         </form>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-        <div v-for="h in holidays" :key="h.id" class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+        <div v-for="h in holidays" :key="h.id" class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
           <div>
             <div class="font-mono font-bold text-rose-600">{{ h.holiday_date }}</div>
             <div class="font-medium text-slate-800">{{ locale === 'ja' ? h.name_ja : locale === 'en' ? h.name_en : h.name_vi }}</div>
           </div>
-          <button @click="removeHoliday(h.id)" class="text-slate-400 hover:text-rose-600 font-bold px-1.5">✕</button>
+          <button
+            type="button"
+            :disabled="removingHolidayId === h.id"
+            @click="removeHoliday(h.id)"
+            class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-slate-500 hover:text-rose-600 disabled:opacity-60 transition"
+            :title="t('btnDeleteRecord')"
+          >
+            <Loader2 v-if="removingHolidayId === h.id" class="w-3.5 h-3.5 animate-spin" />
+            <Trash2 v-else class="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
     </div>
 
     <!-- Localized Delete Confirmation Modal -->
-    <div v-if="deleteTarget" @click.self="deleteTarget = null" class="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div v-if="deleteTarget" @click.self="!deletingRecord && (deleteTarget = null)" class="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-xs">
-        <div class="text-sm font-bold text-slate-900">{{ t('confirmDeleteTitle') }}</div>
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+            <Trash2 class="w-5 h-5" />
+          </div>
+          <div class="text-sm font-bold text-slate-900">{{ t('confirmDeleteTitle') }}</div>
+        </div>
         <p class="text-slate-600 leading-relaxed">
           {{ t('confirmDeleteDesc', { name: deleteTarget.name }) }}
         </p>
         <div class="flex justify-end gap-2 pt-2">
-          <button @click="deleteTarget = null" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50">
-            {{ t('cancelBtn') }}
+          <button
+            type="button"
+            :disabled="deletingRecord"
+            @click="deleteTarget = null"
+            class="ui-btn-secondary"
+          >
+            <X class="w-3.5 h-3.5" />
+            <span>{{ t('cancelBtn') }}</span>
           </button>
-          <button @click="confirmDeleteNow" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">
-            {{ t('btnDeleteRecord') }}
+          <button
+            type="button"
+            :disabled="deletingRecord"
+            @click="confirmDeleteNow"
+            class="ui-btn-danger bg-rose-600 text-white hover:bg-rose-700 border-rose-600"
+          >
+            <Loader2 v-if="deletingRecord" class="w-3.5 h-3.5 animate-spin" />
+            <Trash2 v-else class="w-3.5 h-3.5" />
+            <span>{{ t('btnDeleteRecord') }}</span>
           </button>
         </div>
       </div>
@@ -589,7 +753,7 @@
 </template>
 
 <script setup lang="ts">
-import { Search, Plus, Loader2, RotateCcw } from 'lucide-vue-next'
+import { Search, Plus, Loader2, RotateCcw, Eye, Pencil, Trash2, X, SlidersHorizontal, ShieldCheck } from 'lucide-vue-next'
 import type { MasterResourceSlug } from '~/components/MasterModuleBar.vue'
 import type { FormattedAsyncOption } from '~/components/AsyncSelect.vue'
 
@@ -656,17 +820,78 @@ const filters = reactive({
   location_type: ''
 })
 
-const hasActiveFilters = computed(() =>
-  Object.values(filters).some(v => String(v).trim() !== '')
+const activeFilterCount = computed(() =>
+  Object.values(filters).filter(v => String(v).trim() !== '').length
 )
+
+const hasActiveFilters = computed(() => activeFilterCount.value > 0)
+
+const FL = computed(() => {
+  if (locale.value === 'ja') {
+    return {
+      panelTitle: '検索・絞り込みフィルター',
+      activeBadge: (n: number) => `${n}件適用中`,
+      searchLabel: 'キーワード検索',
+      role: '権限ロール',
+      status: 'ステータス',
+      company: '所属・契約企業',
+      lang: '優先言語',
+      vehCategory: '車両区分',
+      branch: '拠点・エリア',
+      vehStatus: '稼働状態',
+      license: '免許区分',
+      shiftStatus: 'シフト状態',
+      driverType: '雇用区分',
+      cusTier: '顧客グループ',
+      compType: '企業区分',
+      locType: '地点種別'
+    }
+  }
+  if (locale.value === 'en') {
+    return {
+      panelTitle: 'Filter & Quick Search',
+      activeBadge: (n: number) => `${n} active`,
+      searchLabel: 'Keyword Search',
+      role: 'User Role',
+      status: 'Status',
+      company: 'Company / Tenant',
+      lang: 'Language',
+      vehCategory: 'Vehicle Category',
+      branch: 'Branch / Region',
+      vehStatus: 'Operating Status',
+      license: 'License Class',
+      shiftStatus: 'Shift Status',
+      driverType: 'Chauffeur Type',
+      cusTier: 'Customer Tier',
+      compType: 'Company Type',
+      locType: 'Location Type'
+    }
+  }
+  return {
+    panelTitle: 'Bộ lọc & Tìm kiếm nhanh',
+    activeBadge: (n: number) => `Đang lọc ${n} tiêu chí`,
+    searchLabel: 'Tìm kiếm từ khóa',
+    role: 'Quyền hạn (Role)',
+    status: 'Trạng thái',
+    company: 'Công ty / Đơn vị',
+    lang: 'Ngôn ngữ',
+    vehCategory: 'Phân loại xe',
+    branch: 'Chi nhánh / Vùng',
+    vehStatus: 'Trạng thái vận hành',
+    license: 'Hạng bằng lái',
+    shiftStatus: 'Trạng thái ca trực',
+    driverType: 'Loại hình tài xế',
+    cusTier: 'Phân nhóm khách hàng',
+    compType: 'Loại hình công ty',
+    locType: 'Loại địa điểm'
+  }
+})
 
 const roleFilterOptions = computed(() => [
   { value: '', label: t('filterRoleAll') },
   { value: 'SUPER_ADMIN', label: t('roleSuperAdmin'), dotColor: '#DC2626' },
   { value: 'DISPATCHER', label: t('roleDispatcher'), dotColor: '#2563EB' },
-  { value: 'COMPANY_ADMIN', label: t('roleCompanyAdmin'), dotColor: '#7C3AED' },
-  { value: 'DRIVER', label: t('roleDriver'), dotColor: '#059669' },
-  { value: 'PASSENGER', label: t('rolePassenger'), dotColor: '#0891B2' }
+  { value: 'COMPANY_ADMIN', label: t('roleCompanyAdmin'), dotColor: '#7C3AED' }
 ])
 
 const activeFilterOptions = computed(() => [
@@ -776,6 +1001,9 @@ const loading = ref(false)
 const loadingMore = ref(false)
 const tableScrollRef = ref<HTMLElement | null>(null)
 const deleteTarget = ref<{ id: string; name: string } | null>(null)
+const deletingRecord = ref(false)
+const addingHoliday = ref(false)
+const removingHolidayId = ref<string | null>(null)
 let searchDebounce: ReturnType<typeof setTimeout> | null = null
 
 const holForm = reactive({
@@ -849,7 +1077,8 @@ const promptDelete = (id: string, name: string) => {
 }
 
 const confirmDeleteNow = async () => {
-  if (!deleteTarget.value) return
+  if (!deleteTarget.value || deletingRecord.value) return
+  deletingRecord.value = true
   try {
     await apiFetch(`${apiBase.value}/${deleteTarget.value.id}`, { method: 'DELETE' })
     toast.info(t('toastDeletedSuccess'), deleteTarget.value.name)
@@ -857,29 +1086,46 @@ const confirmDeleteNow = async () => {
     await fetchPage(1, false)
   } catch (e: any) {
     toast.error('Error', e.message)
+  } finally {
+    deletingRecord.value = false
   }
 }
 
 const addHoliday = async () => {
-  if (!holForm.name_vi.trim()) return
-  await apiFetch('/masters/holidays', {
-    method: 'POST',
-    body: JSON.stringify({
-      holiday_date: holForm.holiday_date,
-      name_vi: holForm.name_vi,
-      name_en: holForm.name_vi,
-      name_ja: holForm.name_vi
+  if (!holForm.name_vi.trim() || addingHoliday.value) return
+  addingHoliday.value = true
+  try {
+    await apiFetch('/masters/holidays', {
+      method: 'POST',
+      body: JSON.stringify({
+        holiday_date: holForm.holiday_date,
+        name_vi: holForm.name_vi,
+        name_en: holForm.name_vi,
+        name_ja: holForm.name_vi
+      })
     })
-  })
-  holForm.name_vi = ''
-  toast.success(t('toastSavedSuccess'))
-  await fetchPage(1, false)
+    holForm.name_vi = ''
+    toast.success(t('toastSavedSuccess'))
+    await fetchPage(1, false)
+  } catch (e: any) {
+    toast.error('Error', e.message)
+  } finally {
+    addingHoliday.value = false
+  }
 }
 
 const removeHoliday = async (id: string) => {
-  await apiFetch(`/masters/holidays/${id}`, { method: 'DELETE' })
-  toast.info(t('toastDeletedSuccess'))
-  await fetchPage(1, false)
+  if (removingHolidayId.value) return
+  removingHolidayId.value = id
+  try {
+    await apiFetch(`/masters/holidays/${id}`, { method: 'DELETE' })
+    toast.info(t('toastDeletedSuccess'))
+    await fetchPage(1, false)
+  } catch (e: any) {
+    toast.error('Error', e.message)
+  } finally {
+    removingHolidayId.value = null
+  }
 }
 
 watch(

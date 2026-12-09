@@ -785,9 +785,17 @@ class _ServerEndpointConfigSheetState
     final presets = [
       (
         widget.i18n.tr(
-          'Điện thoại thật cùng mạng Wi-Fi LAN',
-          'Physical Phone on Same Wi-Fi LAN',
-          '同一Wi-Fi上の実機スマートフォン',
+          'Cloud Production (Render + Neon • 4G/Wi-Fi toàn cầu)',
+          'Cloud Production (Render + Neon • Global 4G/Wi-Fi)',
+          'クラウド本番環境 (Render + Neon • 4G/Wi-Fi)',
+        ),
+        'https://vndrivez-api.onrender.com',
+      ),
+      (
+        widget.i18n.tr(
+          'Điện thoại thật (iPhone / Android cùng mạng Wi-Fi LAN)',
+          'Physical Phone (iPhone / Android on Same Wi-Fi LAN)',
+          '同一Wi-Fi上の実機スマートフォン (iPhone / Android)',
         ),
         'http://192.168.100.52:8088',
       ),

@@ -338,6 +338,57 @@
               </UiField>
             </div>
           </div>
+
+          <!-- Implicit Mobile App Access Card for Driver -->
+          <div class="ui-card overflow-hidden border-emerald-200/80">
+            <div class="px-6 py-4 bg-emerald-50/60 border-b border-emerald-100 flex items-center justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <Smartphone class="w-4 h-4" />
+                </div>
+                <div>
+                  <div class="font-bold text-slate-800 text-xs">
+                    {{ trMedia('Quyền đăng nhập Ứng dụng Di động (VnDriveZ Driver)', 'Mobile App Login Access (VnDriveZ Driver)', 'モバイルアプリ専用ログイン権限 (VnDriveZ Driver)') }}
+                  </div>
+                  <div class="text-[11px] text-emerald-800 mt-0.5">
+                    {{
+                      trMedia(
+                        'Tự động gán ngầm quyền DRIVER để đăng nhập App Lái xe — không có quyền đăng nhập Web Quản lý.',
+                        'Implicitly granted DRIVER role for VnDriveZ Driver App only — blocked from Web Admin Console.',
+                        'DRIVER権限が自動付与され、運転手アプリのみログイン可能です（Web管理画面へのアクセス権限なし）。'
+                      )
+                    }}
+                  </div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold tracking-wide">
+                📱 APP ONLY • NO WEB ACCESS
+              </span>
+            </div>
+            <div class="p-6 space-y-4">
+              <UiField
+                :label="trMedia('Mật khẩu đăng nhập App Lái xe', 'Driver App Password', '運転手アプリ用パスワード')"
+                :required="false"
+                show-optional
+                :hint="
+                  mode === 'create'
+                    ? trMedia('Để trống sẽ dùng mật khẩu mặc định: Password@123', 'Leave blank to use default: Password@123', '空欄の場合は初期パスワード Password@123 が設定されます')
+                    : t('fieldNewPasswordOpt')
+                "
+              >
+                <div class="relative">
+                  <Lock class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input v-model="drv.password" type="password" class="ui-input pl-9" placeholder="Password@123" />
+                </div>
+              </UiField>
+
+              <UiSwitch
+                v-model="drv.is_active"
+                :label="trMedia('Cho phép đăng nhập VnDriveZ Driver App', 'Allow VnDriveZ Driver App Login', 'VnDriveZ Driverアプリのログインを許可')"
+                :description="drv.is_active ? t('statusActive') : t('statusLocked')"
+              />
+            </div>
+          </div>
         </template>
 
         <!-- --------------------------------------------------------------- -->
@@ -443,6 +494,57 @@
               <UiSwitch
                 v-model="cus.can_approve_ot"
                 :label="t('fieldCanApproveOt')"
+              />
+            </div>
+          </div>
+
+          <!-- Implicit Mobile App Access Card for Customer -->
+          <div class="ui-card overflow-hidden border-indigo-200/80">
+            <div class="px-6 py-4 bg-indigo-50/60 border-b border-indigo-100 flex items-center justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                  <Smartphone class="w-4 h-4" />
+                </div>
+                <div>
+                  <div class="font-bold text-slate-800 text-xs">
+                    {{ trMedia('Quyền đăng nhập Ứng dụng Di động (VnDriveZ Customer)', 'Mobile App Login Access (VnDriveZ Customer)', 'モバイルアプリ専用ログイン権限 (VnDriveZ Customer)') }}
+                  </div>
+                  <div class="text-[11px] text-indigo-800 mt-0.5">
+                    {{
+                      trMedia(
+                        'Tự động gán ngầm quyền PASSENGER để đăng nhập App Khách hàng — không có quyền đăng nhập Web Quản lý.',
+                        'Implicitly granted PASSENGER role for VnDriveZ Customer App only — blocked from Web Admin Console.',
+                        'PASSENGER権限が自動付与され、顧客アプリのみログイン可能です（Web管理画面へのアクセス権限なし）。'
+                      )
+                    }}
+                  </div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold tracking-wide">
+                📱 APP ONLY • NO WEB ACCESS
+              </span>
+            </div>
+            <div class="p-6 space-y-4">
+              <UiField
+                :label="trMedia('Mật khẩu đăng nhập App Khách hàng', 'Customer App Password', '顧客アプリ用パスワード')"
+                :required="false"
+                show-optional
+                :hint="
+                  mode === 'create'
+                    ? trMedia('Để trống sẽ dùng mật khẩu mặc định: Password@123', 'Leave blank to use default: Password@123', '空欄の場合は初期パスワード Password@123 が設定されます')
+                    : t('fieldNewPasswordOpt')
+                "
+              >
+                <div class="relative">
+                  <Lock class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input v-model="cus.password" type="password" class="ui-input pl-9" placeholder="Password@123" />
+                </div>
+              </UiField>
+
+              <UiSwitch
+                v-model="cus.is_active"
+                :label="trMedia('Cho phép đăng nhập VnDriveZ Customer App', 'Allow VnDriveZ Customer App Login', 'VnDriveZ Customerアプリのログインを許可')"
+                :description="cus.is_active ? t('statusActive') : t('statusLocked')"
               />
             </div>
           </div>
@@ -722,10 +824,12 @@
         <!-- 3. Primary Submit & Cancel Card -->
         <div class="ui-card p-4 space-y-2.5">
           <button type="submit" :disabled="saving" class="ui-btn-primary w-full">
-            <Check class="w-4 h-4" />
+            <Loader2 v-if="saving" class="w-4 h-4 animate-spin" />
+            <Save v-else class="w-4 h-4" />
             <span>{{ saving ? t('savingBtn') : t('saveBtn') }}</span>
           </button>
-          <NuxtLink :to="cancelUrl" class="ui-btn-secondary w-full">
+          <NuxtLink :to="cancelUrl" :class="['ui-btn-secondary w-full', saving ? 'pointer-events-none opacity-60' : '']">
+            <X class="w-4 h-4" />
             <span>{{ t('cancelBtn') }}</span>
           </NuxtLink>
         </div>
@@ -740,6 +844,9 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
+  Loader2,
+  Save,
+  X,
   User,
   Mail,
   Phone,
@@ -753,7 +860,8 @@ import {
   MapPin,
   Settings2,
   Award,
-  CreditCard
+  CreditCard,
+  Smartphone
 } from 'lucide-vue-next'
 import type { MasterResourceSlug } from '~/components/MasterModuleBar.vue'
 import type { FormattedAsyncOption } from '~/components/AsyncSelect.vue'
@@ -798,9 +906,7 @@ const moduleIcon = computed(() => {
 const roleOptions = computed(() => [
   { value: 'SUPER_ADMIN', label: t('roleSuperAdmin'), dotColor: '#DC2626' },
   { value: 'DISPATCHER', label: t('roleDispatcher'), dotColor: '#2563EB' },
-  { value: 'COMPANY_ADMIN', label: t('roleCompanyAdmin'), dotColor: '#7C3AED' },
-  { value: 'DRIVER', label: t('roleDriver'), dotColor: '#059669' },
-  { value: 'PASSENGER', label: t('rolePassenger'), dotColor: '#0891B2' }
+  { value: 'COMPANY_ADMIN', label: t('roleCompanyAdmin'), dotColor: '#7C3AED' }
 ])
 
 const langOptions = [
@@ -923,7 +1029,9 @@ const drv = reactive({
   safety_score: 96,
   spoken_csv: 'vi, en',
   personal_constraint_note: '',
-  restricted_client_note: ''
+  restricted_client_note: '',
+  is_active: true,
+  password: ''
 })
 
 const cus = reactive({
@@ -943,7 +1051,9 @@ const cus = reactive({
   preferred_lang: 'vi',
   job_title: '',
   default_pickup_address: '',
-  can_approve_ot: false
+  can_approve_ot: false,
+  is_active: true,
+  password: ''
 })
 
 const comp = reactive({
@@ -1089,7 +1199,8 @@ const previewBadge = computed(() => {
 const previewStatus = computed(() => {
   if (props.resource === 'accounts') return acc.is_active ? t('statusActive') : t('statusLocked')
   if (props.resource === 'vehicles') return te(veh.status)
-  if (props.resource === 'drivers') return te(drv.shift_status)
+  if (props.resource === 'drivers') return drv.is_active ? `${te(drv.shift_status)} • App ON` : 'App Locked'
+  if (props.resource === 'customers') return cus.is_active ? `${t('statusActive')} • App ON` : 'App Locked'
   return t('statusActive')
 })
 
@@ -1211,7 +1322,9 @@ watch(
         safety_score: d.safety_score ?? 95,
         spoken_csv: Array.isArray(d.spoken_languages) ? d.spoken_languages.join(', ') : 'vi',
         personal_constraint_note: d.personal_constraint_note || '',
-        restricted_client_note: d.restricted_client_note || ''
+        restricted_client_note: d.restricted_client_note || '',
+        is_active: d.is_active !== false,
+        password: ''
       })
     } else if (props.resource === 'customers') {
       Object.assign(cus, {
@@ -1231,7 +1344,9 @@ watch(
         preferred_lang: d.preferred_lang || 'vi',
         job_title: d.job_title || '',
         default_pickup_address: d.default_pickup_address || '',
-        can_approve_ot: Boolean(d.can_approve_ot)
+        can_approve_ot: Boolean(d.can_approve_ot),
+        is_active: d.is_active !== false,
+        password: ''
       })
     } else if (props.resource === 'companies') {
       Object.assign(comp, {
@@ -1347,7 +1462,9 @@ const handleSubmit = async () => {
           .map(s => s.trim().toLowerCase())
           .filter(Boolean),
         personal_constraint_note: drv.personal_constraint_note || null,
-        restricted_client_note: drv.restricted_client_note || null
+        restricted_client_note: drv.restricted_client_note || null,
+        is_active: drv.is_active,
+        password: drv.password.trim() || null
       }
     } else if (props.resource === 'customers') {
       body = {
@@ -1365,7 +1482,9 @@ const handleSubmit = async () => {
         preferred_lang: cus.preferred_lang,
         job_title: cus.job_title || null,
         default_pickup_address: cus.default_pickup_address || null,
-        can_approve_ot: cus.can_approve_ot
+        can_approve_ot: cus.can_approve_ot,
+        is_active: cus.is_active,
+        password: cus.password.trim() || null
       }
     } else if (props.resource === 'companies') {
       body = {

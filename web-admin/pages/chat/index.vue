@@ -9,19 +9,35 @@
             <p class="text-[11px] text-slate-500">{{ t('chatSub') }}</p>
           </div>
           <button
+            type="button"
             @click="showNewRoomModal = true"
-            class="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0 transition"
+            class="min-w-[104px] h-8 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0 inline-flex items-center justify-center gap-1.5 transition"
           >
-            {{ t('newChatRoomBtn') }}
+            <Plus class="w-3.5 h-3.5" />
+            <span>{{ t('newChatRoomBtn') }}</span>
           </button>
         </div>
-        <div class="relative">
-          <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            v-model="roomSearch"
-            :placeholder="t('chatSearchPh')"
-            class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-600"
-          />
+        <div class="pt-1">
+          <label class="ui-filter-label">
+            <Search class="w-3 h-3 text-blue-600" />
+            <span>{{ trChat('Tìm kiếm phòng chat / biển số', 'Search Room / Vehicle Plate', 'ルーム・車両番号検索') }}</span>
+          </label>
+          <div class="relative">
+            <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              v-model="roomSearch"
+              :placeholder="t('chatSearchPh')"
+              :class="['ui-filter-input pl-8 pr-7', roomSearch.trim() ? 'ui-filter-input-active' : '']"
+            />
+            <button
+              v-if="roomSearch"
+              type="button"
+              @click="roomSearch = ''"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 hover:text-rose-600 font-bold"
+            >
+              ✕
+            </button>
+          </div>
         </div>
       </div>
 
@@ -218,10 +234,14 @@
 
         <form @submit.prevent="sendChat" class="flex items-center gap-2">
           <label
-            class="px-3 py-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/60 text-slate-600 hover:text-blue-700 cursor-pointer inline-flex items-center gap-1.5 text-xs font-bold shrink-0 transition"
+            :class="[
+              'min-w-[104px] px-3 py-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/60 text-slate-600 hover:text-blue-700 cursor-pointer inline-flex items-center justify-center gap-1.5 text-xs font-bold shrink-0 transition',
+              uploadingFile ? 'opacity-60 pointer-events-none' : ''
+            ]"
             :title="trChat('Đính kèm Ảnh hoặc Tệp (Lưu S3)', 'Attach Image or File (S3)', '画像・ファイルを添付 (S3)')"
           >
-            <Paperclip class="w-4 h-4" />
+            <Loader2 v-if="uploadingFile" class="w-4 h-4 animate-spin" />
+            <Paperclip v-else class="w-4 h-4" />
             <span class="hidden sm:inline">{{ uploadingFile ? '...' : trChat('Ảnh / Tệp', 'Media', '添付') }}</span>
             <input
               type="file"
@@ -240,10 +260,12 @@
           />
           <button
             type="submit"
-            :disabled="uploadingFile || (!draft.trim() && !pendingAttachment)"
-            class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold shadow-2xs transition"
+            :disabled="sendingMsg || uploadingFile || (!draft.trim() && !pendingAttachment)"
+            class="min-w-[108px] px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:pointer-events-none text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
           >
-            {{ t('chatSendBtn') }}
+            <Loader2 v-if="sendingMsg" class="w-3.5 h-3.5 animate-spin" />
+            <Send v-else class="w-3.5 h-3.5" />
+            <span>{{ t('chatSendBtn') }}</span>
           </button>
         </form>
       </div>
@@ -260,14 +282,17 @@
           <AsyncSelect v-model="newRoom.vehicle_id" endpoint="/masters/vehicles" :limit="30" :format-item="fmtVehicle" />
         </UiField>
         <UiField :label="t('fieldPickCustomer')" show-optional>
-          <AsyncSelect v-model="newRoom.peer_user_id" endpoint="/masters/users" :limit="30" :format-item="fmtUser" />
+          <AsyncSelect v-model="newRoom.peer_user_id" endpoint="/masters/users?scope=all" :limit="30" :format-item="fmtUser" />
         </UiField>
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" @click="showNewRoomModal = false" class="ui-btn-secondary">
-            {{ t('cancelBtn') }}
+          <button type="button" :disabled="creatingRoom" @click="showNewRoomModal = false" class="ui-btn-secondary">
+            <X class="w-3.5 h-3.5" />
+            <span>{{ t('cancelBtn') }}</span>
           </button>
-          <button type="submit" class="ui-btn-primary">
-            {{ t('createRoomSubmit') }}
+          <button type="submit" :disabled="creatingRoom" class="ui-btn-primary">
+            <Loader2 v-if="creatingRoom" class="w-3.5 h-3.5 animate-spin" />
+            <Plus v-else class="w-3.5 h-3.5" />
+            <span>{{ t('createRoomSubmit') }}</span>
           </button>
         </div>
       </form>
@@ -283,7 +308,7 @@
 </template>
 
 <script setup lang="ts">
-import { Search, Paperclip, Download } from 'lucide-vue-next'
+import { Search, Paperclip, Download, Plus, Send, X, Loader2 } from 'lucide-vue-next'
 import type { FormattedAsyncOption } from '~/components/AsyncSelect.vue'
 import type { S3UploadedAsset } from '~/composables/useAppState'
 
@@ -298,6 +323,8 @@ const roomSearch = ref('')
 const showNewRoomModal = ref(false)
 const msgScrollRef = ref<HTMLElement | null>(null)
 const uploadingFile = ref(false)
+const sendingMsg = ref(false)
+const creatingRoom = ref(false)
 const pendingAttachment = ref<S3UploadedAsset | null>(null)
 const lightboxUrl = ref('')
 
@@ -439,49 +466,59 @@ const appendMessageDedup = (msg: any) => {
 }
 
 const sendChat = async () => {
-  if (!activeRoom.value || (!draft.value.trim() && !pendingAttachment.value)) return
+  if (sendingMsg.value || !activeRoom.value || (!draft.value.trim() && !pendingAttachment.value)) return
   const text = draft.value.trim()
   const att = pendingAttachment.value
   draft.value = ''
   pendingAttachment.value = null
-
-  const res = await apiFetch(`/chat/rooms/${activeRoom.value.id}/messages`, {
-    method: 'POST',
-    body: JSON.stringify({
-      text,
-      message_type: att ? (att.is_image ? 'IMAGE' : 'FILE') : 'TEXT',
-      attachment_url: att?.url || null,
-      attachment_name: att?.name || null,
-      attachment_mime: att?.content_type || null,
-      attachment_size: att?.size_bytes || null
+  sendingMsg.value = true
+  try {
+    const res = await apiFetch(`/chat/rooms/${activeRoom.value.id}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({
+        text,
+        message_type: att ? (att.is_image ? 'IMAGE' : 'FILE') : 'TEXT',
+        attachment_url: att?.url || null,
+        attachment_name: att?.name || null,
+        attachment_mime: att?.content_type || null,
+        attachment_size: att?.size_bytes || null
+      })
     })
-  })
-  if (res?.data) {
-    appendMessageDedup(res.data)
+    if (res?.data) {
+      appendMessageDedup(res.data)
+    }
+  } finally {
+    sendingMsg.value = false
   }
 }
 
 const quickSend = async (phrase: string) => {
+  if (sendingMsg.value) return
   draft.value = phrase
   await sendChat()
 }
 
 const createChatRoom = async () => {
-  if (!newRoom.name.trim()) return
-  const res = await apiFetch('/chat/rooms', {
-    method: 'POST',
-    body: JSON.stringify({
-      name: newRoom.name,
-      vehicle_id: newRoom.vehicle_id || null,
-      peer_user_id: newRoom.peer_user_id || null
+  if (!newRoom.name.trim() || creatingRoom.value) return
+  creatingRoom.value = true
+  try {
+    const res = await apiFetch('/chat/rooms', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: newRoom.name,
+        vehicle_id: newRoom.vehicle_id || null,
+        peer_user_id: newRoom.peer_user_id || null
+      })
     })
-  })
-  showNewRoomModal.value = false
-  newRoom.name = ''
-  toast.success(t('toastSavedSuccess'))
-  await loadRooms()
-  const created = rooms.value.find(r => r.id === res.data?.id)
-  if (created) await selectRoom(created)
+    showNewRoomModal.value = false
+    newRoom.name = ''
+    toast.success(t('toastSavedSuccess'))
+    await loadRooms()
+    const created = rooms.value.find(r => r.id === res.data?.id)
+    if (created) await selectRoom(created)
+  } finally {
+    creatingRoom.value = false
+  }
 }
 
 const loadRooms = async () => {

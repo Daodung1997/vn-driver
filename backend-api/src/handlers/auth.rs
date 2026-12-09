@@ -295,11 +295,38 @@ async fn issue_tokens_for_user(
     }))
 }
 
+pub fn is_web_admin_role(role: &str) -> bool {
+    matches!(role, "SUPER_ADMIN" | "DISPATCHER" | "COMPANY_ADMIN")
+}
+
+fn enforce_portal_role_access(
+    role: &str,
+    client_portal: Option<&str>,
+    device_info: Option<&str>,
+) -> AppResult<()> {
+    let is_web_portal = client_portal
+        .map(|p| p.trim().eq_ignore_ascii_case("WEB_ADMIN"))
+        .unwrap_or(false)
+        || device_info
+            .map(|d| d.starts_with("Nuxt3-"))
+            .unwrap_or(false);
+
+    if is_web_portal && !is_web_admin_role(role) {
+        return Err(AppError::forbidden_i18n(
+            "Tài khoản Lái xe và Khách hàng chỉ có quyền đăng nhập trên Ứng dụng Di động (Mobile App), không có quyền truy cập Web Quản lý.",
+            "Driver and Customer accounts only have Mobile App sign-in permission and cannot access the Web Admin Console.",
+            "運転手および顧客アカウントはモバイルアプリ専用であり、Web管理画面へのログイン権限はありません。",
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Deserialize)]
 pub struct LoginRequest {
     pub identifier: String, // email or phone
     pub password: String,
     pub device_info: Option<String>,
+    pub client_portal: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -338,6 +365,11 @@ pub async fn login(
     }
 
     let profile = fetch_user_profile(&state.db, row.id).await?;
+    enforce_portal_role_access(
+        &profile.role,
+        req.client_portal.as_deref(),
+        req.device_info.as_deref(),
+    )?;
     let session_payload = issue_tokens_for_user(&state, &profile, req.device_info).await?;
 
     Ok(Json(json!({
@@ -416,6 +448,7 @@ pub async fn register(
 pub struct RefreshRequest {
     pub refresh_token: String,
     pub device_info: Option<String>,
+    pub client_portal: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -476,6 +509,11 @@ pub async fn refresh_token(
     }
 
     let profile = fetch_user_profile(&state.db, user_id).await?;
+    enforce_portal_role_access(
+        &profile.role,
+        req.client_portal.as_deref(),
+        req.device_info.as_deref().or(prev_device.as_deref()),
+    )?;
     let session_payload =
         issue_tokens_for_user(&state, &profile, req.device_info.or(prev_device)).await?;
 
@@ -836,6 +874,7 @@ pub fn hash_password_for_master(raw: &str) -> AppResult<String> {
 pub struct NeonAuthExchangeReq {
     pub neon_jwt: String,
     pub device_info: Option<String>,
+    pub client_portal: Option<String>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -1036,6 +1075,11 @@ pub async fn neon_auth_exchange(
     };
 
     let profile = fetch_user_profile(&state.db, user_id).await?;
+    enforce_portal_role_access(
+        &profile.role,
+        req.client_portal.as_deref(),
+        req.device_info.as_deref(),
+    )?;
     let session = issue_tokens_for_user(
         &state,
         &profile,

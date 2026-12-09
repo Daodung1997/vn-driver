@@ -1,4 +1,4 @@
-# Render.com 1-Click Free Tier Blueprint (Rust API + WebSocket + Neon Lakebase Postgres + Neon Auth)
+# Render.com 1-Click Free Tier Blueprint (Rust API + WebSocket + Neon Lakebase Postgres + Neon Auth + Neon Object Storage)
 services:
   - type: web
     name: vndrivez-api
@@ -17,6 +17,16 @@ services:
         sync: false # Copy NEON_AUTH_BASE_URL from your local .env.local
       - key: NEON_AUTH_JWKS_URL
         sync: false # Copy NEON_AUTH_JWKS_URL from your local .env.local
+      - key: AWS_ENDPOINT_URL_S3
+        sync: false # Copy AWS_ENDPOINT_URL_S3 from your local .env.local
+      - key: AWS_ACCESS_KEY_ID
+        sync: false # Copy AWS_ACCESS_KEY_ID from your local .env.local
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false # Copy AWS_SECRET_ACCESS_KEY from your local .env.local
+      - key: AWS_REGION
+        value: "ap-southeast-1"
+      - key: S3_BUCKET
+        value: "vndrivez-media"
       - key: NEON_BRANCH
         value: "production"
       - key: AUTO_MIGRATE_SEED

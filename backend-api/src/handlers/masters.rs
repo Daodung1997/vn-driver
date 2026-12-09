@@ -1,5 +1,7 @@
 use axum::{
     extract::{Path, Query, State},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::{DateTime, NaiveDate, Utc};
@@ -180,8 +182,20 @@ pub struct UserAccountFilter {
     pub is_active: Option<bool>,
     pub company_id: Option<Uuid>,
     pub lang: Option<String>,
+    pub scope: Option<String>, // default: web-only ('SUPER_ADMIN','DISPATCHER','COMPANY_ADMIN'); 'all' includes mobile roles for chat peer lookup
     pub page: Option<i64>,
     pub limit: Option<i64>,
+}
+
+fn require_web_admin_account_role(role: &str) -> AppResult<()> {
+    if !crate::handlers::auth::is_web_admin_role(role) {
+        return Err(AppError::bad_request_i18n(
+            "Màn Tài khoản chỉ quản lý các tài khoản đăng nhập Web Quản trị (SUPER_ADMIN, DISPATCHER, COMPANY_ADMIN). Lái xe và Khách hàng được cấp quyền đăng nhập App ngầm định tại mục Lái xe và Khách hàng.",
+            "Accounts master only manages Web Admin accounts (SUPER_ADMIN, DISPATCHER, COMPANY_ADMIN). Drivers and Customers receive implicit Mobile App access under Drivers and Customers masters.",
+            "アカウント管理ではWeb管理画面用ロールのみを管理します。運転手・顧客のアプリ権限は各マスタで自動付与されます。",
+        ));
+    }
+    Ok(())
 }
 
 pub async fn list_users(
@@ -194,6 +208,10 @@ pub async fn list_users(
     let pat = like_pattern(&filter.q);
     let role_f = clean_opt_str(&filter.role);
     let lang_f = clean_opt_str(&filter.lang);
+    let web_only = !matches!(
+        filter.scope.as_deref().map(str::trim),
+        Some(s) if s.eq_ignore_ascii_case("all")
+    );
 
     let total: i64 = sqlx::query_scalar(
         r#"
@@ -201,6 +219,7 @@ pub async fn list_users(
         FROM users u
         LEFT JOIN companies c ON c.id = u.company_id
         WHERE ($1::uuid IS NULL OR u.id = $1)
+          AND (NOT $7::bool OR u.role IN ('SUPER_ADMIN', 'DISPATCHER', 'COMPANY_ADMIN'))
           AND ($2::text IS NULL OR u.role = $2)
           AND ($3::bool IS NULL OR u.is_active = $3)
           AND ($4::uuid IS NULL OR u.company_id = $4)
@@ -218,6 +237,7 @@ pub async fn list_users(
     .bind(filter.company_id)
     .bind(&lang_f)
     .bind(&pat)
+    .bind(web_only)
     .fetch_one(&state.db)
     .await?;
 
@@ -237,6 +257,7 @@ pub async fn list_users(
         LEFT JOIN driver_profiles dp ON dp.user_id = u.id
         LEFT JOIN passenger_profiles pp ON pp.user_id = u.id
         WHERE ($1::uuid IS NULL OR u.id = $1)
+          AND (NOT $9::bool OR u.role IN ('SUPER_ADMIN', 'DISPATCHER', 'COMPANY_ADMIN'))
           AND ($2::text IS NULL OR u.role = $2)
           AND ($3::bool IS NULL OR u.is_active = $3)
           AND ($4::uuid IS NULL OR u.company_id = $4)
@@ -266,6 +287,7 @@ pub async fn list_users(
     .bind(&pat)
     .bind(limit)
     .bind(offset)
+    .bind(web_only)
     .fetch_all(&state.db)
     .await?;
 
@@ -303,7 +325,7 @@ pub async fn get_user(
         LEFT JOIN companies c ON c.id = u.company_id
         LEFT JOIN driver_profiles dp ON dp.user_id = u.id
         LEFT JOIN passenger_profiles pp ON pp.user_id = u.id
-        WHERE u.id = $1
+        WHERE u.id = $1 AND u.role IN ('SUPER_ADMIN', 'DISPATCHER', 'COMPANY_ADMIN')
         "#,
     )
     .bind(id)
@@ -355,6 +377,8 @@ pub async fn create_user(
     Json(req): Json<UpsertUserAccountReq>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_manager()?;
+    let clean_role = req.role.trim().to_uppercase();
+    require_web_admin_account_role(&clean_role)?;
     let pw = req
         .password
         .as_deref()
@@ -386,39 +410,11 @@ pub async fn create_user(
     .bind(req.full_name.trim())
     .bind(&req.avatar_url)
     .bind(&att_json)
-    .bind(&req.role)
+    .bind(&clean_role)
     .bind(&lang)
     .bind(active)
     .fetch_one(&mut *tx)
     .await?;
-
-    let suffix = &user_id.to_string()[..6].to_uppercase();
-    if req.role == "DRIVER" {
-        sqlx::query(
-            r#"
-            INSERT INTO driver_profiles (user_id, employee_code, license_number, license_class, license_expiry, driver_type, branch_code)
-            VALUES ($1, $2, $3, 'B2', CURRENT_DATE + INTERVAL '3 years', 'FULL_TIME', 'HANOI')
-            ON CONFLICT (user_id) DO NOTHING
-            "#,
-        )
-        .bind(user_id)
-        .bind(format!("DRV-{}", suffix))
-        .bind(format!("GPLX-{}", suffix))
-        .execute(&mut *tx)
-        .await?;
-    } else if req.role == "PASSENGER" {
-        sqlx::query(
-            r#"
-            INSERT INTO passenger_profiles (user_id, customer_code, customer_tier)
-            VALUES ($1, $2, 'INTERNAL_STAFF')
-            ON CONFLICT (user_id) DO NOTHING
-            "#,
-        )
-        .bind(user_id)
-        .bind(format!("CUS-{}", suffix))
-        .execute(&mut *tx)
-        .await?;
-    }
 
     tx.commit().await?;
     Ok(Json(json!({ "success": true, "data": { "id": user_id } })))
@@ -431,6 +427,8 @@ pub async fn update_user(
     Json(req): Json<UpsertUserAccountReq>,
 ) -> AppResult<Json<serde_json::Value>> {
     auth.require_manager()?;
+    let clean_role = req.role.trim().to_uppercase();
+    require_web_admin_account_role(&clean_role)?;
     let active = req.is_active.unwrap_or(true);
     if id == auth.user_id && !active {
         return Err(AppError::BadRequest(
@@ -475,7 +473,7 @@ pub async fn update_user(
     .bind(&phone_upd.phone_note)
     .bind(&phone_upd.phone_history)
     .bind(req.full_name.trim())
-    .bind(&req.role)
+    .bind(&clean_role)
     .bind(&req.preferred_lang)
     .bind(active)
     .bind(&req.avatar_url)
@@ -524,7 +522,7 @@ pub async fn delete_user(
             "Cannot delete your own logged-in account".to_string(),
         ));
     }
-    sqlx::query("DELETE FROM users WHERE id = $1")
+    sqlx::query("DELETE FROM users WHERE id = $1 AND role IN ('SUPER_ADMIN', 'DISPATCHER', 'COMPANY_ADMIN')")
         .bind(id)
         .execute(&state.db)
         .await?;
@@ -917,7 +915,7 @@ pub async fn list_vehicles(
                 v.plate_number || ' ' || v.code || ' ' || v.brand || ' ' || v.model || ' ' ||
                 COALESCE(u.full_name, '') || ' ' || COALESCE(c.name, '')
               ) LIKE $6)
-        ORDER BY v.branch_code ASC, v.code ASC
+        ORDER BY CASE WHEN v.branch_code = 'HANOI' THEN 0 ELSE 1 END ASC, v.code ASC
         LIMIT $7 OFFSET $8
         "#,
     )
@@ -1447,6 +1445,7 @@ pub async fn update_driver(
             phone_note = $4,
             phone_history = $5,
             full_name = $6,
+            role = 'DRIVER',
             is_active = COALESCE($7, is_active),
             avatar_url = $8
         WHERE id = $9
@@ -1463,6 +1462,31 @@ pub async fn update_driver(
     .bind(id)
     .execute(&mut *tx)
     .await?;
+
+    if let Some(new_pw) = req.password.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if new_pw.len() < 6 {
+            return Err(AppError::BadRequest(
+                "Password must be at least 6 characters".to_string(),
+            ));
+        }
+        let pw_hash = hash_password_for_master(new_pw)?;
+        sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
+            .bind(&pw_hash)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE auth_sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    if req.is_active == Some(false) {
+        sqlx::query("UPDATE auth_sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
 
     sqlx::query(
         r#"
@@ -1797,6 +1821,7 @@ pub async fn update_customer(
             phone_note = $5,
             phone_history = $6,
             full_name = $7,
+            role = 'PASSENGER',
             preferred_lang = COALESCE($8, preferred_lang),
             is_active = COALESCE($9, is_active),
             avatar_url = $10
@@ -1816,6 +1841,31 @@ pub async fn update_customer(
     .bind(id)
     .execute(&mut *tx)
     .await?;
+
+    if let Some(new_pw) = req.password.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if new_pw.len() < 6 {
+            return Err(AppError::BadRequest(
+                "Password must be at least 6 characters".to_string(),
+            ));
+        }
+        let pw_hash = hash_password_for_master(new_pw)?;
+        sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
+            .bind(&pw_hash)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE auth_sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    if req.is_active == Some(false) {
+        sqlx::query("UPDATE auth_sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
 
     sqlx::query(
         r#"
@@ -2312,4 +2362,846 @@ pub async fn quick_global_search(
             })).collect::<Vec<_>>(),
         }
     })))
+}
+
+// ============================================================================
+// 8. Mobile App Version Management (/masters/app-versions • ANDROID & IOS • DEV & PRODUCTION)
+// ============================================================================
+#[derive(sqlx::FromRow, Serialize, Clone)]
+pub struct AppVersionDto {
+    pub id: Uuid,
+    pub app_target: String, // DRIVER | CUSTOMER
+    pub platform: String,   // ANDROID | IOS
+    pub version_name: String,
+    pub build_number: i32,
+    pub env_status: String, // DEV | PRODUCTION
+    pub download_url: String,
+    pub file_size_mb: Option<f64>,
+    pub min_os_version: Option<String>,
+    pub sha256_checksum: Option<String>,
+    pub is_force_update: bool,
+    pub is_latest: bool,
+    pub release_notes_vi: Option<String>,
+    pub release_notes_en: Option<String>,
+    pub release_notes_ja: Option<String>,
+    pub download_count: i64,
+    pub created_by: Option<Uuid>,
+    pub created_by_name: Option<String>,
+    pub released_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Deserialize, Default)]
+pub struct AppVersionFilter {
+    pub q: Option<String>,
+    pub app_target: Option<String>,
+    pub platform: Option<String>,
+    pub env_status: Option<String>,
+    pub page: Option<i64>,
+    pub limit: Option<i64>,
+}
+
+fn validate_app_version_enums(app_target: &str, platform: &str, env_status: &str) -> AppResult<()> {
+    if !matches!(app_target, "DRIVER" | "CUSTOMER") {
+        return Err(AppError::BadRequest(
+            "app_target must be DRIVER or CUSTOMER".to_string(),
+        ));
+    }
+    if !matches!(platform, "ANDROID" | "IOS") {
+        return Err(AppError::BadRequest(
+            "platform must be ANDROID or IOS".to_string(),
+        ));
+    }
+    if !matches!(env_status, "DEV" | "PRODUCTION") {
+        return Err(AppError::BadRequest(
+            "env_status must be DEV or PRODUCTION".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+pub async fn list_app_versions(
+    State(state): State<AppState>,
+    _auth: AuthUser,
+    Query(filter): Query<AppVersionFilter>,
+) -> AppResult<Json<serde_json::Value>> {
+    let (page, limit, offset) = normalize_page_limit(filter.page, filter.limit);
+    let pat = like_pattern(&filter.q);
+    let target = clean_opt_str(&filter.app_target).map(|s| s.to_uppercase());
+    let plat = clean_opt_str(&filter.platform).map(|s| s.to_uppercase());
+    let env_st = clean_opt_str(&filter.env_status).map(|s| s.to_uppercase());
+
+    let total: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COUNT(*)
+        FROM app_versions av
+        WHERE ($1::text IS NULL OR av.app_target = $1)
+          AND ($2::text IS NULL OR av.platform = $2)
+          AND ($3::text IS NULL OR av.env_status = $3)
+          AND ($4::text IS NULL OR LOWER(
+                av.version_name || ' ' || av.build_number::text || ' ' ||
+                av.platform || ' ' || av.env_status || ' ' || av.app_target || ' ' ||
+                COALESCE(av.release_notes_vi, '') || ' ' || COALESCE(av.release_notes_en, '') || ' ' ||
+                COALESCE(av.release_notes_ja, '') || ' ' || av.download_url
+              ) LIKE $4)
+        "#,
+    )
+    .bind(&target)
+    .bind(&plat)
+    .bind(&env_st)
+    .bind(&pat)
+    .fetch_one(&state.db)
+    .await?;
+
+    let rows = sqlx::query_as::<_, AppVersionDto>(
+        r#"
+        SELECT
+            av.id, av.app_target, av.platform, av.version_name, av.build_number,
+            av.env_status, av.download_url, av.file_size_mb, av.min_os_version,
+            av.sha256_checksum, av.is_force_update, av.is_latest,
+            av.release_notes_vi, av.release_notes_en, av.release_notes_ja,
+            av.download_count, av.created_by, u.full_name AS created_by_name,
+            av.released_at, av.created_at, av.updated_at
+        FROM app_versions av
+        LEFT JOIN users u ON u.id = av.created_by
+        WHERE ($1::text IS NULL OR av.app_target = $1)
+          AND ($2::text IS NULL OR av.platform = $2)
+          AND ($3::text IS NULL OR av.env_status = $3)
+          AND ($4::text IS NULL OR LOWER(
+                av.version_name || ' ' || av.build_number::text || ' ' ||
+                av.platform || ' ' || av.env_status || ' ' || av.app_target || ' ' ||
+                COALESCE(av.release_notes_vi, '') || ' ' || COALESCE(av.release_notes_en, '') || ' ' ||
+                COALESCE(av.release_notes_ja, '') || ' ' || av.download_url
+              ) LIKE $4)
+        ORDER BY
+            av.is_latest DESC,
+            CASE WHEN av.env_status = 'PRODUCTION' THEN 0 ELSE 1 END ASC,
+            av.build_number DESC,
+            av.released_at DESC
+        LIMIT $5 OFFSET $6
+        "#,
+    )
+    .bind(&target)
+    .bind(&plat)
+    .bind(&env_st)
+    .bind(&pat)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(&state.db)
+    .await?;
+
+    // Fetch active latest builds across all (app_target x platform x env_status) combinations for the 1-Click Quick Download Strip
+    let latest_matrix = sqlx::query_as::<_, AppVersionDto>(
+        r#"
+        SELECT DISTINCT ON (av.app_target, av.platform, av.env_status)
+            av.id, av.app_target, av.platform, av.version_name, av.build_number,
+            av.env_status, av.download_url, av.file_size_mb, av.min_os_version,
+            av.sha256_checksum, av.is_force_update, av.is_latest,
+            av.release_notes_vi, av.release_notes_en, av.release_notes_ja,
+            av.download_count, av.created_by, u.full_name AS created_by_name,
+            av.released_at, av.created_at, av.updated_at
+        FROM app_versions av
+        LEFT JOIN users u ON u.id = av.created_by
+        ORDER BY av.app_target ASC, av.platform ASC, av.env_status DESC, av.is_latest DESC, av.build_number DESC, av.released_at DESC
+        "#,
+    )
+    .fetch_all(&state.db)
+    .await?;
+
+    let count = rows.len() as i64;
+    Ok(Json(json!({
+        "success": true,
+        "data": rows,
+        "latest_matrix": latest_matrix,
+        "meta": {
+            "page": page,
+            "limit": limit,
+            "total": total,
+            "has_more": (offset + count) < total
+        }
+    })))
+}
+
+pub async fn get_latest_app_versions(
+    State(state): State<AppState>,
+) -> AppResult<Json<serde_json::Value>> {
+    let latest = sqlx::query_as::<_, AppVersionDto>(
+        r#"
+        SELECT DISTINCT ON (av.app_target, av.platform, av.env_status)
+            av.id, av.app_target, av.platform, av.version_name, av.build_number,
+            av.env_status, av.download_url, av.file_size_mb, av.min_os_version,
+            av.sha256_checksum, av.is_force_update, av.is_latest,
+            av.release_notes_vi, av.release_notes_en, av.release_notes_ja,
+            av.download_count, av.created_by, u.full_name AS created_by_name,
+            av.released_at, av.created_at, av.updated_at
+        FROM app_versions av
+        LEFT JOIN users u ON u.id = av.created_by
+        ORDER BY av.app_target ASC, av.platform ASC, av.env_status DESC, av.is_latest DESC, av.build_number DESC, av.released_at DESC
+        "#,
+    )
+    .fetch_all(&state.db)
+    .await?;
+
+    Ok(Json(json!({ "success": true, "data": latest })))
+}
+
+pub async fn get_app_version(
+    State(state): State<AppState>,
+    _auth: AuthUser,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<serde_json::Value>> {
+    let row = sqlx::query_as::<_, AppVersionDto>(
+        r#"
+        SELECT
+            av.id, av.app_target, av.platform, av.version_name, av.build_number,
+            av.env_status, av.download_url, av.file_size_mb, av.min_os_version,
+            av.sha256_checksum, av.is_force_update, av.is_latest,
+            av.release_notes_vi, av.release_notes_en, av.release_notes_ja,
+            av.download_count, av.created_by, u.full_name AS created_by_name,
+            av.released_at, av.created_at, av.updated_at
+        FROM app_versions av
+        LEFT JOIN users u ON u.id = av.created_by
+        WHERE av.id = $1
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("App version not found".to_string()))?;
+
+    Ok(Json(json!({ "success": true, "data": row })))
+}
+
+#[derive(Deserialize)]
+pub struct UpsertAppVersionReq {
+    pub app_target: Option<String>,
+    pub platform: String,
+    pub version_name: String,
+    pub build_number: Option<i32>,
+    pub env_status: String,
+    pub download_url: String,
+    pub file_size_mb: Option<f64>,
+    pub min_os_version: Option<String>,
+    pub sha256_checksum: Option<String>,
+    pub is_force_update: Option<bool>,
+    pub is_latest: Option<bool>,
+    pub release_notes_vi: Option<String>,
+    pub release_notes_en: Option<String>,
+    pub release_notes_ja: Option<String>,
+}
+
+pub async fn create_app_version(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<UpsertAppVersionReq>,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_manager()?;
+    let app_target = req
+        .app_target
+        .unwrap_or_else(|| "DRIVER".to_string())
+        .trim()
+        .to_uppercase();
+    let platform = req.platform.trim().to_uppercase();
+    let env_status = req.env_status.trim().to_uppercase();
+    validate_app_version_enums(&app_target, &platform, &env_status)?;
+
+    let version_name = req.version_name.trim().to_string();
+    let download_url = req.download_url.trim().to_string();
+    if version_name.is_empty() || download_url.is_empty() {
+        return Err(AppError::bad_request_i18n(
+            "Vui lòng nhập Số phiên bản và Link tải về!",
+            "Version name and Download URL are required!",
+            "バージョン番号とダウンロードURLは必須です！",
+        ));
+    }
+
+    let is_latest = req.is_latest.unwrap_or(true);
+    let is_force = req.is_force_update.unwrap_or(false);
+    let build_number = req.build_number.unwrap_or(1).max(1);
+
+    let mut tx = state.db.begin().await?;
+    if is_latest {
+        sqlx::query(
+            "UPDATE app_versions SET is_latest = FALSE, updated_at = NOW() WHERE app_target = $1 AND platform = $2 AND env_status = $3",
+        )
+        .bind(&app_target)
+        .bind(&platform)
+        .bind(&env_status)
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    let id: Uuid = sqlx::query_scalar(
+        r#"
+        INSERT INTO app_versions (
+            app_target, platform, version_name, build_number, env_status,
+            download_url, file_size_mb, min_os_version, sha256_checksum,
+            is_force_update, is_latest,
+            release_notes_vi, release_notes_en, release_notes_ja,
+            created_by, released_at
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW())
+        RETURNING id
+        "#,
+    )
+    .bind(&app_target)
+    .bind(&platform)
+    .bind(&version_name)
+    .bind(build_number)
+    .bind(&env_status)
+    .bind(&download_url)
+    .bind(req.file_size_mb)
+    .bind(clean_opt_str(&req.min_os_version))
+    .bind(clean_opt_str(&req.sha256_checksum))
+    .bind(is_force)
+    .bind(is_latest)
+    .bind(clean_opt_str(&req.release_notes_vi))
+    .bind(clean_opt_str(&req.release_notes_en))
+    .bind(clean_opt_str(&req.release_notes_ja))
+    .bind(auth.user_id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(Json(json!({ "success": true, "data": { "id": id } })))
+}
+
+pub async fn update_app_version(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpsertAppVersionReq>,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_manager()?;
+    let app_target = req
+        .app_target
+        .unwrap_or_else(|| "DRIVER".to_string())
+        .trim()
+        .to_uppercase();
+    let platform = req.platform.trim().to_uppercase();
+    let env_status = req.env_status.trim().to_uppercase();
+    validate_app_version_enums(&app_target, &platform, &env_status)?;
+
+    let version_name = req.version_name.trim().to_string();
+    let download_url = req.download_url.trim().to_string();
+    if version_name.is_empty() || download_url.is_empty() {
+        return Err(AppError::bad_request_i18n(
+            "Vui lòng nhập Số phiên bản và Link tải về!",
+            "Version name and Download URL are required!",
+            "バージョン番号とダウンロードURLは必須です！",
+        ));
+    }
+
+    let is_latest = req.is_latest.unwrap_or(false);
+    let is_force = req.is_force_update.unwrap_or(false);
+    let build_number = req.build_number.unwrap_or(1).max(1);
+
+    let mut tx = state.db.begin().await?;
+    if is_latest {
+        sqlx::query(
+            "UPDATE app_versions SET is_latest = FALSE, updated_at = NOW() WHERE app_target = $1 AND platform = $2 AND env_status = $3 AND id <> $4",
+        )
+        .bind(&app_target)
+        .bind(&platform)
+        .bind(&env_status)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    sqlx::query(
+        r#"
+        UPDATE app_versions
+        SET app_target = $1,
+            platform = $2,
+            version_name = $3,
+            build_number = $4,
+            env_status = $5,
+            download_url = $6,
+            file_size_mb = $7,
+            min_os_version = $8,
+            sha256_checksum = $9,
+            is_force_update = $10,
+            is_latest = $11,
+            release_notes_vi = $12,
+            release_notes_en = $13,
+            release_notes_ja = $14,
+            updated_at = NOW()
+        WHERE id = $15
+        "#,
+    )
+    .bind(&app_target)
+    .bind(&platform)
+    .bind(&version_name)
+    .bind(build_number)
+    .bind(&env_status)
+    .bind(&download_url)
+    .bind(req.file_size_mb)
+    .bind(clean_opt_str(&req.min_os_version))
+    .bind(clean_opt_str(&req.sha256_checksum))
+    .bind(is_force)
+    .bind(is_latest)
+    .bind(clean_opt_str(&req.release_notes_vi))
+    .bind(clean_opt_str(&req.release_notes_en))
+    .bind(clean_opt_str(&req.release_notes_ja))
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(Json(json!({ "success": true })))
+}
+
+#[derive(Deserialize)]
+pub struct SwitchAppVersionStatusReq {
+    pub env_status: String, // DEV | PRODUCTION
+    pub set_latest: Option<bool>,
+}
+
+pub async fn switch_app_version_status(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<Uuid>,
+    Json(req): Json<SwitchAppVersionStatusReq>,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_manager()?;
+    let next_env = req.env_status.trim().to_uppercase();
+    if !matches!(next_env.as_str(), "DEV" | "PRODUCTION") {
+        return Err(AppError::BadRequest(
+            "env_status must be DEV or PRODUCTION".to_string(),
+        ));
+    }
+
+    let existing: (String, String) =
+        sqlx::query_as("SELECT app_target, platform FROM app_versions WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or_else(|| AppError::NotFound("App version not found".to_string()))?;
+
+    let set_latest = req.set_latest.unwrap_or(true);
+    let mut tx = state.db.begin().await?;
+    if set_latest {
+        sqlx::query(
+            "UPDATE app_versions SET is_latest = FALSE, updated_at = NOW() WHERE app_target = $1 AND platform = $2 AND env_status = $3 AND id <> $4",
+        )
+        .bind(&existing.0)
+        .bind(&existing.1)
+        .bind(&next_env)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    sqlx::query(
+        "UPDATE app_versions SET env_status = $1, is_latest = CASE WHEN $2 THEN TRUE ELSE is_latest END, released_at = NOW(), updated_at = NOW() WHERE id = $3",
+    )
+    .bind(&next_env)
+    .bind(set_latest)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(Json(json!({ "success": true, "data": { "id": id, "env_status": next_env, "is_latest": set_latest } })))
+}
+
+pub async fn track_app_version_download(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<serde_json::Value>> {
+    sqlx::query("UPDATE app_versions SET download_count = download_count + 1 WHERE id = $1")
+        .bind(id)
+        .execute(&state.db)
+        .await?;
+    Ok(Json(json!({ "success": true })))
+}
+
+pub async fn delete_app_version(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_manager()?;
+    sqlx::query("DELETE FROM app_versions WHERE id = $1")
+        .bind(id)
+        .execute(&state.db)
+        .await?;
+    Ok(Json(json!({ "success": true })))
+}
+
+/// Public lookup for QR Mobile Install Portal (`/install?id=...`) without requiring Admin login on the test phone.
+pub async fn get_public_app_version(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<serde_json::Value>> {
+    let row = sqlx::query_as::<_, AppVersionDto>(
+        r#"
+        SELECT
+            av.id, av.app_target, av.platform, av.version_name, av.build_number,
+            av.env_status, av.download_url, av.file_size_mb, av.min_os_version,
+            av.sha256_checksum, av.is_force_update, av.is_latest,
+            av.release_notes_vi, av.release_notes_en, av.release_notes_ja,
+            av.download_count, av.created_by, u.full_name AS created_by_name,
+            av.released_at, av.created_at, av.updated_at
+        FROM app_versions av
+        LEFT JOIN users u ON u.id = av.created_by
+        WHERE av.id = $1
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("App version not found".to_string()))?;
+
+    Ok(Json(json!({ "success": true, "data": row })))
+}
+
+fn xml_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+fn encode_base64_std(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((bytes.len() + 2) / 3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3F) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((triple >> 6) & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(triple & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+fn load_app_icon_base64(app_target: &str) -> Option<String> {
+    let candidates = if app_target == "DRIVER" {
+        [
+            "../mobile/apps/driver_app/web/icons/Icon-192.png",
+            "./mobile/apps/driver_app/web/icons/Icon-192.png",
+        ]
+    } else {
+        [
+            "../mobile/apps/passenger_app/web/icons/Icon-192.png",
+            "./mobile/apps/passenger_app/web/icons/Icon-192.png",
+        ]
+    };
+    for p in candidates {
+        if let Ok(bytes) = std::fs::read(p) {
+            if !bytes.is_empty() {
+                return Some(encode_base64_std(&bytes));
+            }
+        }
+    }
+    None
+}
+
+#[derive(Deserialize)]
+pub struct IosInstallerQuery {
+    pub web_url: Option<String>,
+    pub public_origin: Option<String>,
+}
+
+/// Generates an Apple iOS Configuration Profile (`.mobileconfig`) that installs a Fullscreen
+/// native-icon WebClip (`VnDriveZ Driver` or `VnDriveZ Customer`, `DEV` or `PRODUCTION`)
+/// directly onto any iPhone / iPad Home Screen without requiring a $99 Apple Developer certificate or Mac.
+pub async fn download_ios_webclip_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Query(q): Query<IosInstallerQuery>,
+) -> AppResult<Response> {
+    let row: (String, String, String, i32, String, String) = sqlx::query_as(
+        "SELECT app_target, platform, version_name, build_number, env_status, download_url FROM app_versions WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("App version not found".to_string()))?;
+
+    let (app_target, _platform, version_name, build_number, env_status, raw_dl_url) = row;
+
+    // Derive target Web App URL for the iOS fullscreen WebClip
+    let host_only = headers
+        .get("x-forwarded-host")
+        .or_else(|| headers.get(header::HOST))
+        .and_then(|v| v.to_str().ok())
+        .map(|h| h.split(':').next().unwrap_or("192.168.100.52"))
+        .filter(|h| !h.is_empty() && *h != "localhost" && *h != "127.0.0.1")
+        .unwrap_or("192.168.100.52");
+
+    let default_app_port = if app_target == "DRIVER" { 3011 } else { 3012 };
+    let fallback_web_url = format!("http://{}:{}/", host_only, default_app_port);
+
+    let target_url = q
+        .web_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|u| u.starts_with("http://") || u.starts_with("https://"))
+        .map(str::to_string)
+        .unwrap_or_else(|| {
+            let dl = raw_dl_url.trim();
+            let is_store_or_binary = dl.contains("apps.apple.com")
+                || dl.contains("testflight.apple.com")
+                || dl.contains("play.google.com")
+                || dl.to_lowercase().ends_with(".ipa")
+                || dl.to_lowercase().ends_with(".apk");
+            if !is_store_or_binary && (dl.starts_with("http://") || dl.starts_with("https://")) {
+                dl.replace("://localhost:", &format!("://{}:", host_only))
+                    .replace("://127.0.0.1:", &format!("://{}:", host_only))
+            } else {
+                fallback_web_url
+            }
+        });
+
+    let base_label = if app_target == "DRIVER" {
+        "VnDriveZ Driver"
+    } else {
+        "VnDriveZ Customer"
+    };
+    let home_label = if env_status == "DEV" {
+        format!("{} DEV", base_label)
+    } else {
+        base_label.to_string()
+    };
+
+    let slug_target = if app_target == "DRIVER" {
+        "driver"
+    } else {
+        "customer"
+    };
+    let slug_env = env_status.to_lowercase();
+    let profile_id = format!("com.vndrivez.{}.{}.profile", slug_target, slug_env);
+    let webclip_id = format!("com.vndrivez.{}.{}.webclip", slug_target, slug_env);
+    // Deterministic UUIDs per (app_target, env_status) so installing a newer version updates the existing Home Screen icon cleanly
+    let payload_uuid = if app_target == "DRIVER" && env_status == "PRODUCTION" {
+        "A1111111-2222-4333-8444-555555555501"
+    } else if app_target == "DRIVER" {
+        "A1111111-2222-4333-8444-555555555502"
+    } else if env_status == "PRODUCTION" {
+        "A1111111-2222-4333-8444-555555555503"
+    } else {
+        "A1111111-2222-4333-8444-555555555504"
+    };
+    let root_uuid = if app_target == "DRIVER" && env_status == "PRODUCTION" {
+        "B1111111-2222-4333-8444-555555555501"
+    } else if app_target == "DRIVER" {
+        "B1111111-2222-4333-8444-555555555502"
+    } else if env_status == "PRODUCTION" {
+        "B1111111-2222-4333-8444-555555555503"
+    } else {
+        "B1111111-2222-4333-8444-555555555504"
+    };
+
+    let icon_xml = if let Some(b64) = load_app_icon_base64(&app_target) {
+        format!("\n\t\t\t<key>Icon</key>\n\t\t\t<data>{}</data>", b64)
+    } else {
+        String::new()
+    };
+
+    let desc = format!(
+        "Cài đặt ứng dụng {} ({} • v{} #{}) toàn màn hình lên Màn hình chính iPhone / iPad.",
+        base_label, env_status, version_name, build_number
+    );
+
+    let mobileconfig_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>FullScreen</key>
+			<true/>
+			<key>IgnoreManifestScope</key>
+			<true/>
+			<key>IsRemovable</key>
+			<true/>
+			<key>Label</key>
+			<string>{label}</string>
+			<key>PayloadDescription</key>
+			<string>{desc}</string>
+			<key>PayloadDisplayName</key>
+			<string>{label} (v{ver})</string>
+			<key>PayloadIdentifier</key>
+			<string>{webclip_id}</string>
+			<key>PayloadType</key>
+			<string>com.apple.webClip.managed</string>
+			<key>PayloadUUID</key>
+			<string>{payload_uuid}</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>Precomposed</key>
+			<true/>
+			<key>URL</key>
+			<string>{url}</string>{icon_xml}
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>{desc}</string>
+	<key>PayloadDisplayName</key>
+	<string>{label} • iOS App Installer (v{ver})</string>
+	<key>PayloadIdentifier</key>
+	<string>{profile_id}</string>
+	<key>PayloadOrganization</key>
+	<string>VnDriveZ Enterprise Fleet Platform</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>{root_uuid}</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>
+"#,
+        label = xml_escape(&home_label),
+        desc = xml_escape(&desc),
+        ver = xml_escape(&version_name),
+        webclip_id = xml_escape(&webclip_id),
+        payload_uuid = payload_uuid,
+        url = xml_escape(&target_url),
+        icon_xml = icon_xml,
+        profile_id = xml_escape(&profile_id),
+        root_uuid = root_uuid,
+    );
+
+    let _ = sqlx::query("UPDATE app_versions SET download_count = download_count + 1 WHERE id = $1")
+        .bind(id)
+        .execute(&state.db)
+        .await;
+
+    let filename = format!("vndrivez-{}-ios-{}.mobileconfig", slug_target, slug_env);
+    let mut res = (StatusCode::OK, mobileconfig_xml).into_response();
+    res.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/x-apple-aspen-config; charset=utf-8"),
+    );
+    if let Ok(cd) = HeaderValue::from_str(&format!("attachment; filename=\"{}\"", filename)) {
+        res.headers_mut().insert(header::CONTENT_DISPOSITION, cd);
+    }
+    Ok(res)
+}
+
+/// Generates Apple's OTA (`itms-services://?action=download-manifest&url=...`) XML plist
+/// for direct 1-tap installation of signed Ad-Hoc / Enterprise `.ipa` packages hosted on Neon S3 or HTTPS.
+pub async fn download_ios_ota_manifest(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Query(q): Query<IosInstallerQuery>,
+) -> AppResult<Response> {
+    let row: (String, String, String, String) = sqlx::query_as(
+        "SELECT app_target, version_name, env_status, download_url FROM app_versions WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("App version not found".to_string()))?;
+
+    let (app_target, version_name, env_status, raw_dl_url) = row;
+    let proto = headers
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("https");
+    let host = headers
+        .get("x-forwarded-host")
+        .or_else(|| headers.get(header::HOST))
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("vndrivez-api.onrender.com");
+
+    let origin = q
+        .public_origin
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| s.starts_with("http://") || s.starts_with("https://"))
+        .map(|s| s.trim_end_matches('/').to_string())
+        .unwrap_or_else(|| format!("{}://{}", proto, host));
+
+    let ipa_url = if raw_dl_url.starts_with("http://") || raw_dl_url.starts_with("https://") {
+        raw_dl_url
+    } else if raw_dl_url.starts_with('/') {
+        let sep = if raw_dl_url.contains('?') { "&" } else { "?" };
+        format!("{}{}{}download=true", origin, raw_dl_url, sep)
+    } else {
+        format!("{}/{}", origin, raw_dl_url)
+    };
+
+    let bundle_id = if app_target == "DRIVER" {
+        "com.vndrivez.driverApp"
+    } else {
+        "com.vndrivez.passengerApp"
+    };
+    let app_title = match (app_target.as_str(), env_status.as_str()) {
+        ("DRIVER", "DEV") => "VnDriveZ Driver (DEV)",
+        ("DRIVER", _) => "VnDriveZ Driver",
+        (_, "DEV") => "VnDriveZ Customer (DEV)",
+        _ => "VnDriveZ Customer",
+    };
+
+    let plist_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>assets</key>
+			<array>
+				<dict>
+					<key>kind</key>
+					<string>software-package</string>
+					<key>url</key>
+					<string>{ipa_url}</string>
+				</dict>
+			</array>
+			<key>metadata</key>
+			<dict>
+				<key>bundle-identifier</key>
+				<string>{bundle_id}</string>
+				<key>bundle-version</key>
+				<string>{ver}</string>
+				<key>kind</key>
+				<string>software</string>
+				<key>title</key>
+				<string>{title}</string>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>
+"#,
+        ipa_url = xml_escape(&ipa_url),
+        bundle_id = bundle_id,
+        ver = xml_escape(&version_name),
+        title = xml_escape(app_title),
+    );
+
+    let mut res = (StatusCode::OK, plist_xml).into_response();
+    res.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/xml; charset=utf-8"),
+    );
+    Ok(res)
 }

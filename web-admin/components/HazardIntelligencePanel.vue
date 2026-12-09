@@ -16,38 +16,48 @@
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-end gap-2.5">
         <!-- Region Filter -->
-        <select
-          v-model="selectedRegion"
-          @change="reloadAnalyticsAndNotify"
-          class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          <option value="ALL">{{ L.allRegions }}</option>
-          <option value="HANOI">Hà Nội</option>
-          <option value="HAIPHONG">Hải Phòng</option>
-          <option value="BACNINH">Bắc Ninh</option>
-          <option value="HCMC">TP. Hồ Chí Minh</option>
-          <option value="DANANG">Đà Nẵng</option>
-        </select>
+        <div class="w-40">
+          <label class="ui-filter-label">
+            {{ locale === 'ja' ? '監視エリア' : locale === 'en' ? 'Region' : 'Khu vực giám sát' }}
+          </label>
+          <select
+            v-model="selectedRegion"
+            @change="reloadAnalyticsAndNotify"
+            class="ui-filter-select"
+          >
+            <option value="ALL">{{ L.allRegions }}</option>
+            <option value="HANOI">Hà Nội</option>
+            <option value="HAIPHONG">Hải Phòng</option>
+            <option value="BACNINH">Bắc Ninh</option>
+            <option value="HCMC">TP. Hồ Chí Minh</option>
+            <option value="DANANG">Đà Nẵng</option>
+          </select>
+        </div>
 
         <!-- Period Filter -->
-        <select
-          v-model.number="selectedDays"
-          @change="loadAnalytics"
-          class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          <option :value="7">7 {{ L.daysUnit }}</option>
-          <option :value="14">14 {{ L.daysUnit }}</option>
-          <option :value="30">30 {{ L.daysUnit }}</option>
-        </select>
+        <div class="w-32">
+          <label class="ui-filter-label">
+            {{ locale === 'ja' ? '集計期間' : locale === 'en' ? 'Period' : 'Chu kỳ thống kê' }}
+          </label>
+          <select
+            v-model.number="selectedDays"
+            @change="loadAnalytics"
+            class="ui-filter-select"
+          >
+            <option :value="7">7 {{ L.daysUnit }}</option>
+            <option :value="14">14 {{ L.daysUnit }}</option>
+            <option :value="30">30 {{ L.daysUnit }}</option>
+          </select>
+        </div>
 
         <!-- Live Sync Button -->
         <button
           type="button"
           :disabled="syncing"
           @click="runLiveSync(false)"
-          class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs transition inline-flex items-center gap-1.5"
+          class="h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs transition inline-flex items-center gap-1.5"
         >
           <RefreshCw :class="['w-3.5 h-3.5', syncing ? 'animate-spin' : '']" />
           <span>{{ syncing ? L.syncingBtn : L.syncNowBtn }}</span>
@@ -58,7 +68,7 @@
           type="button"
           :disabled="syncing"
           @click="runLiveSync(true)"
-          class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-bold transition inline-flex items-center gap-1.5"
+          class="h-9 px-3.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-bold transition inline-flex items-center gap-1.5"
           :title="L.rainDrillTip"
         >
           <CloudRain class="w-3.5 h-3.5 text-sky-600" />
@@ -69,7 +79,7 @@
         <button
           type="button"
           @click="showPinModal = true"
-          class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition inline-flex items-center gap-1"
+          class="h-9 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition inline-flex items-center gap-1"
         >
           <Plus class="w-3.5 h-3.5" />
           <span>{{ L.pinHazardBtn }}</span>
@@ -79,7 +89,7 @@
         <button
           type="button"
           @click="openProviderModal"
-          class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold transition inline-flex items-center gap-1.5"
+          class="h-9 px-3.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold transition inline-flex items-center gap-1.5"
         >
           <Settings2 class="w-3.5 h-3.5 text-indigo-600" />
           <span>{{ L.configApiBtn }}</span>

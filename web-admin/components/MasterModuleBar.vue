@@ -45,10 +45,18 @@ import {
   UserCheck,
   Users,
   Building2,
-  MapPin
+  MapPin,
+  Smartphone
 } from 'lucide-vue-next'
 
-export type MasterResourceSlug = 'accounts' | 'vehicles' | 'drivers' | 'customers' | 'companies' | 'locations'
+export type MasterResourceSlug =
+  | 'accounts'
+  | 'vehicles'
+  | 'drivers'
+  | 'customers'
+  | 'companies'
+  | 'locations'
+  | 'app-versions'
 
 const props = withDefaults(
   defineProps<{
@@ -61,7 +69,7 @@ const props = withDefaults(
   }
 )
 
-const { t } = useAppState()
+const { t, locale } = useAppState()
 
 const stripLeadingEmoji = (s: string) => s.replace(/^[^\p{L}\p{N}]+\s*/u, '')
 
@@ -71,7 +79,17 @@ const modulesList = computed(() => [
   { slug: 'drivers' as const, icon: UserCheck, shortLabel: stripLeadingEmoji(t('tabMasterDrivers')) },
   { slug: 'customers' as const, icon: Users, shortLabel: stripLeadingEmoji(t('tabMasterCustomers')) },
   { slug: 'companies' as const, icon: Building2, shortLabel: stripLeadingEmoji(t('masterCompTitle')) },
-  { slug: 'locations' as const, icon: MapPin, shortLabel: stripLeadingEmoji(t('tabMasterCompanies')) }
+  { slug: 'locations' as const, icon: MapPin, shortLabel: stripLeadingEmoji(t('tabMasterCompanies')) },
+  {
+    slug: 'app-versions' as const,
+    icon: Smartphone,
+    shortLabel:
+      locale.value === 'ja'
+        ? 'アプリ版管理'
+        : locale.value === 'en'
+        ? 'App Versions'
+        : 'Phiên bản App'
+  }
 ])
 
 const currentModuleLabel = computed(() => {

@@ -90,62 +90,89 @@
         </button>
       </div>
 
-      <!-- Date Navigator & Custom Filtered Selects -->
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
-          <button @click="shiftPeriod(-1)" class="px-2.5 py-1.5 hover:bg-slate-50 text-xs font-bold text-slate-600 border-r border-slate-200">◀</button>
-          <button @click="resetToday" class="px-2.5 py-1.5 hover:bg-slate-50 text-xs font-semibold text-slate-700 border-r border-slate-200">{{ t('todayBtn') }}</button>
-          <button @click="shiftPeriod(1)" class="px-2.5 py-1.5 hover:bg-slate-50 text-xs font-bold text-slate-600">▶</button>
+      <!-- Labeled Date Navigator, Filters & Search Bar -->
+      <div class="w-full pt-2.5 mt-0.5 border-t border-slate-100 flex flex-wrap items-end justify-between gap-3">
+        <div class="flex flex-wrap items-end gap-2.5 flex-1">
+          <div>
+            <label class="ui-filter-label">
+              {{ locale === 'ja' ? '期間移動' : locale === 'en' ? 'Quick Step' : 'Điều hướng kỳ' }}
+            </label>
+            <div class="h-9 inline-flex items-center rounded-xl border border-slate-200/95 bg-white overflow-hidden shadow-2xs">
+              <button type="button" @click="shiftPeriod(-1)" class="h-full px-2.5 hover:bg-slate-50 text-xs font-bold text-slate-600 border-r border-slate-200">◀</button>
+              <button type="button" @click="resetToday" class="h-full px-3 hover:bg-blue-50 hover:text-blue-700 text-xs font-semibold text-slate-700 border-r border-slate-200 transition">{{ t('todayBtn') }}</button>
+              <button type="button" @click="shiftPeriod(1)" class="h-full px-2.5 hover:bg-slate-50 text-xs font-bold text-slate-600">▶</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="ui-filter-label">
+              {{ locale === 'ja' ? '基準日' : locale === 'en' ? 'Target Date' : 'Ngày điều phối' }}
+            </label>
+            <input
+              v-model="selectedDate"
+              type="date"
+              class="ui-filter-input w-[152px] font-semibold"
+            />
+          </div>
+
+          <div v-if="dimension === 'VEHICLE' || dimension === 'DRIVER'" class="w-44">
+            <label class="ui-filter-label">
+              {{ locale === 'ja' ? '拠点・エリア' : locale === 'en' ? 'Branch / Region' : 'Chi nhánh / Vùng' }}
+            </label>
+            <UiSelect v-model="filterBranch" :options="branchOptions" compact />
+          </div>
+
+          <div v-if="dimension === 'VEHICLE'" class="w-48">
+            <label class="ui-filter-label">
+              {{ locale === 'ja' ? '車両区分' : locale === 'en' ? 'Vehicle Category' : 'Phân loại xe' }}
+            </label>
+            <UiSelect v-model="filterVehicleCat" :options="vehicleCatOptions" compact />
+          </div>
+
+          <div class="flex-1 min-w-[200px] max-w-xs">
+            <label class="ui-filter-label">
+              <Search class="w-3 h-3 text-blue-600" />
+              <span>{{ locale === 'ja' ? 'キーワード検索' : locale === 'en' ? 'Quick Search' : 'Tìm kiếm nhanh' }}</span>
+            </label>
+            <div class="relative">
+              <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                v-model="searchKeyword"
+                @input="onMatrixSearchInput"
+                :placeholder="t('dispSearchPlaceholder')"
+                :class="['ui-filter-input pl-8 pr-7', searchKeyword.trim() ? 'ui-filter-input-active' : '']"
+              />
+              <button
+                v-if="searchKeyword"
+                type="button"
+                @click="clearMatrixSearch"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 hover:text-rose-600 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
         </div>
 
-        <input
-          v-model="selectedDate"
-          type="date"
-          class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 shadow-2xs outline-none focus:border-blue-600"
-        />
-
-        <div v-if="dimension === 'VEHICLE' || dimension === 'DRIVER'" class="w-44">
-          <UiSelect v-model="filterBranch" :options="branchOptions" compact />
-        </div>
-
-        <div v-if="dimension === 'VEHICLE'" class="w-44">
-          <UiSelect v-model="filterVehicleCat" :options="vehicleCatOptions" compact />
-        </div>
-
-        <div class="relative">
-          <Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            v-model="searchKeyword"
-            @input="onMatrixSearchInput"
-            :placeholder="t('dispSearchPlaceholder')"
-            class="pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 bg-white text-xs w-52 shadow-2xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/15"
-          />
+        <!-- Primary Dispatch Actions -->
+        <div class="flex items-center gap-2">
           <button
-            v-if="searchKeyword"
-            @click="clearMatrixSearch"
-            class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 hover:text-slate-700 font-bold"
+            type="button"
+            @click="openBlockDrawer"
+            class="h-9 px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold transition inline-flex items-center gap-1.5 shadow-2xs"
           >
-            ✕
+            <Wrench class="w-3.5 h-3.5 text-amber-600" />
+            <span>{{ t('dispBlockBtn') }}</span>
+          </button>
+          <button
+            type="button"
+            @click="openCreateModal()"
+            class="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm shadow-blue-600/20 transition inline-flex items-center gap-1.5"
+          >
+            <Plus class="w-3.5 h-3.5" />
+            <span>{{ t('dispCreateBtn') }}</span>
           </button>
         </div>
-      </div>
-
-      <!-- Primary Dispatch Actions -->
-      <div class="flex items-center gap-2">
-        <button
-          @click="openBlockDrawer"
-          class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold transition flex items-center gap-1.5 shadow-2xs"
-        >
-          <Wrench class="w-3.5 h-3.5 text-amber-600" />
-          <span>{{ t('dispBlockBtn') }}</span>
-        </button>
-        <button
-          @click="openCreateModal()"
-          class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition flex items-center gap-1.5"
-        >
-          <Plus class="w-3.5 h-3.5" />
-          <span>{{ t('dispCreateBtn') }}</span>
-        </button>
       </div>
     </div>
 
@@ -242,7 +269,13 @@
                 <div class="text-[11px] text-slate-500">{{ toLocalDateStr(tr.scheduled_start) }}</div>
                 <div class="font-bold text-slate-900">{{ fmtTime(tr.scheduled_start) }} → {{ fmtTime(tr.scheduled_end) }}</div>
               </td>
-              <td class="p-3.5 max-w-md">
+              <td
+                class="p-3.5 max-w-md cursor-pointer"
+                @mouseenter="showTripTooltip($event, tr)"
+                @mousemove="moveFloatingTooltip($event)"
+                @mouseleave="hideFloatingTooltip"
+                @click="openInspectModal(tr)"
+              >
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 font-bold text-[10px]">{{ te(tr.trip_category) }}</span>
                   <span class="font-bold text-slate-900">{{ tr.title }}</span>
@@ -352,13 +385,13 @@
             ]"
           >
             <div class="flex items-center justify-between gap-1.5">
-              <span class="font-bold text-xs text-slate-900 truncate">{{ row.primaryTitle }}</span>
+              <span class="font-bold text-xs text-slate-900 truncate" :title="row.primaryTitle">{{ row.primaryTitle }}</span>
               <span :class="['text-[9px] px-1.5 py-0.5 rounded-md font-bold shrink-0', row.badgeClass]">
                 {{ row.badge }}
               </span>
             </div>
-            <div class="text-[11px] text-slate-500 truncate mt-0.5">{{ row.subTitle }}</div>
-            <div v-if="!compactRows && row.metaNote" class="text-[10px] text-amber-700 truncate font-medium mt-0.5">{{ row.metaNote }}</div>
+            <div class="text-[11px] text-slate-500 truncate mt-0.5" :title="row.subTitle">{{ row.subTitle }}</div>
+            <div v-if="!compactRows && row.metaNote" class="text-[10px] text-amber-700 truncate font-medium mt-0.5" :title="row.metaNote">{{ row.metaNote }}</div>
           </div>
 
           <div :class="['relative grid grid-cols-19', compactRows ? 'h-13' : 'h-18']">
@@ -402,7 +435,9 @@
               v-for="blk in getBlocks(row.id, selectedDate)"
               :key="'b-' + blk.id"
               @click.stop="removeResourceBlock(blk)"
-              :title="`${te(blk.block_type)}: ${blk.title} — ${t('clickRemoveBlockTooltip')}`"
+              @mouseenter="showBlockTooltip($event, blk)"
+              @mousemove="moveFloatingTooltip($event)"
+              @mouseleave="hideFloatingTooltip"
               class="absolute top-1.5 bottom-1.5 rounded-xl px-2.5 py-1 text-[10px] font-bold text-white flex items-center justify-between gap-1 overflow-hidden opacity-95 cursor-pointer hover:ring-2 hover:ring-slate-900 shadow-2xs"
               :style="blockDayStyle(blk)"
             >
@@ -417,6 +452,9 @@
               draggable="true"
               @dragstart="onTripDragStart($event, tr)"
               @dragend="onTripDragEnd"
+              @mouseenter="showTripTooltip($event, tr)"
+              @mousemove="moveFloatingTooltip($event)"
+              @mouseleave="hideFloatingTooltip"
               @click.stop="openInspectModal(tr)"
               :class="[
                 'group/trip absolute top-1.5 bottom-1.5 rounded-xl px-2.5 py-1 text-white shadow-sm cursor-grab active:cursor-grabbing overflow-hidden hover:ring-2 hover:ring-slate-900 hover:z-20 transition-all',
@@ -490,11 +528,11 @@
           <tr v-for="row in entityRows" :key="row.id" class="hover:bg-slate-50/60 align-top">
             <td :class="['px-2.5 bg-white border-r border-slate-200 overflow-hidden', compactRows ? 'py-1.5' : 'py-2']">
               <div class="flex items-center justify-between gap-1 min-w-0">
-                <span class="font-bold text-slate-900 truncate">{{ row.primaryTitle }}</span>
-                <span :class="['text-[8.5px] px-1.5 py-0.5 rounded font-bold shrink-0 max-w-[68px] truncate', row.badgeClass]">{{ row.badge }}</span>
+                <span class="font-bold text-slate-900 truncate" :title="row.primaryTitle">{{ row.primaryTitle }}</span>
+                <span :class="['text-[8.5px] px-1.5 py-0.5 rounded font-bold shrink-0 max-w-[68px] truncate', row.badgeClass]" :title="row.badge">{{ row.badge }}</span>
               </div>
-              <div class="text-[10.5px] text-slate-500 truncate mt-0.5">{{ row.subTitle }}</div>
-              <div v-if="!compactRows && row.metaNote" class="text-[10px] text-amber-700 truncate">{{ row.metaNote }}</div>
+              <div class="text-[10.5px] text-slate-500 truncate mt-0.5" :title="row.subTitle">{{ row.subTitle }}</div>
+              <div v-if="!compactRows && row.metaNote" class="text-[10px] text-amber-700 truncate" :title="row.metaNote">{{ row.metaNote }}</div>
             </td>
 
             <td
@@ -514,7 +552,9 @@
                 v-for="blk in getBlocks(row.id, d.dateStr)"
                 :key="'wb-' + blk.id"
                 @click.stop="removeResourceBlock(blk)"
-                :title="`${blk.title} — ${t('clickRemoveBlockTooltip')}`"
+                @mouseenter="showBlockTooltip($event, blk)"
+                @mousemove="moveFloatingTooltip($event)"
+                @mouseleave="hideFloatingTooltip"
                 :class="['w-full min-w-0 px-1.5 py-1 rounded-lg text-[9.5px] font-bold text-white flex items-center justify-between gap-1 overflow-hidden', blockColorBg(blk.block_type)]"
               >
                 <span class="truncate">{{ blk.title }}</span>
@@ -527,8 +567,10 @@
                 draggable="true"
                 @dragstart="onTripDragStart($event, tr)"
                 @dragend="onTripDragEnd"
+                @mouseenter="showTripTooltip($event, tr)"
+                @mousemove="moveFloatingTooltip($event)"
+                @mouseleave="hideFloatingTooltip"
                 @click.stop="openInspectModal(tr)"
-                :title="formatTripFullTooltip(tr)"
                 :class="[
                   'group/wk w-full min-w-0 overflow-hidden px-1.5 py-1 rounded-lg text-white text-[10.5px] shadow-2xs cursor-grab active:cursor-grabbing hover:ring-2 hover:ring-slate-900 transition relative',
                   tripColorBg(tr)
@@ -616,8 +658,10 @@
                 v-for="blk in getBlocks(row.id, day.dateStr)"
                 :key="'mb-' + blk.id"
                 @click.stop="removeResourceBlock(blk)"
+                @mouseenter="showBlockTooltip($event, blk)"
+                @mousemove="moveFloatingTooltip($event)"
+                @mouseleave="hideFloatingTooltip"
                 :class="['w-full px-0.5 py-0.5 rounded text-[8.5px] font-extrabold text-white text-center truncate leading-tight', blockColorBg(blk.block_type)]"
-                :title="`${blk.title} — ${t('clickRemoveBlockTooltip')}`"
               >
                 {{ blk.block_type === 'CUSTOMER_NOT_USING' ? '🔓' : '🔧' }}
               </div>
@@ -628,12 +672,14 @@
                 draggable="true"
                 @dragstart="onTripDragStart($event, tr)"
                 @dragend="onTripDragEnd"
+                @mouseenter="showTripTooltip($event, tr)"
+                @mousemove="moveFloatingTooltip($event)"
+                @mouseleave="hideFloatingTooltip"
                 @click.stop="openInspectModal(tr)"
                 :class="[
                   'w-full px-0.5 py-0.5 rounded text-white text-[8.5px] xl:text-[9px] font-mono font-extrabold text-center truncate leading-tight shadow-2xs cursor-grab active:cursor-grabbing hover:ring-1 hover:ring-slate-900',
                   tripColorBg(tr)
                 ]"
-                :title="formatTripFullTooltip(tr)"
               >
                 {{ tr.is_backup_vehicle ? 'B•' : '' }}{{ fmtShortHour(tr.scheduled_start) }}
               </div>
@@ -642,7 +688,9 @@
                 v-if="getTrips(row.id, day.dateStr).length > (compactRows ? 1 : 2)"
                 type="button"
                 @click.stop="drillDownToDay(day.dateStr)"
-                :title="getTrips(row.id, day.dateStr).map(formatTripFullTooltip).join('\n---\n')"
+                @mouseenter="showOverflowTripsTooltip($event, day.dateStr, row.primaryTitle, getTrips(row.id, day.dateStr))"
+                @mousemove="moveFloatingTooltip($event)"
+                @mouseleave="hideFloatingTooltip"
                 class="w-full px-0.5 py-0.5 rounded bg-slate-800 hover:bg-blue-700 text-white text-[8.5px] font-extrabold text-center leading-tight transition"
               >
                 +{{ getTrips(row.id, day.dateStr).length - (compactRows ? 1 : 2) }}
@@ -727,8 +775,10 @@
               draggable="true"
               @dragstart="onTripDragStart($event, tr)"
               @dragend="onTripDragEnd"
+              @mouseenter="showTripTooltip($event, tr)"
+              @mousemove="moveFloatingTooltip($event)"
+              @mouseleave="hideFloatingTooltip"
               @click.stop="openInspectModal(tr)"
-              :title="formatTripFullTooltip(tr)"
               :class="[
                 'w-full min-w-0 px-1.5 py-1 rounded-lg text-white text-[10px] shadow-2xs cursor-grab active:cursor-grabbing hover:ring-2 hover:ring-slate-900 transition overflow-hidden',
                 tripColorBg(tr)
@@ -747,6 +797,9 @@
               v-if="getMonthGridTrips(cell.dateStr).length > 3"
               type="button"
               @click.stop="drillDownToDay(cell.dateStr)"
+              @mouseenter="showOverflowTripsTooltip($event, cell.dateStr, cell.dateStr, getMonthGridTrips(cell.dateStr))"
+              @mousemove="moveFloatingTooltip($event)"
+              @mouseleave="hideFloatingTooltip"
               class="w-full py-0.5 px-1.5 rounded-md bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-800 text-[10px] font-bold text-left truncate transition"
             >
               {{ t('moreTripsDrillBtn', { count: getMonthGridTrips(cell.dateStr).length - 3 }) }}
@@ -1119,6 +1172,12 @@
                   <UiField :label="t('fieldGuestCompany')" show-optional>
                     <input v-model="form.guest_company" class="ui-input" />
                   </UiField>
+                  <UiField :label="locale === 'ja' ? 'ゲスト連絡先電話番号' : locale === 'en' ? 'Guest Contact Phone' : 'SĐT Khách VIP / Trưởng đoàn'" show-optional>
+                    <input v-model="form.guest_phone" placeholder="+81-90-1234-5678 / 090..." class="ui-input font-mono" />
+                  </UiField>
+                  <UiField :label="locale === 'ja' ? '必須車両設備' : locale === 'en' ? 'Required Vehicle Equipment' : 'Yêu cầu trang bị trên xe'" show-optional>
+                    <input v-model="form.required_equipment" placeholder="VD: Loa mic, DCar VIP, Ghế VIP..." class="ui-input" />
+                  </UiField>
                   <UiField :label="t('fieldFlightCode')" show-optional>
                     <input v-model="form.flight_code" placeholder="VN214 / NH897" class="ui-input font-mono" />
                   </UiField>
@@ -1145,9 +1204,10 @@
                 <button
                   type="button"
                   @click="addStopRow"
-                  class="px-2.5 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-700 font-semibold transition"
+                  class="min-w-[108px] px-3 py-1.5 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-700 font-semibold inline-flex items-center justify-center gap-1 transition"
                 >
-                  {{ t('addStopBtn') }}
+                  <Plus class="w-3.5 h-3.5" />
+                  <span>{{ t('addStopBtn') }}</span>
                 </button>
               </div>
               <div v-for="(st, idx) in form.stops" :key="idx" class="space-y-1.5 p-2.5 rounded-xl bg-white border border-slate-200">
@@ -1166,14 +1226,17 @@
             <div class="flex items-center gap-2">
               <button
                 type="button"
+                :disabled="submitting"
                 @click="showCreate = false"
                 class="ui-btn-secondary"
               >
-                {{ t('closeBtn') }}
+                <X class="w-3.5 h-3.5" />
+                <span>{{ t('closeBtn') }}</span>
               </button>
               <button
                 v-if="editingTripObj"
                 type="button"
+                :disabled="submitting"
                 @click="promptDeleteTrip(editingTripObj)"
                 class="ui-btn-danger inline-flex items-center gap-1.5"
               >
@@ -1186,7 +1249,9 @@
               :disabled="submitting || Boolean(effectiveConflictMessage)"
               class="flex-1 ui-btn-primary disabled:opacity-50"
             >
-              {{ submitting ? t('savingBtn') : editingTripId ? t('saveUpdateTripBtn') : t('saveNewTripBtn') }}
+              <Loader2 v-if="submitting" class="w-4 h-4 animate-spin" />
+              <Save v-else class="w-4 h-4" />
+              <span>{{ submitting ? t('savingBtn') : editingTripId ? t('saveUpdateTripBtn') : t('saveNewTripBtn') }}</span>
             </button>
           </div>
         </form>
@@ -1272,11 +1337,18 @@
           </div>
 
           <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2.5 shrink-0">
-            <button type="button" @click="showBlockModal = false" class="ui-btn-secondary">
-              {{ t('closeBtn') }}
+            <button type="button" :disabled="savingBlock" @click="showBlockModal = false" class="ui-btn-secondary">
+              <X class="w-3.5 h-3.5" />
+              <span>{{ t('closeBtn') }}</span>
             </button>
-            <button type="submit" class="flex-1 h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition">
-              {{ t('saveBlockBtn') }}
+            <button
+              type="submit"
+              :disabled="savingBlock"
+              class="flex-1 ui-btn-primary"
+            >
+              <Loader2 v-if="savingBlock" class="w-4 h-4 animate-spin" />
+              <Save v-else class="w-4 h-4" />
+              <span>{{ t('saveBlockBtn') }}</span>
             </button>
           </div>
         </form>
@@ -1456,10 +1528,14 @@
             </div>
 
             <button
+              type="button"
+              :disabled="notifyingCustomer"
               @click="markCustomerNotified(selectedTrip.id)"
-              class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs transition"
+              class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold shadow-xs inline-flex items-center justify-center gap-1.5 transition"
             >
-              {{ t('notifyCustomerBtn') }}
+              <Loader2 v-if="notifyingCustomer" class="w-4 h-4 animate-spin" />
+              <BellRing v-else class="w-4 h-4" />
+              <span>{{ t('notifyCustomerBtn') }}</span>
             </button>
 
             <div class="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-3">
@@ -1494,31 +1570,43 @@
                 />
               </div>
               <button
+                type="button"
                 @click="executeSwapBackup"
-                :disabled="!swapForm.backup_vehicle_id"
-                class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold transition"
+                :disabled="!swapForm.backup_vehicle_id || swappingBackup"
+                class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold inline-flex items-center justify-center gap-1.5 transition"
               >
-                {{ t('buConfirmBtn') }}
+                <Loader2 v-if="swappingBackup" class="w-4 h-4 animate-spin" />
+                <RefreshCw v-else class="w-4 h-4" />
+                <span>{{ t('buConfirmBtn') }}</span>
               </button>
             </div>
           </div>
 
           <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
             <div class="flex items-center gap-1.5">
-              <button @click="promptDeleteTrip(selectedTrip)" class="ui-btn-danger inline-flex items-center gap-1">
+              <button type="button" @click="promptDeleteTrip(selectedTrip)" class="ui-btn-danger inline-flex items-center gap-1.5">
                 <Trash2 class="w-3.5 h-3.5" />
                 <span>{{ t('deleteTripBtn') }}</span>
               </button>
-              <button @click="cancelSelectedTrip" class="ui-btn-secondary text-rose-600 border-rose-200 hover:bg-rose-50">
-                {{ t('cancelTripBtn') }}
+              <button
+                type="button"
+                :disabled="cancellingTrip"
+                @click="cancelSelectedTrip"
+                class="ui-btn-secondary text-rose-600 border-rose-200 hover:bg-rose-50"
+              >
+                <Loader2 v-if="cancellingTrip" class="w-3.5 h-3.5 animate-spin" />
+                <Ban v-else class="w-3.5 h-3.5" />
+                <span>{{ t('cancelTripBtn') }}</span>
               </button>
             </div>
             <div class="flex items-center gap-2">
-              <button @click="openEditTripModal(selectedTrip)" class="ui-btn-primary">
-                {{ t('editSupplementBtn') }}
+              <button type="button" @click="openEditTripModal(selectedTrip)" class="ui-btn-primary">
+                <Pencil class="w-3.5 h-3.5" />
+                <span>{{ t('editSupplementBtn') }}</span>
               </button>
-              <button @click="selectedTrip = null" class="ui-btn-secondary">
-                {{ t('closeBtn') }}
+              <button type="button" @click="selectedTrip = null" class="ui-btn-secondary">
+                <X class="w-3.5 h-3.5" />
+                <span>{{ t('closeBtn') }}</span>
               </button>
             </div>
           </div>
@@ -1587,15 +1675,18 @@
           </div>
 
           <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
-            <button type="button" @click="quickTimeTrip = null" class="ui-btn-secondary">
-              {{ t('closeBtn') }}
+            <button type="button" :disabled="quickTimeSubmitting" @click="quickTimeTrip = null" class="ui-btn-secondary">
+              <X class="w-3.5 h-3.5" />
+              <span>{{ t('closeBtn') }}</span>
             </button>
             <button
               type="submit"
               :disabled="quickTimeSubmitting || Boolean(quickTimeConflictMsg)"
               class="ui-btn-primary disabled:opacity-50"
             >
-              {{ quickTimeSubmitting ? t('savingBtn') : t('quickSaveTimeBtn') }}
+              <Loader2 v-if="quickTimeSubmitting" class="w-3.5 h-3.5 animate-spin" />
+              <Save v-else class="w-3.5 h-3.5" />
+              <span>{{ quickTimeSubmitting ? t('savingBtn') : t('quickSaveTimeBtn') }}</span>
             </button>
           </div>
         </form>
@@ -1653,22 +1744,280 @@
           </div>
 
           <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
-            <button type="button" @click="deleteTargetTrip = null" class="ui-btn-secondary">
-              {{ t('cancelBtn') }}
+            <button type="button" :disabled="deletingSubmitting" @click="deleteTargetTrip = null" class="ui-btn-secondary">
+              <X class="w-3.5 h-3.5" />
+              <span>{{ t('cancelBtn') }}</span>
             </button>
             <button
               type="button"
               :disabled="deletingSubmitting"
               @click="executeDeleteTrip"
-              class="ui-btn-danger inline-flex items-center gap-1.5"
+              class="ui-btn-danger bg-rose-600 text-white hover:bg-rose-700 border-rose-600 inline-flex items-center gap-1.5"
             >
-              <Trash2 class="w-3.5 h-3.5" />
+              <Loader2 v-if="deletingSubmitting" class="w-3.5 h-3.5 animate-spin" />
+              <Trash2 v-else class="w-3.5 h-3.5" />
               <span>{{ deletingSubmitting ? t('savingBtn') : t('confirmDeleteTripBtn') }}</span>
             </button>
           </div>
         </div>
       </div>
     </Transition>
+
+    <!-- ========================================================================= -->
+    <!-- 6. INSTANT FLOATING RICH HOVER TOOLTIP FOR COMPACT TRIP / BLOCK CELLS     -->
+    <!-- ========================================================================= -->
+    <Teleport to="body">
+      <div
+        v-if="hoverTip.visible && !draggingTrip && !dragRange.active"
+        ref="tooltipElRef"
+        :style="{ left: `${hoverTip.x}px`, top: `${hoverTip.y}px`, backgroundColor: '#ffffff' }"
+        class="pointer-events-none fixed z-[95] w-[368px] max-w-[92vw] bg-white rounded-2xl border border-slate-200 ring-1 ring-slate-900/10 shadow-2xl overflow-hidden text-xs text-slate-800 select-none"
+      >
+        <!-- A) TRIP RICH DETAIL TOOLTIP -->
+        <template v-if="hoverTip.kind === 'TRIP' && hoverTip.trip">
+          <!-- Crisp 4px status accent bar + calm light header (zero glare, 100% solid) -->
+          <div :class="['h-1.5 w-full', tripColorBg(hoverTip.trip)]"></div>
+          <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span :class="['px-2 py-0.5 rounded-md border font-extrabold text-[10px] tracking-wide shrink-0 inline-flex items-center gap-1', tripSoftBadgeClass(hoverTip.trip.dispatch_color_status)]">
+                <span :class="['w-1.5 h-1.5 rounded-full', tripColorBg(hoverTip.trip)]"></span>
+                <span>{{ te(hoverTip.trip.dispatch_color_status) }}</span>
+              </span>
+              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-bold text-[10px] shrink-0">
+                {{ te(hoverTip.trip.status) }}
+              </span>
+              <span class="font-mono font-extrabold text-[11px] text-slate-800 truncate">
+                {{ hoverTip.trip.booking_code || hoverTip.trip.trip_code }}
+              </span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0 text-[10px] font-extrabold">
+              <span v-if="hoverTip.trip.recurrence_rule_id" class="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">🔁</span>
+              <span v-if="hoverTip.trip.is_backup_vehicle || hoverTip.trip.is_backup_driver" class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">BU</span>
+              <span
+                :class="[
+                  'px-1.5 py-0.5 rounded-md border',
+                  hoverTip.trip.customer_notified
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                ]"
+              >
+                {{ hoverTip.trip.customer_notified ? '✉️(m)' : '⚠️' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="p-3.5 bg-white space-y-2.5">
+            <!-- Title & Category -->
+            <div>
+              <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px]">
+                  {{ te(hoverTip.trip.trip_category) }}
+                </span>
+                <span v-if="hoverTip.trip.company_name" class="text-[10.5px] font-semibold text-slate-500 truncate">
+                  🏢 {{ hoverTip.trip.company_name }}
+                </span>
+              </div>
+              <div class="text-[12.5px] font-extrabold text-slate-900 leading-snug">
+                {{ hoverTip.trip.title }}
+              </div>
+            </div>
+
+            <!-- Time & Distance Bar -->
+            <div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-[11px]">
+              <div class="font-mono font-extrabold text-blue-800">
+                ⏰ {{ fmtTime(hoverTip.trip.scheduled_start) }} → {{ fmtTime(hoverTip.trip.scheduled_end) }}
+                <span class="text-slate-500 font-semibold">({{ toLocalDateStr(hoverTip.trip.scheduled_start) }})</span>
+              </div>
+              <span v-if="hoverTip.trip.estimated_km" class="font-mono font-bold text-slate-600 shrink-0">
+                {{ (hoverTip.trip.actual_km || hoverTip.trip.estimated_km).toFixed(1) }} km
+              </span>
+            </div>
+
+            <!-- Vehicle & Chauffeur 2-Column Tiles -->
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+              <div class="p-2 rounded-xl bg-slate-50 border border-slate-200 min-w-0">
+                <div class="text-[10px] font-semibold text-slate-500">
+                  {{ locale === 'ja' ? '配車車両' : locale === 'en' ? 'Vehicle' : 'Phương tiện' }}
+                </div>
+                <div :class="['font-extrabold truncate mt-0.5', hoverTip.trip.vehicle_plate ? 'text-slate-900' : 'text-rose-600']">
+                  🚘 {{ hoverTip.trip.vehicle_plate || t('dashUnassignedVehicle') }}
+                </div>
+                <div v-if="hoverTip.trip.vehicle_model" class="text-[10px] text-slate-500 truncate">
+                  {{ hoverTip.trip.vehicle_model }} ({{ hoverTip.trip.vehicle_seat_capacity }} {{ t('seatsUnit') }})
+                </div>
+              </div>
+
+              <div class="p-2 rounded-xl bg-slate-50 border border-slate-200 min-w-0">
+                <div class="text-[10px] font-semibold text-slate-500">
+                  {{ locale === 'ja' ? '担当運転手' : locale === 'en' ? 'Chauffeur' : 'Lái xe' }}
+                </div>
+                <div :class="['font-extrabold truncate mt-0.5', hoverTip.trip.driver_name ? 'text-slate-900' : 'text-amber-600']">
+                  👨‍✈️ {{ hoverTip.trip.driver_name || t('dashUnassignedDriver') }}
+                </div>
+                <div v-if="hoverTip.trip.driver_phone || hoverTip.trip.driver_license_class" class="text-[10px] text-slate-500 truncate font-mono">
+                  {{ hoverTip.trip.driver_license_class ? `${t('licensePrefix')} ${hoverTip.trip.driver_license_class}` : '' }}
+                  {{ hoverTip.trip.driver_phone ? `• ${hoverTip.trip.driver_phone}` : '' }}
+                </div>
+              </div>
+            </div>
+
+            <!-- BU Replacement Callout -->
+            <div
+              v-if="hoverTip.trip.replaced_vehicle_plate || hoverTip.trip.backup_reason"
+              class="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[10.5px] font-semibold leading-snug"
+            >
+              🔄 {{ t('inspRunningBu') }} <b>{{ hoverTip.trip.replaced_vehicle_plate || '—' }}</b>
+              <span v-if="hoverTip.trip.backup_reason"> • {{ hoverTip.trip.backup_reason }}</span>
+            </div>
+
+            <!-- Customer / Guest & Contact -->
+            <div
+              v-if="hoverTip.trip.passenger_name || hoverTip.trip.guest_name || hoverTip.trip.passenger_contact_phone || hoverTip.trip.guest_phone || hoverTip.trip.flight_code"
+              class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-700"
+            >
+              <span v-if="hoverTip.trip.passenger_name || hoverTip.trip.guest_name" class="font-bold text-slate-900">
+                👤 {{ hoverTip.trip.passenger_name || hoverTip.trip.guest_name }}
+              </span>
+              <span v-if="hoverTip.trip.passenger_contact_phone || hoverTip.trip.passenger_phone || hoverTip.trip.guest_phone" class="font-mono text-blue-700 font-semibold">
+                📞 {{ hoverTip.trip.passenger_contact_phone || hoverTip.trip.passenger_phone || hoverTip.trip.guest_phone }}
+              </span>
+              <span v-if="hoverTip.trip.flight_code" class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 font-mono font-bold text-[10px]">
+                ✈️ {{ hoverTip.trip.flight_code }}
+              </span>
+            </div>
+
+            <!-- Full Route & Multi-Stop Waypoints -->
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-[11px]">
+              <div class="flex items-start gap-1.5">
+                <span class="text-emerald-600 font-bold shrink-0">🟢</span>
+                <span class="font-semibold text-slate-800 leading-snug">{{ hoverTip.trip.pickup_address }}</span>
+              </div>
+              <div class="flex items-start gap-1.5">
+                <span class="text-rose-600 font-bold shrink-0">🔴</span>
+                <span class="font-semibold text-slate-800 leading-snug">{{ hoverTip.trip.dropoff_address }}</span>
+              </div>
+
+              <div
+                v-if="Array.isArray(hoverTip.trip.itinerary_stops) && hoverTip.trip.itinerary_stops.length"
+                class="pt-1.5 mt-1 border-t border-slate-200 space-y-0.5 text-[10.5px]"
+              >
+                <div class="font-bold text-blue-800">
+                  🗺️ {{ locale === 'ja' ? '経由地リスト' : locale === 'en' ? 'Waypoints' : 'Chặng dừng' }} ({{ hoverTip.trip.itinerary_stops.length }}):
+                </div>
+                <div
+                  v-for="(st, sIdx) in hoverTip.trip.itinerary_stops.slice(0, 4)"
+                  :key="sIdx"
+                  class="text-slate-600 truncate"
+                >
+                  <b class="font-mono text-slate-800">#{{ st.seq || Number(sIdx) + 1 }} {{ st.time }}</b> — {{ st.location }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Special Requirements / Cash Collect / Notes -->
+            <div
+              v-if="hoverTip.trip.required_language || hoverTip.trip.required_equipment || hoverTip.trip.cash_collect_vnd > 0"
+              class="flex flex-wrap gap-1.5 text-[10px] font-bold"
+            >
+              <span v-if="hoverTip.trip.required_language" class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
+                🌐 {{ hoverTip.trip.required_language.toUpperCase() }}
+              </span>
+              <span v-if="hoverTip.trip.required_equipment" class="px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200">
+                🎤 {{ hoverTip.trip.required_equipment }}
+              </span>
+              <span v-if="hoverTip.trip.cash_collect_vnd > 0" class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono">
+                💵 {{ Number(hoverTip.trip.cash_collect_vnd).toLocaleString() }}đ
+              </span>
+            </div>
+
+            <div v-if="hoverTip.trip.notes" class="text-[10.5px] text-slate-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-snug line-clamp-2">
+              💬 {{ hoverTip.trip.notes }}
+            </div>
+          </div>
+
+          <div class="px-3.5 py-2 bg-slate-50 border-t border-slate-200 text-[10px] text-slate-500 font-semibold flex items-center justify-between">
+            <span>
+              {{
+                locale === 'ja'
+                  ? 'クリックで詳細・BU変更'
+                  : locale === 'en'
+                  ? 'Click for details & BU swap'
+                  : 'Nhấp xem chi tiết / Đổi BU'
+              }}
+            </span>
+            <span>
+              {{
+                locale === 'ja'
+                  ? 'ドラッグで移動'
+                  : locale === 'en'
+                  ? 'Drag to reschedule'
+                  : 'Kéo thả để đổi lịch'
+              }}
+            </span>
+          </div>
+        </template>
+
+        <!-- B) RESOURCE BLOCK RICH TOOLTIP -->
+        <template v-else-if="hoverTip.kind === 'BLOCK' && hoverTip.block">
+          <div :class="['h-1.5 w-full', blockColorBg(hoverTip.block.block_type)]"></div>
+          <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+            <span class="font-extrabold text-[11px] text-slate-800">
+              {{ hoverTip.block.block_type === 'CUSTOMER_NOT_USING' ? '🔓' : '🔧' }} {{ te(hoverTip.block.block_type) }}
+            </span>
+            <span class="font-mono text-[10.5px] font-bold text-blue-700">
+              {{ fmtTime(hoverTip.block.start_time) }} → {{ fmtTime(hoverTip.block.end_time) }}
+            </span>
+          </div>
+          <div class="p-3.5 bg-white space-y-2">
+            <div class="font-extrabold text-slate-900 text-[12.5px] leading-snug">
+              {{ hoverTip.block.title }}
+            </div>
+            <div class="text-[11px] text-slate-600 flex flex-wrap items-center gap-2 font-semibold">
+              <span v-if="hoverTip.block.vehicle_plate">🚘 {{ hoverTip.block.vehicle_plate }}</span>
+              <span v-if="hoverTip.block.driver_name">👨‍✈️ {{ hoverTip.block.driver_name }}</span>
+              <span class="font-mono text-slate-500">({{ toLocalDateStr(hoverTip.block.start_time) }})</span>
+            </div>
+            <div v-if="hoverTip.block.note" class="text-[11px] text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-2 leading-snug">
+              📝 {{ hoverTip.block.note }}
+            </div>
+            <div class="text-[10px] text-rose-600 font-semibold pt-0.5">
+              {{ t('clickRemoveBlockTooltip') }}
+            </div>
+          </div>
+        </template>
+
+        <!-- C) MULTI-TRIP DAY OVERFLOW (+N) TOOLTIP -->
+        <template v-else-if="hoverTip.kind === 'OVERFLOW' && hoverTip.overflowTrips.length">
+          <div class="h-1.5 w-full bg-blue-600"></div>
+          <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+            <span class="font-extrabold text-[11px] text-slate-900 truncate">{{ hoverTip.overflowLabel }}</span>
+            <span class="font-mono text-[10.5px] font-bold text-blue-700 shrink-0">
+              {{ hoverTip.overflowDate }} ({{ hoverTip.overflowTrips.length }})
+            </span>
+          </div>
+          <div class="p-3 bg-white space-y-1.5">
+            <div
+              v-for="otr in hoverTip.overflowTrips.slice(0, 6)"
+              :key="otr.id"
+              class="p-2 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5"
+            >
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="font-mono font-extrabold text-[10.5px] text-slate-900">
+                  {{ fmtTime(otr.scheduled_start) }}–{{ fmtTime(otr.scheduled_end) }}
+                </span>
+                <span :class="['px-1.5 py-0.5 rounded-md border text-[9px] font-bold', tripSoftBadgeClass(otr.dispatch_color_status)]">
+                  {{ otr.booking_code || otr.trip_code }}
+                </span>
+              </div>
+              <div class="font-bold text-[11px] text-slate-800 truncate">{{ otr.title }}</div>
+              <div class="text-[10px] text-slate-500 truncate">
+                🚘 {{ otr.vehicle_plate || t('dashUnassignedVehicle') }} • 👨‍✈️ {{ otr.driver_name || t('dashUnassignedDriver') }}
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -1689,7 +2038,13 @@ import {
   ArrowLeftRight,
   LayoutGrid,
   Table2,
-  Trash2
+  Trash2,
+  Save,
+  X,
+  Pencil,
+  Ban,
+  BellRing,
+  RefreshCw
 } from 'lucide-vue-next'
 import type { FormattedAsyncOption } from '~/components/AsyncSelect.vue'
 
@@ -1829,6 +2184,10 @@ const showCreate = ref(false)
 const showVipSection = ref(false)
 const showBlockModal = ref(false)
 const submitting = ref(false)
+const savingBlock = ref(false)
+const notifyingCustomer = ref(false)
+const swappingBackup = ref(false)
+const cancellingTrip = ref(false)
 const editingTripId = ref<string | null>(null)
 const editingTripObj = computed(() =>
   editingTripId.value ? trips.value.find(x => x.id === editingTripId.value) || null : null
@@ -1914,7 +2273,106 @@ const isDragRangeStartCell = (rowId: string, h: number) => {
   return h === dragRangeBounds.value.minH
 }
 
+// Floating instant rich tooltip state for compact Trip / Block / +N cells
+const tooltipElRef = ref<HTMLElement | null>(null)
+const hoverTip = reactive<{
+  visible: boolean
+  kind: 'TRIP' | 'BLOCK' | 'OVERFLOW'
+  x: number
+  y: number
+  trip: any | null
+  block: any | null
+  overflowDate: string
+  overflowLabel: string
+  overflowTrips: any[]
+}>({
+  visible: false,
+  kind: 'TRIP',
+  x: 0,
+  y: 0,
+  trip: null,
+  block: null,
+  overflowDate: '',
+  overflowLabel: '',
+  overflowTrips: []
+})
+
+const positionFloatingTooltip = (clientX: number, clientY: number) => {
+  if (!import.meta.client) return
+  const tipW = 368
+  const tipH = tooltipElRef.value?.offsetHeight || (hoverTip.kind === 'TRIP' ? 310 : 190)
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+
+  let nx = clientX + 16
+  let ny = clientY + 16
+  if (nx + tipW > vw - 12) {
+    nx = Math.max(12, clientX - tipW - 16)
+  }
+  if (ny + tipH > vh - 12) {
+    ny = Math.max(12, clientY - tipH - 12)
+  }
+  hoverTip.x = nx
+  hoverTip.y = ny
+}
+
+const showTripTooltip = (ev: MouseEvent, tr: any) => {
+  if (draggingTrip.value || dragRange.active) return
+  hoverTip.kind = 'TRIP'
+  hoverTip.trip = tr
+  hoverTip.block = null
+  hoverTip.visible = true
+  positionFloatingTooltip(ev.clientX, ev.clientY)
+  nextTick(() => positionFloatingTooltip(ev.clientX, ev.clientY))
+}
+
+const showBlockTooltip = (ev: MouseEvent, blk: any) => {
+  if (draggingTrip.value || dragRange.active) return
+  hoverTip.kind = 'BLOCK'
+  hoverTip.block = blk
+  hoverTip.trip = null
+  hoverTip.visible = true
+  positionFloatingTooltip(ev.clientX, ev.clientY)
+  nextTick(() => positionFloatingTooltip(ev.clientX, ev.clientY))
+}
+
+const showOverflowTripsTooltip = (ev: MouseEvent, dateStr: string, label: string, list: any[]) => {
+  if (draggingTrip.value || dragRange.active) return
+  hoverTip.kind = 'OVERFLOW'
+  hoverTip.overflowDate = dateStr
+  hoverTip.overflowLabel = label
+  hoverTip.overflowTrips = list
+  hoverTip.trip = null
+  hoverTip.block = null
+  hoverTip.visible = true
+  positionFloatingTooltip(ev.clientX, ev.clientY)
+  nextTick(() => positionFloatingTooltip(ev.clientX, ev.clientY))
+}
+
+const moveFloatingTooltip = (ev: MouseEvent) => {
+  if (!hoverTip.visible) return
+  positionFloatingTooltip(ev.clientX, ev.clientY)
+}
+
+const hideFloatingTooltip = () => {
+  hoverTip.visible = false
+}
+
+const tripSoftBadgeClass = (colorStatus?: string) => {
+  switch (colorStatus) {
+    case 'HOLD_ORANGE':
+      return 'bg-orange-50 text-orange-800 border-orange-200'
+    case 'MISSING_YELLOW':
+      return 'bg-amber-50 text-amber-800 border-amber-200'
+    case 'ALERT_RED':
+      return 'bg-rose-50 text-rose-700 border-rose-200'
+    default:
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200'
+  }
+}
+
 const startDragRange = (row: any, dateStr: string, h: number) => {
+  hideFloatingTooltip()
   dragRange.active = true
   dragRange.row = row
   dragRange.dateStr = dateStr
@@ -1942,6 +2400,7 @@ const draggingTrip = ref<any>(null)
 const dropHoverKey = ref('')
 
 const onTripDragStart = (ev: DragEvent, tr: any) => {
+  hideFloatingTooltip()
   draggingTrip.value = tr
   if (ev.dataTransfer) {
     ev.dataTransfer.effectAllowed = 'move'
@@ -2120,6 +2579,8 @@ const form = reactive({
   dropoff_lng: null as number | null,
   guest_name: '',
   guest_company: '',
+  guest_phone: '',
+  required_equipment: '',
   flight_code: '',
   welcome_sign_text: '',
   notes: '',
@@ -2298,6 +2759,10 @@ const fetchSmartRecommendations = async () => {
     params.set('end', e.toISOString())
     if (filterBranch.value) params.set('branch', filterBranch.value)
     if (form.required_language) params.set('required_lang', form.required_language)
+    if (form.required_equipment.trim()) params.set('required_equipment', form.required_equipment.trim())
+    if (form.is_hold_keep) params.set('is_hold', 'true')
+    const clientCtx = `${form.title} ${form.pickup_address} ${form.dropoff_address} ${form.guest_company}`.trim()
+    if (clientCtx) params.set('client_context', clientCtx)
     if (editingTripId.value) params.set('exclude_trip_id', editingTripId.value)
     if (form.vehicle_id) params.set('selected_vehicle_id', form.vehicle_id)
     if (form.driver_id) params.set('selected_driver_id', form.driver_id)
@@ -2329,7 +2794,11 @@ watch(
     form.primary_passenger_id,
     form.guest_name,
     form.passenger_contact_phone,
-    form.required_language
+    form.required_language,
+    form.required_equipment,
+    form.is_hold_keep,
+    form.dropoff_address,
+    form.guest_company
   ],
   ([open]) => {
     if (!open) return
@@ -2805,8 +3274,10 @@ const removeResourceBlock = async (blk: any) => {
 
 const resetExtraTripFields = () => {
   form.required_language = ''
+  form.required_equipment = ''
   form.guest_name = ''
   form.guest_company = ''
+  form.guest_phone = ''
   form.flight_code = ''
   form.welcome_sign_text = ''
   form.notes = ''
@@ -2906,6 +3377,8 @@ const populateFormFromTrip = (tr: any) => {
   form.dropoff_lng = tr.dropoff_lng ?? null
   form.guest_name = tr.guest_name || ''
   form.guest_company = tr.guest_company || ''
+  form.guest_phone = tr.guest_phone || ''
+  form.required_equipment = tr.required_equipment || ''
   form.flight_code = tr.flight_code || ''
   form.welcome_sign_text = tr.welcome_sign_text || ''
   form.notes = tr.notes || ''
@@ -2920,6 +3393,7 @@ const populateFormFromTrip = (tr: any) => {
 }
 
 const openEditTripModal = (tr: any) => {
+  hideFloatingTooltip()
   selectedTrip.value = null
   editingTripId.value = tr.id
   formError.value = ''
@@ -2984,6 +3458,7 @@ const quickSetTripStatus = async (tr: any, nextStatus: string) => {
 }
 
 const openInspectModal = (tr: any) => {
+  hideFloatingTooltip()
   selectedTrip.value = tr
   swapForm.backup_vehicle_id = ''
   swapForm.backup_driver_id = ''
@@ -2991,6 +3466,7 @@ const openInspectModal = (tr: any) => {
 }
 
 const openQuickTimeModal = (tr: any) => {
+  hideFloatingTooltip()
   selectedTrip.value = null
   quickTimeTrip.value = tr
   quickTimeForm.startLocal = fmtDateTimeLocal(new Date(tr.scheduled_start))
@@ -3051,6 +3527,7 @@ const submitQuickTimeModal = async () => {
 }
 
 const promptDeleteTrip = (tr: any) => {
+  hideFloatingTooltip()
   deleteScope.value = 'single'
   deleteTargetTrip.value = tr
 }
@@ -3105,10 +3582,12 @@ const submitTripForm = async () => {
       dropoff_lng: form.dropoff_lng,
       guest_name: form.guest_name || null,
       guest_company: form.guest_company || null,
+      guest_phone: form.guest_phone || null,
+      required_equipment: form.required_equipment || null,
       flight_code: form.flight_code || null,
       welcome_sign_text: form.welcome_sign_text || null,
       notes: form.notes || null,
-      itinerary_stops: form.stops
+      itinerary_stops: form.stops.filter(s => String(s.location || '').trim().length > 0)
     }
 
     const recurrencePayload =
@@ -3130,7 +3609,7 @@ const submitTripForm = async () => {
           clear_vehicle: !form.vehicle_id,
           clear_driver: !form.driver_id,
           clear_passenger: !form.primary_passenger_id,
-          dispatch_color_status: form.is_hold_keep ? 'HOLD_ORANGE' : null
+          is_hold_keep: form.is_hold_keep
         })
       })
       if (recurrencePayload) {
@@ -3164,8 +3643,21 @@ const submitTripForm = async () => {
 }
 
 const submitResourceBlock = async () => {
+  if (savingBlock.value) return
+  if (new Date(blockForm.endLocal).getTime() <= new Date(blockForm.startLocal).getTime()) {
+    toast.error(
+      t('toastErrorTitle'),
+      locale.value === 'ja'
+        ? '終了日時は開始日時より後に設定してください'
+        : locale.value === 'en'
+        ? 'Block end time must be after start time'
+        : 'Thời gian kết thúc khóa tài nguyên phải lớn hơn thời gian bắt đầu'
+    )
+    return
+  }
+  savingBlock.value = true
   try {
-    await apiFetch('/dispatch/blocks', {
+    const res = await apiFetch('/dispatch/blocks', {
       method: 'POST',
       body: JSON.stringify({
         block_type: blockForm.block_type,
@@ -3177,22 +3669,39 @@ const submitResourceBlock = async () => {
       })
     })
     showBlockModal.value = false
-    toast.success(t('toastBlockSaved'), blockForm.title)
+    const affectedCodes: string[] = res.data?.affected_trip_codes || []
+    if (affectedCodes.length > 0) {
+      toast.info(
+        t('toastBlockSaved'),
+        `⚠️ Có ${affectedCodes.length} chuyến đang trùng khung giờ khóa (${affectedCodes.join(', ')}) — vui lòng đổi Xe/Tài xế Dự phòng (BU)!`
+      )
+    } else {
+      toast.success(t('toastBlockSaved'), blockForm.title)
+    }
     await loadSchedule()
   } catch (e: any) {
     toast.error(t('toastErrorTitle'), e.message)
+  } finally {
+    savingBlock.value = false
   }
 }
 
 const markCustomerNotified = async (tripId: string) => {
-  await apiFetch(`/dispatch/trips/${tripId}/notify-customer`, { method: 'POST' })
-  toast.success(t('toastNotifiedM'))
-  selectedTrip.value = null
-  await loadSchedule()
+  if (notifyingCustomer.value) return
+  notifyingCustomer.value = true
+  try {
+    await apiFetch(`/dispatch/trips/${tripId}/notify-customer`, { method: 'POST' })
+    toast.success(t('toastNotifiedM'))
+    selectedTrip.value = null
+    await loadSchedule()
+  } finally {
+    notifyingCustomer.value = false
+  }
 }
 
 const executeSwapBackup = async () => {
-  if (!selectedTrip.value || !swapForm.backup_vehicle_id) return
+  if (!selectedTrip.value || !swapForm.backup_vehicle_id || swappingBackup.value) return
+  swappingBackup.value = true
   try {
     await apiFetch(`/dispatch/trips/${selectedTrip.value.id}/swap-backup`, {
       method: 'POST',
@@ -3208,18 +3717,25 @@ const executeSwapBackup = async () => {
     await loadSchedule()
   } catch (e: any) {
     toast.error(t('toastErrorTitle'), e.message)
+  } finally {
+    swappingBackup.value = false
   }
 }
 
 const cancelSelectedTrip = async () => {
-  if (!selectedTrip.value) return
-  await apiFetch(`/dispatch/trips/${selectedTrip.value.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status: 'CANCELLED' })
-  })
-  toast.info(t('toastTripCancelled'), selectedTrip.value.title)
-  selectedTrip.value = null
-  await loadSchedule()
+  if (!selectedTrip.value || cancellingTrip.value) return
+  cancellingTrip.value = true
+  try {
+    await apiFetch(`/dispatch/trips/${selectedTrip.value.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'CANCELLED' })
+    })
+    toast.info(t('toastTripCancelled'), selectedTrip.value.title)
+    selectedTrip.value = null
+    await loadSchedule()
+  } finally {
+    cancellingTrip.value = false
+  }
 }
 
 const loadDimensionEntities = async (targetPage = 1, append = false) => {
@@ -3264,6 +3780,7 @@ const loadMoreEntities = () => {
 }
 
 const onMatrixScroll = () => {
+  hideFloatingTooltip()
   const el = matrixScrollRef.value
   if (!el || entityLoading.value || entityLoadingMore.value || !entityHasMore.value) return
   if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80) {

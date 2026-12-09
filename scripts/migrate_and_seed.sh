@@ -25,7 +25,7 @@ if [[ -z "$DB_URL" ]]; then
   exit 1
 fi
 
-echo "==> Running VnDriveZ SQL migrations & demo seed (001..011) over direct connection..."
+echo "==> Running VnDriveZ SQL migrations & demo seed (001..012) over direct connection..."
 export PATH="$HOME/.cargo/bin:$PATH"
 cd "$ROOT_DIR/backend-api"
 DATABASE_URL_UNPOOLED="$DB_URL" DATABASE_URL="$DB_URL" cargo run -- --migrate-seed

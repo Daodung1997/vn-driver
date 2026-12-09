@@ -155,10 +155,13 @@
 
             <button
               v-if="activeSessions.length > 0"
+              type="button"
+              :disabled="revokingSessions"
               @click="revokeAllSessions"
-              class="w-full h-10 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition shadow-2xs flex items-center justify-center gap-1.5"
+              class="w-full h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 disabled:pointer-events-none text-white font-bold transition shadow-2xs flex items-center justify-center gap-1.5"
             >
-              <ShieldAlert class="w-4 h-4" />
+              <Loader2 v-if="revokingSessions" class="w-4 h-4 animate-spin" />
+              <ShieldAlert v-else class="w-4 h-4" />
               <span>{{ t('revokeSessionsBtn') }}</span>
             </button>
           </div>
@@ -254,6 +257,17 @@
               </NuxtLink>
               <span v-else class="font-semibold">{{ t('spareDriverLabel') }}</span>
             </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+              <span class="text-emerald-700 font-semibold block mb-0.5">
+                {{ locale === 'ja' ? 'アプリ専用ログイン権限' : locale === 'en' ? 'Implicit Mobile App Access' : 'Quyền đăng nhập App (Ngầm định)' }}
+              </span>
+              <b class="text-emerald-900">
+                📱 VnDriveZ Driver ({{ record.is_active !== false ? t('statusActive') : t('statusLocked') }})
+              </b>
+              <div class="text-[10px] text-emerald-700 mt-0.5">
+                {{ locale === 'ja' ? 'Web管理画面アクセス不可' : locale === 'en' ? 'No Web Console access' : 'Không có quyền đăng nhập Web Quản lý' }}
+              </div>
+            </div>
             <div v-if="record.personal_constraint_note" class="md:col-span-3 p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-amber-900">
               <b>{{ t('fieldPersonalNote') }}:</b> {{ record.personal_constraint_note }}
             </div>
@@ -286,6 +300,17 @@
               <span v-else>{{ t('perTripLabel') }}</span>
             </div>
             <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100"><span class="text-slate-400 block mb-0.5">{{ t('fieldDefaultPickup') }}</span><b>{{ record.default_pickup_address || '—' }}</b></div>
+            <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
+              <span class="text-indigo-700 font-semibold block mb-0.5">
+                {{ locale === 'ja' ? 'アプリ専用ログイン権限' : locale === 'en' ? 'Implicit Mobile App Access' : 'Quyền đăng nhập App (Ngầm định)' }}
+              </span>
+              <b class="text-indigo-900">
+                📱 VnDriveZ Customer ({{ record.is_active !== false ? t('statusActive') : t('statusLocked') }})
+              </b>
+              <div class="text-[10px] text-indigo-700 mt-0.5">
+                {{ locale === 'ja' ? 'Web管理画面アクセス不可' : locale === 'en' ? 'No Web Console access' : 'Không có quyền đăng nhập Web Quản lý' }}
+              </div>
+            </div>
           </template>
 
           <template v-else-if="resource === 'companies'">
@@ -440,8 +465,15 @@
         </div>
         <p class="text-slate-600 leading-relaxed">{{ t('confirmDeleteDesc', { name: primaryHeading }) }}</p>
         <div class="flex justify-end gap-2 pt-2">
-          <button @click="showDeleteModal = false" class="ui-btn-secondary">{{ t('cancelBtn') }}</button>
-          <button @click="executeDelete" class="ui-btn-danger bg-rose-600 text-white hover:bg-rose-700">{{ t('btnDeleteRecord') }}</button>
+          <button type="button" :disabled="deletingRecord" @click="showDeleteModal = false" class="ui-btn-secondary">
+            <X class="w-3.5 h-3.5" />
+            <span>{{ t('cancelBtn') }}</span>
+          </button>
+          <button type="button" :disabled="deletingRecord" @click="executeDelete" class="ui-btn-danger bg-rose-600 text-white hover:bg-rose-700 border-rose-600">
+            <Loader2 v-if="deletingRecord" class="w-3.5 h-3.5 animate-spin" />
+            <Trash2 v-else class="w-3.5 h-3.5" />
+            <span>{{ t('btnDeleteRecord') }}</span>
+          </button>
         </div>
       </div>
     </div>
@@ -467,7 +499,9 @@ import {
   Award,
   Globe,
   MapPin,
-  CreditCard
+  CreditCard,
+  Loader2,
+  X
 } from 'lucide-vue-next'
 import type { MasterResourceSlug } from '~/components/MasterModuleBar.vue'
 
@@ -497,6 +531,8 @@ const record = ref<any>(null)
 const activeSessions = ref<any[]>([])
 const extraStats = ref<any>({})
 const showDeleteModal = ref(false)
+const revokingSessions = ref(false)
+const deletingRecord = ref(false)
 
 const primaryHeading = computed(() => {
   if (!record.value) return ''
@@ -622,18 +658,28 @@ const loadDetail = async () => {
 }
 
 const revokeAllSessions = async () => {
-  await apiFetch(`/masters/users/${recordId.value}/revoke-sessions`, { method: 'POST' })
-  toast.success(t('toastSessionsRevoked'))
-  await loadDetail()
+  if (revokingSessions.value) return
+  revokingSessions.value = true
+  try {
+    await apiFetch(`/masters/users/${recordId.value}/revoke-sessions`, { method: 'POST' })
+    toast.success(t('toastSessionsRevoked'))
+    await loadDetail()
+  } finally {
+    revokingSessions.value = false
+  }
 }
 
 const executeDelete = async () => {
+  if (deletingRecord.value) return
+  deletingRecord.value = true
   try {
     await apiFetch(`${apiBase.value}/${recordId.value}`, { method: 'DELETE' })
     toast.info(t('toastDeletedSuccess'))
     navigateTo(`/masters/${resource.value}`)
   } catch (e: any) {
     toast.error(t('toastErrorTitle'), e.message)
+  } finally {
+    deletingRecord.value = false
   }
 }
 

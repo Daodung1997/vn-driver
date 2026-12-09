@@ -258,7 +258,46 @@ pub struct ConflictMsgI18n {
     pub ja: String,
 }
 
-/// Validates license compatibility (`>= 10` seats requires class `D`, `D2`, or `E`),
+#[derive(Default, Clone, Copy)]
+struct AssignmentExtraCtx<'a> {
+    is_hold: bool,
+    required_language: Option<&'a str>,
+    required_equipment: Option<&'a str>,
+    client_text_context: Option<&'a str>,
+}
+
+fn extract_restricted_target(raw_note: &str) -> Option<String> {
+    let mut s = raw_note.trim().to_lowercase();
+    for prefix in [
+        "không cử đi nhà máy",
+        "ko cử đi nhà máy",
+        "không cử đi",
+        "ko cử đi",
+        "không phân công đi",
+        "hạn chế khách hàng",
+        "hạn chế khách",
+        "hạn chế đi",
+        "hạn chế:",
+        "hạn chế",
+        "blacklist:",
+        "blacklist",
+        "restricted:",
+        "restricted",
+    ] {
+        if let Some(rest) = s.strip_prefix(prefix) {
+            s = rest.trim().trim_matches(|c: char| c == ':' || c == '-' || c == ',').trim().to_string();
+            break;
+        }
+    }
+    if s.chars().count() >= 3 {
+        Some(s)
+    } else {
+        None
+    }
+}
+
+/// Validates license compatibility (`10..=30` seats requires `D`/`D2`/`E`; `> 30` seats requires `E`),
+/// vehicle status/inspection/equipment, driver active/license-expiry/language/restricted-client,
 /// vehicle/driver/customer time-slot overlap, and `resource_blocks` (`REPAIR`, `REGISTRY`, `DRIVER_LEAVE`).
 async fn validate_assignment_and_conflicts(
     db: &sqlx::PgPool,
@@ -270,18 +309,45 @@ async fn validate_assignment_and_conflicts(
     start: DateTime<Utc>,
     end: DateTime<Utc>,
     exclude_trip_id: Option<Uuid>,
+    extra: AssignmentExtraCtx<'_>,
 ) -> AppResult<Option<ConflictMsgI18n>> {
     let ict = chrono::FixedOffset::east_opt(7 * 3600).unwrap();
     let trip_local_date = start.with_timezone(&ict).date_naive();
 
-    // 1. Validate Driver License Class & Expiry + Vehicle Inspection Expiry (G9)
+    // 1. Validate Vehicle Status, Inspection Expiry, Seat Capacity & Required Equipment
+    let mut v_seats_opt: Option<i32> = None;
     if let Some(vid) = vehicle_id {
-        let v_insp: Option<(String, Option<chrono::NaiveDate>)> =
-            sqlx::query_as("SELECT plate_number, inspection_expiry FROM vehicles WHERE id = $1")
-                .bind(vid)
-                .fetch_optional(db)
-                .await?;
-        if let Some((plate, Some(exp))) = v_insp {
+        let v_row: Option<(String, String, i32, Option<chrono::NaiveDate>, Vec<String>)> =
+            sqlx::query_as(
+                "SELECT plate_number, status, seat_capacity, inspection_expiry, equipments FROM vehicles WHERE id = $1",
+            )
+            .bind(vid)
+            .fetch_optional(db)
+            .await?;
+
+        let Some((plate, v_status, v_seats, v_exp, v_equips)) = v_row else {
+            return Err(AppError::NotFound("Vehicle not found".to_string()));
+        };
+        v_seats_opt = Some(v_seats);
+
+        if !extra.is_hold && (v_status == "MAINTENANCE" || v_status == "INACTIVE") {
+            return Ok(Some(ConflictMsgI18n {
+                vi: format!(
+                    "Xe {} đang ở trạng thái Bảo dưỡng / Ngừng khai thác, vui lòng chọn Xe dự phòng (BU)!",
+                    plate
+                ),
+                en: format!(
+                    "Vehicle {} is currently in Maintenance / Inactive status. Please select a Backup (BU) vehicle!",
+                    plate
+                ),
+                ja: format!(
+                    "車両 {} は現在整備中または稼働停止中です。予備車両（BU）を選択してください！",
+                    plate
+                ),
+            }));
+        }
+
+        if let Some(exp) = v_exp {
             if exp < trip_local_date {
                 return Ok(Some(ConflictMsgI18n {
                     vi: format!("Xe {} đã hết hạn Đăng kiểm ({}), vui lòng chuyển sang Xe dự phòng (BU)!", plate, exp),
@@ -290,55 +356,185 @@ async fn validate_assignment_and_conflicts(
                 }));
             }
         }
-    }
 
-    if let Some(did) = driver_id {
-        let d_exp: Option<chrono::NaiveDate> =
-            sqlx::query_scalar("SELECT license_expiry FROM driver_profiles WHERE user_id = $1")
-                .bind(did)
-                .fetch_optional(db)
-                .await?;
-        if let Some(exp) = d_exp {
-            if exp < trip_local_date {
-                return Ok(Some(ConflictMsgI18n {
-                    vi: format!("Giấy phép lái xe của tài xế đã hết hạn ({}), vui lòng chọn lái xe dự phòng!", exp),
-                    en: format!("Selected driver's license expired on {}. Please assign an active driver!", exp),
-                    ja: format!("選択した運転手の免許証が期限切れ（{}）です。別の運転手を選択してください！", exp),
-                }));
+        if !extra.is_hold {
+            if let Some(req_eq) = extra.required_equipment.map(str::trim).filter(|s| !s.is_empty()) {
+                let req_eq_low = req_eq.to_lowercase();
+                let eq_ok = v_equips.iter().any(|e| {
+                    let el = e.trim().to_lowercase();
+                    !el.is_empty() && (el.contains(&req_eq_low) || req_eq_low.contains(&el))
+                });
+                if !eq_ok {
+                    return Ok(Some(ConflictMsgI18n {
+                        vi: format!(
+                            "Chuyến đi yêu cầu xe có trang bị [{}], nhưng xe {} chỉ có [{}]!",
+                            req_eq,
+                            plate,
+                            if v_equips.is_empty() { "Tiêu chuẩn".to_string() } else { v_equips.join(", ") }
+                        ),
+                        en: format!(
+                            "Trip requires vehicle equipment [{}], which vehicle {} does not have!",
+                            req_eq, plate
+                        ),
+                        ja: format!(
+                            "この運行には車両設備［{}］が必要ですが、車両 {} は未装備です！",
+                            req_eq, plate
+                        ),
+                    }));
+                }
             }
         }
     }
 
-    if let (Some(vid), Some(did)) = (vehicle_id, driver_id) {
-        let v_seats: Option<i32> =
-            sqlx::query_scalar("SELECT seat_capacity FROM vehicles WHERE id = $1")
-                .bind(vid)
-                .fetch_optional(db)
-                .await?;
-        let d_lic: Option<String> =
-            sqlx::query_scalar("SELECT license_class FROM driver_profiles WHERE user_id = $1")
-                .bind(did)
-                .fetch_optional(db)
-                .await?;
+    // 1b. Validate Driver Active Status, License Expiry, License Class vs Seats, Required Language & Restricted Client
+    if let Some(did) = driver_id {
+        let d_row: Option<(
+            String,
+            bool,
+            String,
+            chrono::NaiveDate,
+            Vec<String>,
+            Option<String>,
+        )> = sqlx::query_as(
+            r#"
+            SELECT u.full_name, u.is_active, dp.license_class, dp.license_expiry,
+                   dp.spoken_languages, dp.restricted_client_note
+            FROM users u
+            INNER JOIN driver_profiles dp ON dp.user_id = u.id
+            WHERE u.id = $1
+            "#,
+        )
+        .bind(did)
+        .fetch_optional(db)
+        .await?;
 
-        if let (Some(seats), Some(lic)) = (v_seats, d_lic) {
-            let lic_up = lic.trim().to_uppercase();
-            if seats >= 10 && (lic_up == "B1" || lic_up == "B2" || lic_up == "B") {
+        let Some((d_name, d_active, d_lic, d_exp, d_langs, d_restricted)) = d_row else {
+            return Err(AppError::NotFound("Driver profile not found".to_string()));
+        };
+
+        if !d_active {
+            return Ok(Some(ConflictMsgI18n {
+                vi: format!("Tài khoản lái xe {} đang bị tạm khóa, vui lòng chọn lái xe đang hoạt động!", d_name),
+                en: format!("Driver {}'s account is currently locked. Please select an active driver!", d_name),
+                ja: format!("運転手 {} のアカウントはロックされています。有効な運転手を選択してください！", d_name),
+            }));
+        }
+
+        if d_exp < trip_local_date {
+            return Ok(Some(ConflictMsgI18n {
+                vi: format!("Giấy phép lái xe của tài xế {} đã hết hạn ({}), vui lòng chọn lái xe dự phòng!", d_name, d_exp),
+                en: format!("Driver {}'s license expired on {}. Please assign an active driver!", d_name, d_exp),
+                ja: format!("運転手 {} の免許証が期限切れ（{}）です。別の運転手を選択してください！", d_name, d_exp),
+            }));
+        }
+
+        if let Some(seats) = v_seats_opt {
+            let lic_up = d_lic.trim().to_uppercase();
+            if seats > 30 && lic_up != "E" {
                 return Err(AppError::bad_request_i18n(
                     format!(
-                        "Xe {} chỗ bắt buộc lái xe có bằng D, D2 hoặc E (tài xế đang chọn có bằng {})",
-                        seats, lic_up
+                        "Xe {} chỗ (> 30 chỗ) bắt buộc lái xe có bằng hạng E (tài xế {} đang có bằng {})",
+                        seats, d_name, lic_up
                     ),
                     format!(
-                        "{}-seat vehicle requires license class D, D2, or E (selected driver holds class {})",
-                        seats, lic_up
+                        "{}-seat bus (> 30 seats) strictly requires license class E (driver {} holds class {})",
+                        seats, d_name, lic_up
                     ),
                     format!(
-                        "{}人乗り車両にはD・D2・E種免許が必要です（選択中の運転手は{}免許です）",
-                        seats, lic_up
+                        "{}人乗りバス（30席超）にはE種免許が必須です（運転手 {} は{}免許です）",
+                        seats, d_name, lic_up
                     ),
                 ));
             }
+            if seats >= 10 && !matches!(lic_up.as_str(), "D" | "D2" | "E") {
+                return Err(AppError::bad_request_i18n(
+                    format!(
+                        "Xe {} chỗ (10–30 chỗ) bắt buộc lái xe có bằng D, D2 hoặc E (tài xế {} đang có bằng {})",
+                        seats, d_name, lic_up
+                    ),
+                    format!(
+                        "{}-seat vehicle (10–30 seats) requires license class D, D2, or E (driver {} holds class {})",
+                        seats, d_name, lic_up
+                    ),
+                    format!(
+                        "{}人乗り車両（10〜30席）にはD・D2・E種免許が必要です（運転手 {} は{}免許です）",
+                        seats, d_name, lic_up
+                    ),
+                ));
+            }
+        }
+
+        if !extra.is_hold {
+            if let Some(req_lang) = extra.required_language.map(str::trim).filter(|s| !s.is_empty()) {
+                let rl = req_lang.to_lowercase();
+                let speaks = d_langs.iter().any(|l| l.trim().to_lowercase() == rl);
+                if !speaks {
+                    let drv_langs_label = if d_langs.is_empty() {
+                        "VI".to_string()
+                    } else {
+                        d_langs.join("/").to_uppercase()
+                    };
+                    return Ok(Some(ConflictMsgI18n {
+                        vi: format!(
+                            "Chuyến đi yêu cầu lái xe giao tiếp ngoại ngữ [{}], nhưng tài xế {} chỉ hỗ trợ [{}]!",
+                            rl.to_uppercase(),
+                            d_name,
+                            drv_langs_label
+                        ),
+                        en: format!(
+                            "Trip requires a [{}]-speaking chauffeur, whereas {} speaks [{}]!",
+                            rl.to_uppercase(),
+                            d_name,
+                            drv_langs_label
+                        ),
+                        ja: format!(
+                            "この運行には［{}］対応ドライバーが必要ですが、{} の対応言語は［{}］です！",
+                            rl.to_uppercase(),
+                            d_name,
+                            drv_langs_label
+                        ),
+                    }));
+                }
+            }
+
+            if let (Some(note), Some(ctx_txt)) = (
+                d_restricted.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+                extra.client_text_context.map(str::trim).filter(|s| !s.is_empty()),
+            ) {
+                if let Some(target_kw) = extract_restricted_target(note) {
+                    if ctx_txt.to_lowercase().contains(&target_kw) {
+                        return Ok(Some(ConflictMsgI18n {
+                            vi: format!(
+                                "Lái xe {} có ghi chú hạn chế phục vụ địa điểm/khách hàng này ({}), vui lòng chọn lái xe khác!",
+                                d_name, note
+                            ),
+                            en: format!(
+                                "Driver {} has a client/site restriction ({}). Please assign another driver!",
+                                d_name, note
+                            ),
+                            ja: format!(
+                                "運転手 {} には訪問先・顧客制限メモ（{}）があります。別の運転手を選択してください！",
+                                d_name, note
+                            ),
+                        }));
+                    }
+                }
+            }
+        }
+    }
+
+    if let Some(pid) = passenger_id {
+        let p_active: Option<bool> =
+            sqlx::query_scalar("SELECT is_active FROM users WHERE id = $1")
+                .bind(pid)
+                .fetch_optional(db)
+                .await?;
+        if p_active == Some(false) {
+            return Ok(Some(ConflictMsgI18n {
+                vi: "Tài khoản khách hàng đang bị tạm khóa, không thể đặt chuyến!".to_string(),
+                en: "Selected customer account is locked and cannot be scheduled!".to_string(),
+                ja: "選択された顧客アカウントはロックされているため配車できません！".to_string(),
+            }));
         }
     }
 
@@ -814,7 +1010,21 @@ pub async fn create_trip(
         windows.push((req.scheduled_start, req.scheduled_end));
     }
 
-    // Validate time-slot conflicts across Vehicle, Driver, AND Customer/Passenger
+    // Validate time-slot conflicts & special rules across Vehicle, Driver, AND Customer/Passenger
+    let client_ctx_combined = format!(
+        "{} {} {} {}",
+        req.title,
+        req.pickup_address,
+        req.dropoff_address,
+        req.guest_company.as_deref().unwrap_or("")
+    );
+    let extra_ctx = AssignmentExtraCtx {
+        is_hold,
+        required_language: req.required_language.as_deref(),
+        required_equipment: req.required_equipment.as_deref(),
+        client_text_context: Some(client_ctx_combined.as_str()),
+    };
+
     let mut verified_windows: Vec<(DateTime<Utc>, DateTime<Utc>)> = Vec::with_capacity(windows.len());
     let mut skipped_conflict_count: usize = 0;
 
@@ -829,6 +1039,7 @@ pub async fn create_trip(
             *win_s,
             *win_e,
             None,
+            extra_ctx,
         )
         .await?
         {
@@ -1002,6 +1213,7 @@ pub struct UpdateTripReq {
     pub passenger_contact_phone: Option<String>,
     pub booking_code: Option<String>,
     pub trip_category: Option<String>,
+    pub is_hold_keep: Option<bool>,
     pub dispatch_color_status: Option<String>,
     pub status: Option<String>,
     pub actual_km: Option<f64>,
@@ -1043,29 +1255,57 @@ pub async fn update_trip(
         String,
         String,
         Option<String>,
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
     ) = sqlx::query_as(
         r#"
         SELECT vehicle_id, driver_id, scheduled_start, scheduled_end,
                pickup_address, primary_passenger_id, passenger_contact_phone, guest_phone,
-               dispatch_color_status, status, guest_name
+               dispatch_color_status, status, guest_name,
+               title, dropoff_address, guest_company, required_language, required_equipment
         FROM dispatch_trips
         WHERE id = $1
         "#,
     )
     .bind(id)
-    .fetch_one(&state.db)
-    .await?;
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("Trip not found".to_string()))?;
+
+    let is_hold = if let Some(h) = req.is_hold_keep {
+        h
+    } else if let Some(ref cs) = req.dispatch_color_status {
+        cs == "HOLD_ORANGE"
+    } else {
+        current.8 == "HOLD_ORANGE"
+    };
 
     let new_vid = if req.clear_vehicle.unwrap_or(false) {
         None
     } else {
         req.vehicle_id.or(current.0)
     };
-    let new_did = if req.clear_driver.unwrap_or(false) {
+    let mut new_did = if req.clear_driver.unwrap_or(false) {
         None
     } else {
         req.driver_id.or(current.1)
     };
+    // Auto-fill fixed_driver_id when assigning a vehicle to a trip that previously had no driver
+    if new_did.is_none() && !req.clear_driver.unwrap_or(false) && !is_hold {
+        if let Some(vid) = new_vid {
+            if current.0 != Some(vid) {
+                new_did = sqlx::query_scalar("SELECT fixed_driver_id FROM vehicles WHERE id = $1")
+                    .bind(vid)
+                    .fetch_optional(&state.db)
+                    .await?
+                    .flatten();
+            }
+        }
+    }
+
     let new_start = req.scheduled_start.unwrap_or(current.2);
     let new_end = req.scheduled_end.unwrap_or(current.3);
     if new_end <= new_start {
@@ -1079,6 +1319,11 @@ pub async fn update_trip(
         .pickup_address
         .clone()
         .unwrap_or_else(|| current.4.clone());
+    let new_dropoff = req
+        .dropoff_address
+        .clone()
+        .unwrap_or_else(|| current.12.clone());
+    let new_title = req.title.clone().unwrap_or_else(|| current.11.clone());
     let new_pid = if req.clear_passenger.unwrap_or(false) {
         None
     } else {
@@ -1088,13 +1333,36 @@ pub async fn update_trip(
         Some(p) => Some(p.clone()),
         None => current.6.clone(),
     };
+    let new_guest_phone = match &req.guest_phone {
+        Some(gp) => Some(gp.clone()),
+        None => current.7.clone(),
+    };
     let new_guest_name = match &req.guest_name {
         Some(g) => Some(g.clone()),
         None => current.10.clone(),
     };
+    let new_guest_company = match &req.guest_company {
+        Some(gc) => Some(gc.clone()),
+        None => current.13.clone(),
+    };
+    let new_req_lang = match &req.required_language {
+        Some(rl) => Some(rl.clone()),
+        None => current.14.clone(),
+    };
+    let new_req_equip = match &req.required_equipment {
+        Some(re) => Some(re.clone()),
+        None => current.15.clone(),
+    };
     let final_status = req.status.clone().unwrap_or_else(|| current.9.clone());
 
     if final_status != "CANCELLED" {
+        let upd_ctx_str = format!(
+            "{} {} {} {}",
+            new_title,
+            new_pickup,
+            new_dropoff,
+            new_guest_company.as_deref().unwrap_or("")
+        );
         if let Some(conflict) = validate_assignment_and_conflicts(
             &state.db,
             new_vid,
@@ -1105,6 +1373,12 @@ pub async fn update_trip(
             new_start,
             new_end,
             Some(id),
+            AssignmentExtraCtx {
+                is_hold,
+                required_language: new_req_lang.as_deref(),
+                required_equipment: new_req_equip.as_deref(),
+                client_text_context: Some(upd_ctx_str.as_str()),
+            },
         )
         .await?
         {
@@ -1121,23 +1395,19 @@ pub async fn update_trip(
             .as_deref()
             .map(|s| !s.trim().is_empty())
             .unwrap_or(false)
-        || current
-            .7
+        || new_guest_phone
             .as_deref()
             .map(|s| !s.trim().is_empty())
             .unwrap_or(false);
 
-    let is_hold = req
-        .dispatch_color_status
-        .as_deref()
-        .map(|s| s == "HOLD_ORANGE")
-        .unwrap_or(false);
-
     let (auto_color, auto_hex) =
         evaluate_dispatch_color(is_hold, new_vid, new_did, &new_pickup, has_contact);
-    let final_color_status = req
-        .dispatch_color_status
-        .unwrap_or_else(|| auto_color.to_string());
+    let final_color_status = if req.is_hold_keep.is_some() {
+        auto_color.to_string()
+    } else {
+        req.dispatch_color_status
+            .unwrap_or_else(|| auto_color.to_string())
+    };
 
     let (upd_p_lat, upd_p_lng) = match (req.pickup_lat, req.pickup_lng) {
         (Some(la), Some(ln)) => (Some(la), Some(ln)),
@@ -1427,6 +1697,20 @@ pub async fn repeat_existing_trip(
         cursor += Duration::days(1);
     }
 
+    let rep_ctx_str = format!(
+        "{} {} {} {}",
+        src.title,
+        src.pickup_address,
+        src.dropoff_address,
+        src.guest_company.as_deref().unwrap_or("")
+    );
+    let rep_extra = AssignmentExtraCtx {
+        is_hold: src.dispatch_color_status == "HOLD_ORANGE",
+        required_language: src.required_language.as_deref(),
+        required_equipment: src.required_equipment.as_deref(),
+        client_text_context: Some(rep_ctx_str.as_str()),
+    };
+
     let mut verified_windows: Vec<(DateTime<Utc>, DateTime<Utc>)> = Vec::new();
     let mut skipped_conflict_count: usize = 0;
 
@@ -1441,6 +1725,7 @@ pub async fn repeat_existing_trip(
             win_s,
             win_e,
             None,
+            rep_extra,
         )
         .await?
         {
@@ -1564,12 +1849,36 @@ pub async fn swap_backup(
         DateTime<Utc>,
         DateTime<Utc>,
         String,
+        String,
+        String,
+        Option<Uuid>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
     ) = sqlx::query_as(
-        "SELECT vehicle_id, driver_id, company_id, scheduled_start, scheduled_end, title FROM dispatch_trips WHERE id = $1",
+        r#"
+        SELECT vehicle_id, driver_id, company_id, scheduled_start, scheduled_end, title,
+               pickup_address, dropoff_address, primary_passenger_id,
+               passenger_contact_phone, guest_phone, guest_company,
+               required_language, required_equipment
+        FROM dispatch_trips
+        WHERE id = $1
+        "#,
     )
     .bind(trip_id)
-    .fetch_one(&state.db)
-    .await?;
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("Trip not found".to_string()))?;
+
+    if trip.0 == Some(req.backup_vehicle_id) {
+        return Err(AppError::bad_request_i18n(
+            "Xe dự phòng (BU) phải khác với xe đang được phân công hiện tại",
+            "Backup vehicle (BU) must be different from the currently assigned vehicle",
+            "予備車両（BU）には現在割り当て中の車両とは別の車両を選択してください",
+        ));
+    }
 
     let backup_drv = if req.backup_driver_id.is_some() {
         req.backup_driver_id
@@ -1582,6 +1891,14 @@ pub async fn swap_backup(
             .or(trip.1)
     };
 
+    let swap_ctx_str = format!(
+        "{} {} {} {}",
+        trip.5,
+        trip.6,
+        trip.7,
+        trip.11.as_deref().unwrap_or("")
+    );
+
     if let Some(conflict) = validate_assignment_and_conflicts(
         &state.db,
         Some(req.backup_vehicle_id),
@@ -1592,6 +1909,12 @@ pub async fn swap_backup(
         trip.3,
         trip.4,
         Some(trip_id),
+        AssignmentExtraCtx {
+            is_hold: false,
+            required_language: trip.12.as_deref(),
+            required_equipment: trip.13.as_deref(),
+            client_text_context: Some(swap_ctx_str.as_str()),
+        },
     )
     .await?
     {
@@ -1609,6 +1932,16 @@ pub async fn swap_backup(
             .await?;
 
     let notify_now = req.notify_customer_now.unwrap_or(true);
+    let has_contact = trip.8.is_some()
+        || trip.9.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false)
+        || trip.10.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false);
+    let (next_color_status, next_color_hex) = evaluate_dispatch_color(
+        false,
+        Some(req.backup_vehicle_id),
+        backup_drv,
+        &trip.6,
+        has_contact,
+    );
 
     sqlx::query(
         r#"
@@ -1622,8 +1955,8 @@ pub async fn swap_backup(
             backup_reason = $3,
             customer_notified = CASE WHEN $4 THEN TRUE ELSE customer_notified END,
             customer_notified_at = CASE WHEN $4 THEN NOW() ELSE customer_notified_at END,
-            dispatch_color_status = 'READY_GREEN',
-            color_tag = '#16A34A'
+            dispatch_color_status = $6,
+            color_tag = $7
         WHERE id = $5
         "#,
     )
@@ -1632,6 +1965,8 @@ pub async fn swap_backup(
     .bind(req.reason.trim())
     .bind(notify_now)
     .bind(trip_id)
+    .bind(next_color_status)
+    .bind(next_color_hex)
     .execute(&state.db)
     .await?;
 
@@ -1775,8 +2110,40 @@ pub async fn create_resource_block(
     auth: AuthUser,
     Json(req): Json<CreateResourceBlockReq>,
 ) -> AppResult<Json<serde_json::Value>> {
+    let btype = req.block_type.trim().to_uppercase();
+    if !matches!(
+        btype.as_str(),
+        "REPAIR" | "REGISTRY" | "CLEAN_REPAINT" | "ENGINE_WARMUP" | "DRIVER_LEAVE" | "CUSTOMER_NOT_USING"
+    ) {
+        return Err(AppError::BadRequest("Invalid resource block_type".to_string()));
+    }
+
+    if req.end_time <= req.start_time {
+        return Err(AppError::bad_request_i18n(
+            "Thời gian kết thúc khóa tài nguyên phải lớn hơn thời gian bắt đầu",
+            "Resource block end time must be after start time",
+            "ブロック終了日時は開始日時より後に設定してください",
+        ));
+    }
+
+    if btype == "DRIVER_LEAVE" {
+        if req.driver_id.is_none() {
+            return Err(AppError::bad_request_i18n(
+                "Vui lòng chọn Lái xe đăng ký nghỉ phép",
+                "Please select a Driver for DRIVER_LEAVE block",
+                "休暇登録する運転手を選択してください",
+            ));
+        }
+    } else if req.vehicle_id.is_none() {
+        return Err(AppError::bad_request_i18n(
+            "Vui lòng chọn Xe áp dụng trạng thái tài nguyên",
+            "Please select a Vehicle for this resource block",
+            "対象車両を選択してください",
+        ));
+    }
+
     // Allow PASSENGER to report `CUSTOMER_NOT_USING` ("Khách tháng báo không dùng xe") directly from Customer App!
-    if auth.role == "PASSENGER" && req.block_type != "CUSTOMER_NOT_USING" {
+    if auth.role == "PASSENGER" && btype != "CUSTOMER_NOT_USING" {
         return Err(AppError::Forbidden(
             "Passengers can only submit CUSTOMER_NOT_USING schedules".to_string(),
         ));
@@ -1791,7 +2158,7 @@ pub async fn create_resource_block(
     )
     .bind(req.vehicle_id)
     .bind(req.driver_id)
-    .bind(&req.block_type)
+    .bind(&btype)
     .bind(req.start_time)
     .bind(req.end_time)
     .bind(req.title.trim())
@@ -1800,13 +2167,60 @@ pub async fn create_resource_block(
     .fetch_one(&state.db)
     .await?;
 
+    // Check if any already-scheduled trips overlap this maintenance/leave block so Dispatcher gets warned to swap BU!
+    let affected_trip_codes: Vec<String> = if matches!(btype.as_str(), "REPAIR" | "REGISTRY" | "CLEAN_REPAINT") {
+        sqlx::query_scalar(
+            r#"
+            SELECT COALESCE(booking_code, trip_code)
+            FROM dispatch_trips
+            WHERE vehicle_id = $1
+              AND status <> 'CANCELLED'
+              AND scheduled_start < $3
+              AND scheduled_end > $2
+            ORDER BY scheduled_start ASC
+            "#,
+        )
+        .bind(req.vehicle_id)
+        .bind(req.start_time)
+        .bind(req.end_time)
+        .fetch_all(&state.db)
+        .await?
+    } else if btype == "DRIVER_LEAVE" {
+        sqlx::query_scalar(
+            r#"
+            SELECT COALESCE(booking_code, trip_code)
+            FROM dispatch_trips
+            WHERE driver_id = $1
+              AND status <> 'CANCELLED'
+              AND scheduled_start < $3
+              AND scheduled_end > $2
+            ORDER BY scheduled_start ASC
+            "#,
+        )
+        .bind(req.driver_id)
+        .bind(req.start_time)
+        .bind(req.end_time)
+        .fetch_all(&state.db)
+        .await?
+    } else {
+        Vec::new()
+    };
+
     state.broadcast(RealtimeEvent::DispatchUpdated(json!({
         "action": "BLOCK_CREATED",
         "block_id": id,
-        "block_type": req.block_type
+        "block_type": btype,
+        "affected_trips_count": affected_trip_codes.len()
     })));
 
-    Ok(Json(json!({ "success": true, "data": { "id": id } })))
+    Ok(Json(json!({
+        "success": true,
+        "data": {
+            "id": id,
+            "affected_trips_count": affected_trip_codes.len(),
+            "affected_trip_codes": affected_trip_codes
+        }
+    })))
 }
 
 pub async fn delete_resource_block(
@@ -1918,6 +2332,9 @@ pub struct RecommendQuery {
     pub min_seats: Option<i32>,
     pub branch: Option<String>,
     pub required_lang: Option<String>,
+    pub required_equipment: Option<String>,
+    pub client_context: Option<String>,
+    pub is_hold: Option<bool>,
     pub exclude_trip_id: Option<Uuid>,
     pub selected_vehicle_id: Option<Uuid>,
     pub selected_driver_id: Option<Uuid>,
@@ -2004,6 +2421,12 @@ pub async fn get_dispatch_recommendations(
         q.start,
         q.end,
         q.exclude_trip_id,
+        AssignmentExtraCtx {
+            is_hold: q.is_hold.unwrap_or(false),
+            required_language: q.required_lang.as_deref(),
+            required_equipment: q.required_equipment.as_deref(),
+            client_text_context: q.client_context.as_deref(),
+        },
     )
     .await
     {
@@ -2082,6 +2505,7 @@ pub async fn get_dispatch_recommendations(
         LEFT JOIN users du ON du.id = v.fixed_driver_id
         LEFT JOIN driver_profiles dp ON dp.user_id = v.fixed_driver_id
         WHERE v.status NOT IN ('MAINTENANCE', 'INACTIVE')
+          AND (v.inspection_expiry IS NULL OR v.inspection_expiry >= ($1 AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
           AND v.seat_capacity >= $4
           AND ($5::text IS NULL OR v.branch_code = $5)
           AND NOT EXISTS (
@@ -2147,8 +2571,14 @@ pub async fn get_dispatch_recommendations(
         INNER JOIN users u ON u.id = dp.user_id
         LEFT JOIN vehicles fv ON fv.fixed_driver_id = u.id
         WHERE u.is_active = TRUE
+          AND dp.license_expiry >= ($1 AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
           AND ($5::text IS NULL OR dp.branch_code = $5)
-          AND ($4 < 10 OR UPPER(dp.license_class) IN ('D', 'D2', 'E'))
+          AND (
+              $4 <= 9
+              OR ($4 <= 30 AND UPPER(dp.license_class) IN ('D', 'D2', 'E'))
+              OR UPPER(dp.license_class) = 'E'
+          )
+          AND ($6::text IS NULL OR $6 = ANY(dp.spoken_languages))
           AND NOT EXISTS (
               SELECT 1 FROM dispatch_trips dt
               WHERE dt.driver_id = u.id
@@ -2277,24 +2707,29 @@ async fn enrich_itinerary_stops_coords(
         return json!([]);
     };
     let mut out = Vec::with_capacity(arr.len());
-    for (idx, item) in arr.iter().enumerate() {
+    for item in arr.iter() {
         let Some(obj) = item.as_object() else {
             continue;
         };
+        let raw_loc = obj
+            .get("location")
+            .and_then(|v| v.as_str())
+            .or_else(|| obj.get("address").and_then(|v| v.as_str()))
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if raw_loc.is_empty() {
+            continue;
+        }
         let mut next_obj = obj.clone();
-        next_obj.insert("seq".to_string(), json!(idx + 1));
+        next_obj.insert("seq".to_string(), json!(out.len() + 1));
         if !next_obj.contains_key("completed") {
             next_obj.insert("completed".to_string(), json!(false));
         }
         let has_coords = next_obj.get("lat").and_then(|v| v.as_f64()).is_some()
             && next_obj.get("lng").and_then(|v| v.as_f64()).is_some();
         if !has_coords {
-            let loc_str = next_obj
-                .get("location")
-                .and_then(|v| v.as_str())
-                .or_else(|| next_obj.get("address").and_then(|v| v.as_str()))
-                .unwrap_or("");
-            if let Some((la, ln)) = resolve_saved_coords(db, loc_str).await {
+            if let Some((la, ln)) = resolve_saved_coords(db, &raw_loc).await {
                 next_obj.insert("lat".to_string(), json!(la));
                 next_obj.insert("lng".to_string(), json!(ln));
             }
@@ -2535,6 +2970,83 @@ pub async fn get_trip_live_tracking(
             "vehicle": vehicle,
             "route_points": route_points,
             "chat_room_id": chat_room_id
+        }
+    })))
+}
+
+const STANDARD_DATASET_SQL: &str =
+    include_str!("../../migrations/013_clean_standard_dispatch_dataset.sql");
+
+/// Purges corrupted/overlapping/synthetic records and seeds the verified conflict-free
+/// Standard Dispatch & Master Test Dataset (+07:00 ICT) while preserving Web Admin sessions.
+pub async fn reset_standard_dispatch_dataset(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> AppResult<Json<serde_json::Value>> {
+    if auth.role != "SUPER_ADMIN" && auth.role != "DISPATCHER" {
+        return Err(AppError::Forbidden(
+            "Only SUPER_ADMIN or DISPATCHER can reset the standard dispatch test dataset".to_string(),
+        ));
+    }
+
+    use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+    use std::str::FromStr;
+
+    if let Ok(direct_opts) = PgConnectOptions::from_str(&state.config.database_url_unpooled) {
+        if let Ok(direct_pool) = PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with(direct_opts)
+            .await
+        {
+            sqlx::raw_sql(STANDARD_DATASET_SQL)
+                .execute(&direct_pool)
+                .await?;
+            let _ = sqlx::query(
+                "INSERT INTO _vndrivez_migrations (filename) VALUES ('013_clean_standard_dispatch_dataset.sql') ON CONFLICT DO NOTHING",
+            )
+            .execute(&direct_pool)
+            .await;
+            direct_pool.close().await;
+        } else {
+            sqlx::raw_sql(STANDARD_DATASET_SQL)
+                .execute(&state.db)
+                .await?;
+        }
+    } else {
+        sqlx::raw_sql(STANDARD_DATASET_SQL)
+            .execute(&state.db)
+            .await?;
+    }
+
+    let trips_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dispatch_trips")
+        .fetch_one(&state.db)
+        .await?;
+    let blocks_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM resource_blocks")
+        .fetch_one(&state.db)
+        .await?;
+    let vehicles_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM vehicles")
+        .fetch_one(&state.db)
+        .await?;
+    let drivers_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM driver_profiles")
+        .fetch_one(&state.db)
+        .await?;
+    let customers_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM passenger_profiles")
+        .fetch_one(&state.db)
+        .await?;
+
+    state.broadcast(RealtimeEvent::DispatchUpdated(json!({
+        "action": "STANDARD_DATASET_RESET",
+        "trips_count": trips_count
+    })));
+
+    Ok(Json(json!({
+        "success": true,
+        "data": {
+            "trips_count": trips_count,
+            "blocks_count": blocks_count,
+            "vehicles_count": vehicles_count,
+            "drivers_count": drivers_count,
+            "customers_count": customers_count
         }
     })))
 }

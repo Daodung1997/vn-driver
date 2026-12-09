@@ -19,3 +19,5 @@ build/
 *.aab
 .DS_Store
 .neon
+.vercel
+**/.vercel

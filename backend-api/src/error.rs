@@ -43,6 +43,16 @@ impl AppError {
             ja: ja.into(),
         }
     }
+
+    pub fn forbidden_i18n(vi: impl Into<String>, en: impl Into<String>, ja: impl Into<String>) -> Self {
+        Self::Localized {
+            status: StatusCode::FORBIDDEN,
+            code: "WEB_PORTAL_FORBIDDEN",
+            vi: vi.into(),
+            en: en.into(),
+            ja: ja.into(),
+        }
+    }
 }
 
 impl From<sqlx::Error> for AppError {

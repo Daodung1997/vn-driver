@@ -186,10 +186,10 @@
       </button>
     </form>
 
-    <!-- Quick 1-Click Demo Role Switcher -->
+    <!-- Quick 1-Click Demo Role Switcher (Web Management Accounts Only) -->
     <div class="mt-6 pt-5 border-t border-slate-200">
       <div class="text-xs font-semibold text-slate-500 mb-2.5">{{ t('demoAccounts') }}</div>
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <button
           v-for="acc in demoAccounts"
           :key="acc.email"
@@ -205,6 +205,16 @@
           <div class="text-xs font-bold text-slate-800 mt-1">{{ t(acc.labelKey) }}</div>
           <div class="text-[10px] text-slate-400 truncate">{{ acc.email }}</div>
         </button>
+      </div>
+      <div class="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 leading-relaxed">
+        📱
+        {{
+          locale === 'ja'
+            ? '運転手・顧客アカウントはモバイルアプリ（VnDriveZ Driver / VnDriveZ Customer）専用です（Web管理画面へのログイン権限はありません）。'
+            : locale === 'en'
+            ? 'Driver & Customer accounts sign in exclusively via the VnDriveZ Driver / VnDriveZ Customer Mobile Apps (no Web Console access).'
+            : 'Tài khoản Lái xe & Khách hàng chỉ có quyền đăng nhập trên ứng dụng di động VnDriveZ Driver / VnDriveZ Customer (không đăng nhập trên Web Quản lý).'
+        }}
       </div>
     </div>
   </div>
@@ -239,8 +249,7 @@ const errorMsg = ref('')
 const demoAccounts = [
   { role: 'DISPATCHER', labelKey: 'demoDispatcher', email: 'dispatcher@vndrivez.com' },
   { role: 'SUPER_ADMIN', labelKey: 'demoSuperAdmin', email: 'admin@vndrivez.com' },
-  { role: 'GA_MANAGER', labelKey: 'demoGaManager', email: 'ga-manager@canon-vn.com' },
-  { role: 'EXECUTIVE', labelKey: 'demoExecutive', email: 'tanaka@canon-vn.com' }
+  { role: 'COMPANY_ADMIN', labelKey: 'demoGaManager', email: 'ga-manager@canon-vn.com' }
 ]
 
 const quickFill = (email: string) => {
@@ -259,7 +268,8 @@ const submitLogin = async () => {
       body: JSON.stringify({
         identifier: identifier.value,
         password: password.value,
-        device_info: 'Nuxt3-Web-Console'
+        device_info: 'Nuxt3-Web-Console',
+        client_portal: 'WEB_ADMIN'
       })
     })
     setSession(res.data)

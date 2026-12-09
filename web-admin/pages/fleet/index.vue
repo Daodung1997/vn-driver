@@ -9,31 +9,52 @@
           <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">{{ t('fleetLiveGpsBadge') }}</span>
         </div>
 
-        <div class="relative">
-          <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            v-model="fleetSearch"
-            :placeholder="t('fleetSearchPh')"
-            class="ui-input pl-8 h-9"
-          />
-        </div>
+        <div class="p-3 rounded-xl bg-gradient-to-b from-slate-50/95 to-blue-50/25 border border-slate-200/85 space-y-2.5">
+          <div>
+            <label class="ui-filter-label">
+              <Search class="w-3 h-3 text-blue-600" />
+              <span>{{ locale === 'ja' ? '車両番号・運転手検索' : locale === 'en' ? 'Search Plate / Chauffeur' : 'Tìm kiếm biển số / tài xế' }}</span>
+            </label>
+            <div class="relative">
+              <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                v-model="fleetSearch"
+                :placeholder="t('fleetSearchPh')"
+                :class="['ui-filter-input pl-8 pr-7', fleetSearch.trim() ? 'ui-filter-input-active' : '']"
+              />
+              <button
+                v-if="fleetSearch"
+                type="button"
+                @click="fleetSearch = ''"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 hover:text-rose-600 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
 
-        <!-- Quick Status Filter Chips -->
-        <div class="flex flex-wrap gap-1">
-          <button
-            v-for="sf in statusFilters"
-            :key="sf.id"
-            type="button"
-            @click="statusFilter = sf.id"
-            :class="[
-              'px-2 py-1 rounded-lg text-[10px] font-bold transition border',
-              statusFilter === sf.id
-                ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/80'
-            ]"
-          >
-            {{ sf.label }}
-          </button>
+          <!-- Quick Status Filter Chips -->
+          <div>
+            <label class="ui-filter-label">
+              {{ locale === 'ja' ? '稼働ステータス絞り込み' : locale === 'en' ? 'Operating Status Filter' : 'Trạng thái vận hành' }}
+            </label>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="sf in statusFilters"
+                :key="sf.id"
+                type="button"
+                @click="statusFilter = sf.id"
+                :class="[
+                  'px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition border',
+                  statusFilter === sf.id
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                    : 'bg-white hover:bg-blue-50 text-slate-600 border-slate-200/90'
+                ]"
+              >
+                {{ sf.label }}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -213,30 +234,37 @@
             </NuxtLink>
 
             <button
+              type="button"
+              :disabled="togglingParked"
               @click="toggleParked(activeVehicle)"
               :class="[
-                'px-3 py-2 rounded-xl text-xs font-bold transition shadow-2xs',
+                'min-w-[136px] px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 transition shadow-2xs',
                 activeVehicle.parked_watch_enabled
                   ? 'bg-amber-500 text-white hover:bg-amber-600'
                   : 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100'
               ]"
             >
-              {{ activeVehicle.parked_watch_enabled ? t('parkedWatchOff') : '🔒 ' + t('parkedWatch') }}
+              <Loader2 v-if="togglingParked" class="w-3.5 h-3.5 animate-spin" />
+              <span v-else>{{ activeVehicle.parked_watch_enabled ? '🔓' : '🔒' }}</span>
+              <span>{{ activeVehicle.parked_watch_enabled ? t('parkedWatchOff') : t('parkedWatch') }}</span>
             </button>
 
             <button
               type="button"
+              :disabled="simulatingGps"
               @click="stepAlongRoad(activeVehicle)"
-              class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition"
+              class="min-w-[128px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
             >
-              📡 {{ t('simulateGps') }}
+              <Loader2 v-if="simulatingGps" class="w-3.5 h-3.5 animate-spin" />
+              <span v-else>📡</span>
+              <span>{{ t('simulateGps') }}</span>
             </button>
 
             <button
               type="button"
               @click="toggleAutoDrive"
               :class="[
-                'px-3 py-2 rounded-xl text-xs font-bold shadow-2xs transition inline-flex items-center gap-1.5',
+                'min-w-[132px] px-3 py-2 rounded-xl text-xs font-bold shadow-2xs transition inline-flex items-center justify-center gap-1.5',
                 autoDriving
                   ? 'bg-rose-600 hover:bg-rose-700 text-white'
                   : 'bg-indigo-600 hover:bg-indigo-700 text-white'
@@ -249,10 +277,13 @@
             <button
               v-if="roadGuidance.hasActiveDestination"
               type="button"
+              :disabled="simulatingOffRoute"
               @click="simulateOffRouteTurn(activeVehicle)"
-              class="px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-300 text-xs font-bold shadow-2xs transition"
+              class="min-w-[124px] px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 disabled:opacity-60 text-orange-700 border border-orange-300 text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
             >
-              ↪ {{ t('testOffRouteBtn') }}
+              <Loader2 v-if="simulatingOffRoute" class="w-3.5 h-3.5 animate-spin" />
+              <span v-else>↪</span>
+              <span>{{ t('testOffRouteBtn') }}</span>
             </button>
           </div>
         </div>
@@ -446,7 +477,7 @@
 </template>
 
 <script setup lang="ts">
-import { Search, CalendarClock, LocateFixed, Tag, Route, Navigation } from 'lucide-vue-next'
+import { Search, CalendarClock, LocateFixed, Tag, Route, Navigation, Loader2 } from 'lucide-vue-next'
 
 const { t, te, locale, apiFetch, lastEvent } = useAppState()
 const route = useRoute()
@@ -462,6 +493,9 @@ const visibleLimit = ref(30)
 const showAllPlates = ref(false)
 const currentZoom = ref(12)
 const autoDriving = ref(false)
+const togglingParked = ref(false)
+const simulatingGps = ref(false)
+const simulatingOffRoute = ref(false)
 let autoDriveTimer: ReturnType<typeof setInterval> | null = null
 
 const roadHazards = ref<any[]>([])
@@ -1317,16 +1351,22 @@ const selectVehicle = async (v: any, flyMap = true, keepDemoTarget = false, pres
 }
 
 const toggleParked = async (v: any) => {
-  stopAutoDrive()
-  const next = !v.parked_watch_enabled
-  await apiFetch(`/fleet/vehicles/${v.id}/parked-watch`, {
-    method: 'POST',
-    body: JSON.stringify({ enabled: next })
-  })
-  toast.info(
-    next ? t('toastParkedOn', { plate: v.plate_number }) : t('toastParkedOff', { plate: v.plate_number })
-  )
-  await loadFleet()
+  if (togglingParked.value) return
+  togglingParked.value = true
+  try {
+    stopAutoDrive()
+    const next = !v.parked_watch_enabled
+    await apiFetch(`/fleet/vehicles/${v.id}/parked-watch`, {
+      method: 'POST',
+      body: JSON.stringify({ enabled: next })
+    })
+    toast.info(
+      next ? t('toastParkedOn', { plate: v.plate_number }) : t('toastParkedOff', { plate: v.plate_number })
+    )
+    await loadFleet()
+  } finally {
+    togglingParked.value = false
+  }
 }
 
 const completeSequentialStop = async (seq: number) => {
@@ -1340,30 +1380,35 @@ const completeSequentialStop = async (seq: number) => {
 }
 
 const simulateOffRouteTurn = async (v: any) => {
-  if (!v?.last_lat || !v?.last_lng) return
-  stopAutoDrive()
-  const turnRad = (((v.last_heading || 45) + 82) % 360) * (Math.PI / 180)
-  let candLat = v.last_lat + Math.cos(turnRad) * 0.0023
-  let candLng = v.last_lng + Math.sin(turnRad) * 0.0023
+  if (!v?.last_lat || !v?.last_lng || simulatingOffRoute.value) return
+  simulatingOffRoute.value = true
   try {
-    const snapRes = await fetch(`https://router.project-osrm.org/nearest/v1/driving/${candLng.toFixed(6)},${candLat.toFixed(6)}?number=1`)
-    if (snapRes.ok) {
-      const sj = await snapRes.json()
-      const loc = sj?.waypoints?.[0]?.location
-      if (Array.isArray(loc) && haversineMeters(v.last_lat, v.last_lng, loc[1], loc[0]) > 105) {
-        candLat = loc[1]
-        candLng = loc[0]
+    stopAutoDrive()
+    const turnRad = (((v.last_heading || 45) + 82) % 360) * (Math.PI / 180)
+    let candLat = v.last_lat + Math.cos(turnRad) * 0.0023
+    let candLng = v.last_lng + Math.sin(turnRad) * 0.0023
+    try {
+      const snapRes = await fetch(`https://router.project-osrm.org/nearest/v1/driving/${candLng.toFixed(6)},${candLat.toFixed(6)}?number=1`)
+      if (snapRes.ok) {
+        const sj = await snapRes.json()
+        const loc = sj?.waypoints?.[0]?.location
+        if (Array.isArray(loc) && haversineMeters(v.last_lat, v.last_lng, loc[1], loc[0]) > 105) {
+          candLat = loc[1]
+          candLng = loc[0]
+        }
       }
-    }
-  } catch {}
-  const hdg = computeBearingDeg(v.last_lat, v.last_lng, candLat, candLng)
-  await apiFetch('/fleet/telemetry', {
-    method: 'POST',
-    body: JSON.stringify({ vehicle_id: v.id, lat: candLat, lng: candLng, speed_kmh: 38, heading: hdg })
-  })
-  await loadFleet()
-  const updated = vehicles.value.find(x => x.id === v.id)
-  if (updated) await selectVehicle(updated, false, true, true)
+    } catch {}
+    const hdg = computeBearingDeg(v.last_lat, v.last_lng, candLat, candLng)
+    await apiFetch('/fleet/telemetry', {
+      method: 'POST',
+      body: JSON.stringify({ vehicle_id: v.id, lat: candLat, lng: candLng, speed_kmh: 38, heading: hdg })
+    })
+    await loadFleet()
+    const updated = vehicles.value.find(x => x.id === v.id)
+    if (updated) await selectVehicle(updated, false, true, true)
+  } finally {
+    simulatingOffRoute.value = false
+  }
 }
 
 const stepBackOntoPrescribedRoute = async (v: any) => {
@@ -1390,6 +1435,9 @@ const adoptCurrentAlternateRoad = async (v: any) => {
 
 // Moves the vehicle strictly ALONG the prescribed OSRM road vertices (never cutting off-road!)
 const stepAlongRoad = async (v: any, silentToast = false) => {
+  if (simulatingGps.value && !silentToast) return
+  if (!silentToast) simulatingGps.value = true
+  try {
   if (roadGuidance.isOffRoute && roadGuidance.returnToRouteCoords.length >= 2) {
     await stepBackOntoPrescribedRoute(v)
     return
@@ -1462,6 +1510,9 @@ const stepAlongRoad = async (v: any, silentToast = false) => {
   if (activeVehicle.value?.id === v.id) {
     const updated = vehicles.value.find(x => x.id === v.id)
     if (updated) await selectVehicle(updated, false, true, false)
+  }
+  } finally {
+    if (!silentToast) simulatingGps.value = false
   }
 }
 

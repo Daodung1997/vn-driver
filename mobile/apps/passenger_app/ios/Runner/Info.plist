@@ -8,6 +8,23 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>VnDriveZ Customer</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>VnDriveZ Customer cần quyền Vị trí GPS để chọn điểm đón chính xác, theo dõi xe thời gian thực và chia sẻ ghim vị trí trong phòng Chat.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>VnDriveZ Customer sử dụng vị trí để cập nhật khoảng cách xe đến điểm đón và gửi thông báo khi tài xế sắp tới.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Đăng nhập nhanh và bảo mật vào ứng dụng VnDriveZ Customer bằng Face ID.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Chụp ảnh đại diện hoặc gửi hình ảnh vị trí điểm đón cho Tài xế và Điều phối viên.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Chọn ảnh đại diện hoặc đính kèm hình ảnh từ thư viện ảnh lên hệ thống VnDriveZ.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

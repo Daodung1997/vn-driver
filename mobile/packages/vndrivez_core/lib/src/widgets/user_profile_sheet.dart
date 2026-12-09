@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../i18n/app_i18n.dart';
 import '../services/api_client.dart';
@@ -151,6 +152,7 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
   final _phoneNoteCtrl = TextEditingController();
 
   Map<String, dynamic> _profile = <String, dynamic>{};
+  List<Map<String, dynamic>> _appVersions = const [];
   String _avatarUrl = '';
   String _originalPhone = '';
   bool _loadingProfile = true;
@@ -186,9 +188,14 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
   Future<void> _refreshLatestProfile() async {
     try {
       final fresh = await widget.api.fetchMyProfile();
+      final role = (fresh['role'] ?? _profile['role'] ?? '').toString();
+      final target = role == 'DRIVER' ? 'DRIVER' : 'CUSTOMER';
+      final versions =
+          await widget.api.fetchLatestAppVersions(appTarget: target);
       if (!mounted) return;
       setState(() {
         _applyProfileMap(fresh);
+        _appVersions = versions;
         _loadingProfile = false;
       });
     } catch (_) {
@@ -806,6 +813,174 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
                         );
                       }),
                     ],
+                  ],
+                ),
+              ),
+            ],
+
+            if (_appVersions.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFDBEAFE)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.install_mobile_rounded,
+                          size: 16,
+                          color: widget.accentColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            i18n.tr(
+                              'Phiên bản Cài đặt iOS & Android (PROD / DEV)',
+                              'iOS & Android App Builds (PROD / DEV)',
+                              'iOS & Android アプリ版 (PROD / DEV)',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ..._appVersions.map((ver) {
+                      final pf = (ver['platform'] ?? 'IOS').toString();
+                      final env = (ver['env_status'] ?? 'DEV').toString();
+                      final vName = (ver['version_name'] ?? '1.0.0').toString();
+                      final bNum = (ver['build_number'] ?? 1).toString();
+                      final rawUrl = (ver['download_url'] ?? '').toString();
+                      final resolvedUrl = rawUrl.startsWith('/')
+                          ? widget.api.resolveMediaUrl(rawUrl)
+                          : rawUrl;
+                      final isProd = env == 'PRODUCTION';
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isProd
+                                  ? const Color(0xFFA7F3D0)
+                                  : const Color(0xFFFDE68A),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Text(
+                                pf == 'IOS' ? '🍎 iOS' : '🤖 Android',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isProd
+                                      ? const Color(0xFFD1FAE5)
+                                      : const Color(0xFFFEF3C7),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  env,
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: isProd
+                                        ? const Color(0xFF065F46)
+                                        : const Color(0xFF92400E),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  'v$vName (#$bNum)',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF334155),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (resolvedUrl.isNotEmpty)
+                                InkWell(
+                                  onTap: () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: resolvedUrl),
+                                    );
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          i18n.tr(
+                                            'Đã chép link tải $pf ($env): $resolvedUrl',
+                                            'Copied $pf ($env) link: $resolvedUrl',
+                                            '$pf ($env) のリンクをコピーしました',
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: widget.accentColor
+                                          .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.copy_rounded,
+                                          size: 12.5,
+                                          color: widget.accentColor,
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          'Link',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: widget.accentColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
                   ],
                 ),
               ),

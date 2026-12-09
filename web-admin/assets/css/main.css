@@ -33,15 +33,49 @@
   }
 
   .ui-btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 active:scale-[0.99] text-white text-xs font-bold shadow-sm shadow-blue-600/20 disabled:opacity-50 disabled:pointer-events-none transition-all;
+    @apply inline-flex items-center justify-center gap-1.5 min-w-[118px] h-10 px-4 rounded-xl bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 active:scale-[0.99] text-white text-xs font-bold shadow-sm shadow-blue-600/20 disabled:opacity-60 disabled:cursor-not-allowed disabled:pointer-events-none transition-all;
   }
 
   .ui-btn-secondary {
-    @apply inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl border border-slate-200/95 bg-white hover:bg-slate-50 hover:border-slate-300 active:scale-[0.99] text-slate-700 text-xs font-semibold shadow-2xs transition-all;
+    @apply inline-flex items-center justify-center gap-1.5 min-w-[108px] h-10 px-4 rounded-xl border border-slate-200/95 bg-white hover:bg-slate-50 hover:border-slate-300 active:scale-[0.99] text-slate-700 text-xs font-semibold shadow-2xs disabled:opacity-60 disabled:cursor-not-allowed disabled:pointer-events-none transition-all;
   }
 
   .ui-btn-danger {
-    @apply inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-bold transition-all;
+    @apply inline-flex items-center justify-center gap-1.5 min-w-[108px] h-10 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white text-xs font-bold disabled:opacity-60 disabled:cursor-not-allowed disabled:pointer-events-none transition-all;
+  }
+
+  /* Spacious, easy-to-click compact table action buttons with icons */
+  .ui-btn-table-view {
+    @apply inline-flex items-center justify-center gap-1.5 min-w-[92px] h-8 px-3 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200/80 font-semibold text-xs disabled:opacity-60 disabled:pointer-events-none transition-all;
+  }
+
+  .ui-btn-table-edit {
+    @apply inline-flex items-center justify-center gap-1.5 min-w-[98px] h-8 px-3 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/75 font-semibold text-xs disabled:opacity-60 disabled:pointer-events-none transition-all;
+  }
+
+  .ui-btn-table-delete {
+    @apply inline-flex items-center justify-center gap-1.5 min-w-[86px] h-8 px-3 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/75 font-semibold text-xs disabled:opacity-60 disabled:pointer-events-none transition-all;
+  }
+
+  /* Unified Labeled Filter & Search System (36px pixel-aligned height across inputs & selects) */
+  .ui-filter-panel {
+    @apply px-5 py-4 bg-gradient-to-b from-slate-50/95 via-slate-50/75 to-blue-50/30 border-b border-slate-200/90 space-y-3;
+  }
+
+  .ui-filter-label {
+    @apply flex items-center gap-1.5 text-[11px] font-bold text-slate-600 tracking-tight mb-1.5 select-none;
+  }
+
+  .ui-filter-input {
+    @apply w-full h-9 px-3 rounded-xl border border-slate-200/95 bg-white text-xs font-medium text-slate-900 placeholder-slate-400 shadow-2xs outline-none transition-all duration-150 hover:border-blue-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-500/12;
+  }
+
+  .ui-filter-input-active {
+    @apply border-blue-400 bg-blue-50/20 ring-2 ring-blue-500/10;
+  }
+
+  .ui-filter-select {
+    @apply w-full h-9 px-3 rounded-xl border border-slate-200/95 bg-white text-xs font-semibold text-slate-800 shadow-2xs outline-none transition-all duration-150 hover:border-blue-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-500/12 cursor-pointer;
   }
 }
 

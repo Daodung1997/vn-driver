@@ -42,11 +42,20 @@ class VnDriveZApiClient {
     } else if (kIsWeb) {
       final host = Uri.base.host.isNotEmpty ? Uri.base.host : '127.0.0.1';
       final scheme = Uri.base.scheme == 'https' ? 'https' : 'http';
-      _applyServerOrigin('$scheme://$host:8088');
+      final isLocalOrLan = host == 'localhost' ||
+          host == '127.0.0.1' ||
+          host.startsWith('192.168.') ||
+          host.startsWith('10.') ||
+          host.startsWith('172.');
+      if (isLocalOrLan) {
+        _applyServerOrigin('$scheme://$host:8088');
+      } else {
+        _applyServerOrigin('https://vndrivez-api.onrender.com');
+      }
     } else {
-      // Default LAN IP of development host so real Android/iOS phones on same Wi-Fi connect immediately;
-      // can also be switched in 1 tap on the Login Screen (10.0.2.2 for Emulator, 127.0.0.1 for ADB, or Cloud domain).
-      _applyServerOrigin('http://192.168.100.52:8088');
+      // Default to live Cloud Production (Render + Neon) for standalone iOS IPA / Android APK builds,
+      // while allowing 1-tap switch to Wi-Fi LAN (192.168.100.52:8088) on the Login screen.
+      _applyServerOrigin('https://vndrivez-api.onrender.com');
     }
 
     dio.interceptors.add(
@@ -504,6 +513,31 @@ class VnDriveZApiClient {
       }
     } catch (_) {}
     return null;
+  }
+
+  /// Fetches active `DEV` and `PRODUCTION` releases for iOS & Android (`DRIVER` / `CUSTOMER`).
+  Future<List<Map<String, dynamic>>> fetchLatestAppVersions({
+    String? appTarget,
+    String? platform,
+  }) async {
+    try {
+      final qp = <String, dynamic>{};
+      if (appTarget != null && appTarget.isNotEmpty) {
+        qp['app_target'] = appTarget;
+      }
+      if (platform != null && platform.isNotEmpty) {
+        qp['platform'] = platform;
+      }
+      final res = await dio.get('/app-versions/latest', queryParameters: qp);
+      final raw = res.data['data'];
+      if (raw is List) {
+        return raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
   }
 
   Future<void> _saveSession(Map<String, dynamic> data) async {

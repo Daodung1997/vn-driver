@@ -47,7 +47,8 @@ export const useNeonAuth = () => {
       method: 'POST',
       body: JSON.stringify({
         neon_jwt: neonJwt,
-        device_info: 'Nuxt3-Neon-Managed-Better-Auth'
+        device_info: 'Nuxt3-Neon-Managed-Better-Auth',
+        client_portal: 'WEB_ADMIN'
       })
     })
     setSession(res.data)

@@ -1,10 +1,21 @@
 {
-  "buildCommand": "npm run generate",
+  "buildCommand": "NITRO_PRESET=static npm run generate",
   "outputDirectory": ".output/public",
   "framework": "nuxtjs",
+  "headers": [
+    {
+      "source": "/_nuxt/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!_nuxt/).*)",
       "destination": "/index.html"
     }
   ]

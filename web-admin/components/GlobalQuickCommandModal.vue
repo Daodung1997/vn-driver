@@ -277,6 +277,11 @@ const quickShortcuts = computed(() => [
     to: '/chat',
     title: locale.value === 'ja' ? '💬 3言語自動翻訳チャット' : locale.value === 'en' ? '💬 3-Language Auto-Translated Chat' : '💬 Tin nhắn Chat dịch tự động',
     sub: locale.value === 'ja' ? '日⇄英⇄越 リアルタイム運行連絡' : locale.value === 'en' ? 'VI ⇄ EN ⇄ JA per-trip messaging' : 'Liên lạc theo chuyến Việt ⇄ Anh ⇄ Nhật'
+  },
+  {
+    to: '/masters/app-versions',
+    title: locale.value === 'ja' ? '📱 アプリ版管理 (Android & iOS)' : locale.value === 'en' ? '📱 Mobile App Versions (Android & iOS)' : '📱 Quản lý & Tải nhanh App (Android / iOS)',
+    sub: locale.value === 'ja' ? 'DEV / PRODUCTION ビルド配布・QRコード' : locale.value === 'en' ? 'DEV & PRODUCTION release links & QR download' : 'Quản lý bản DEV & PRODUCTION kèm link tải 1 chạm'
   }
 ])
 

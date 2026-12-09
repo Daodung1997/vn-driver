@@ -16,7 +16,7 @@ use crate::{
     state::AppState,
 };
 
-const MAX_UPLOAD_BYTES: usize = 25 * 1024 * 1024; // 25 MB
+const MAX_UPLOAD_BYTES: usize = 120 * 1024 * 1024; // 120 MB (supports Android .apk & iOS .ipa builds)
 
 #[derive(sqlx::FromRow, Serialize, Clone)]
 pub struct MediaAssetRow {
@@ -89,6 +89,8 @@ fn infer_content_type(filename: &str, provided: Option<&str>) -> String {
         "txt" => "text/plain; charset=utf-8",
         "json" => "application/json",
         "zip" => "application/zip",
+        "apk" => "application/vnd.android.package-archive",
+        "aab" | "ipa" => "application/octet-stream",
         _ => "application/octet-stream",
     }
     .to_string()
@@ -127,16 +129,16 @@ pub async fn upload_to_s3(
                 }
                 let bytes = field.bytes().await.map_err(|e| {
                     AppError::bad_request_i18n(
-                        format!("Không thể đọc tệp tải lên (tối đa 25MB): {}", e),
-                        format!("Failed to read uploaded file (max 25MB): {}", e),
-                        format!("アップロードファイルの読み取りに失敗しました（最大25MB）: {}", e),
+                        format!("Không thể đọc tệp tải lên (tối đa 120MB): {}", e),
+                        format!("Failed to read uploaded file (max 120MB): {}", e),
+                        format!("アップロードファイルの読み取りに失敗しました（最大120MB）: {}", e),
                     )
                 })?;
                 if bytes.len() > MAX_UPLOAD_BYTES {
                     return Err(AppError::bad_request_i18n(
-                        "Dung lượng tệp vượt quá giới hạn 25MB!",
-                        "File size exceeds the 25MB maximum limit!",
-                        "ファイルサイズが上限（25MB）を超えています！",
+                        "Dung lượng tệp vượt quá giới hạn 120MB!",
+                        "File size exceeds the 120MB maximum limit!",
+                        "ファイルサイズが上限（120MB）を超えています！",
                     ));
                 }
                 file_bytes = Some(bytes.to_vec());
@@ -193,6 +195,7 @@ pub async fn upload_to_s3(
         "CHAT_ATTACHMENT" => "chat",
         "ATTENDANCE_SELFIE" => "attendance",
         "EXPENSE_RECEIPT" => "expenses",
+        "APP_RELEASE" => "app-releases",
         c if c.starts_with("MASTER_") => "masters",
         _ => entity_type.as_deref().unwrap_or("general"),
     };

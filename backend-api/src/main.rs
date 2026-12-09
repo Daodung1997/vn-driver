@@ -90,6 +90,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let health_branch = config.neon_branch.clone();
     let health_branch_id = config.neon_branch_id.clone();
     let health_neon_auth = config.neon_auth_base_url.is_some();
+    let health_s3_provider = if config.s3_endpoint.contains("neon.tech") || std::env::var("AWS_ENDPOINT_URL_S3").is_ok() {
+        "neon-object-storage"
+    } else {
+        "s3-compatible"
+    };
+    let health_s3_bucket = config.s3_bucket.clone();
 
     let api_v1 = Router::new()
         // Health
@@ -98,6 +104,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             get(move || {
                 let branch = health_branch.clone();
                 let branch_id = health_branch_id.clone();
+                let s3_bucket = health_s3_bucket.clone();
                 async move {
                     Json(json!({
                         "success": true,
@@ -107,6 +114,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "neon_branch": branch,
                         "neon_branch_id": branch_id,
                         "neon_auth_enabled": health_neon_auth,
+                        "object_storage": health_s3_provider,
+                        "s3_bucket": s3_bucket,
                         "locales": ["vi", "en", "ja"]
                     }))
                 }
@@ -133,7 +142,35 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Dashboard Overview & Global Quick Search (Ctrl+K)
         .route("/dashboard/summary", get(handlers::masters::dashboard_summary))
         .route("/search/quick", get(handlers::masters::quick_global_search))
+        .route("/app-versions/latest", get(handlers::masters::get_latest_app_versions))
+        .route("/app-versions/:id/public", get(handlers::masters::get_public_app_version))
+        .route(
+            "/app-versions/:id/ios-webclip.mobileconfig",
+            get(handlers::masters::download_ios_webclip_profile),
+        )
+        .route(
+            "/app-versions/:id/ios-manifest.plist",
+            get(handlers::masters::download_ios_ota_manifest),
+        )
         // Master Management (Full separated List + Filter + Detail + Create + Edit + Delete)
+        .route(
+            "/masters/app-versions",
+            get(handlers::masters::list_app_versions).post(handlers::masters::create_app_version),
+        )
+        .route(
+            "/masters/app-versions/:id",
+            get(handlers::masters::get_app_version)
+                .put(handlers::masters::update_app_version)
+                .delete(handlers::masters::delete_app_version),
+        )
+        .route(
+            "/masters/app-versions/:id/status",
+            patch(handlers::masters::switch_app_version_status),
+        )
+        .route(
+            "/masters/app-versions/:id/download",
+            post(handlers::masters::track_app_version_download),
+        )
         .route(
             "/masters/users",
             get(handlers::masters::list_users).post(handlers::masters::create_user),
@@ -250,6 +287,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/dispatch/shared-slots",
             get(handlers::dispatch::get_shared_vehicle_slots),
         )
+        .route(
+            "/dispatch/reset-standard-dataset",
+            post(handlers::dispatch::reset_standard_dispatch_dataset),
+        )
         // Live Fleet Map, Daily Km Reconciliation, Parked Watch, Alerts & Attendance
         .route("/fleet/live", get(handlers::fleet::get_live_fleet))
         .route("/fleet/telemetry", post(handlers::fleet::ingest_telemetry))
@@ -345,11 +386,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/chat/rooms/:id/messages",
             get(handlers::chat::list_messages).post(handlers::chat::send_message),
         )
-        // Enterprise S3 Object Storage (Images, Avatars, Vehicles, Contracts & Chat Files)
+        // Enterprise S3 Object Storage (Images, Avatars, Vehicles, Contracts, APK/IPA Releases & Chat Files)
         .route(
             "/storage/upload",
             post(handlers::storage::upload_to_s3)
-                .layer(DefaultBodyLimit::max(26 * 1024 * 1024)),
+                .layer(DefaultBodyLimit::max(125 * 1024 * 1024)),
         )
         .route("/storage/files/*s3_key", get(handlers::storage::stream_from_s3))
         .route("/storage/assets", get(handlers::storage::list_s3_assets))

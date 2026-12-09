@@ -40,8 +40,14 @@
 
             <div class="min-w-0 flex-1 space-y-1.5">
               <div class="flex flex-wrap items-center gap-2">
-                <label class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] cursor-pointer inline-flex items-center gap-1.5 transition">
-                  <Upload class="w-3.5 h-3.5" />
+                <label
+                  :class="[
+                    'min-w-[132px] px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] cursor-pointer inline-flex items-center justify-center gap-1.5 transition',
+                    uploadingPrimary ? 'opacity-60 pointer-events-none' : ''
+                  ]"
+                >
+                  <Loader2 v-if="uploadingPrimary" class="w-3.5 h-3.5 animate-spin" />
+                  <Upload v-else class="w-3.5 h-3.5" />
                   <span>{{ uploadingPrimary ? uploadingLabel : chooseImageBtnLabel }}</span>
                   <input
                     type="file"
@@ -55,9 +61,10 @@
                   v-if="imageUrl"
                   type="button"
                   @click="$emit('update:imageUrl', '')"
-                  class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 font-bold text-[11px] transition"
+                  class="min-w-[82px] px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 font-bold text-[11px] inline-flex items-center justify-center gap-1 transition"
                 >
-                  {{ removeLabel }}
+                  <Trash2 class="w-3.5 h-3.5" />
+                  <span>{{ removeLabel }}</span>
                 </button>
               </div>
               <div class="text-[10.5px] text-slate-400">JPG, PNG, WEBP • ≤ 25MB (S3 Bucket)</div>
@@ -88,8 +95,14 @@
 
             <div class="min-w-0 flex-1 space-y-1.5">
               <div class="flex flex-wrap items-center gap-2">
-                <label class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer inline-flex items-center gap-1.5 transition">
-                  <Upload class="w-3.5 h-3.5" />
+                <label
+                  :class="[
+                    'min-w-[132px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer inline-flex items-center justify-center gap-1.5 transition',
+                    uploadingSecondary ? 'opacity-60 pointer-events-none' : ''
+                  ]"
+                >
+                  <Loader2 v-if="uploadingSecondary" class="w-3.5 h-3.5 animate-spin" />
+                  <Upload v-else class="w-3.5 h-3.5" />
                   <span>{{ uploadingSecondary ? uploadingLabel : chooseImageBtnLabel }}</span>
                   <input
                     type="file"
@@ -103,9 +116,10 @@
                   v-if="secondaryImageUrl"
                   type="button"
                   @click="$emit('update:secondaryImageUrl', '')"
-                  class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 font-bold text-[11px] transition"
+                  class="min-w-[82px] px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 font-bold text-[11px] inline-flex items-center justify-center gap-1 transition"
                 >
-                  {{ removeLabel }}
+                  <Trash2 class="w-3.5 h-3.5" />
+                  <span>{{ removeLabel }}</span>
                 </button>
               </div>
               <div class="text-[10.5px] text-slate-400">JPG, PNG, WEBP • ≤ 25MB (S3 Bucket)</div>
@@ -118,8 +132,14 @@
       <div class="space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <label class="font-bold text-slate-700 text-[11.5px]">{{ attachmentsLabel }}</label>
-          <label class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] cursor-pointer inline-flex items-center gap-1.5 transition">
-            <Paperclip class="w-3.5 h-3.5" />
+          <label
+            :class="[
+              'min-w-[164px] px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] cursor-pointer inline-flex items-center justify-center gap-1.5 transition',
+              uploadingAttachment ? 'opacity-60 pointer-events-none' : ''
+            ]"
+          >
+            <Loader2 v-if="uploadingAttachment" class="w-3.5 h-3.5 animate-spin" />
+            <Paperclip v-else class="w-3.5 h-3.5" />
             <span>{{ uploadingAttachment ? uploadingLabel : addFilesBtnLabel }}</span>
             <input
               type="file"
@@ -221,7 +241,8 @@ import {
   Paperclip,
   Download,
   Trash2,
-  Eye
+  Eye,
+  Loader2
 } from 'lucide-vue-next'
 import type { S3UploadedAsset } from '~/composables/useAppState'
 
@@ -279,7 +300,7 @@ const subLabel = computed(() =>
   tr('Tải lên ảnh đại diện, ảnh xe, hợp đồng PDF, đăng kiểm, bằng lái lưu trực tiếp trên S3', 'Upload avatars, vehicle photos, PDF contracts, inspection & licenses directly to S3', 'アバター、車両写真、PDF契約書、車検証、免許証をS3へ直接保存')
 )
 const chooseImageBtnLabel = computed(() => tr('Tải ảnh lên S3', 'Upload Image', '画像をアップロード'))
-const addFilesBtnLabel = computed(() => tr('+ Đính kèm Ảnh / Tệp lên S3', '+ Upload Files / Photos to S3', '+ 画像・ファイルをS3へ追加'))
+const addFilesBtnLabel = computed(() => tr('Đính kèm Ảnh / Tệp lên S3', 'Upload Files / Photos to S3', '画像・ファイルをS3へ追加'))
 const uploadingLabel = computed(() => tr('Đang tải lên S3...', 'Uploading to S3...', 'S3へアップロード中...'))
 const removeLabel = computed(() => tr('Xóa', 'Remove', '削除'))
 const downloadLabel = computed(() => tr('Mở / Tải tệp', 'Open / Download', '開く・ダウンロード'))

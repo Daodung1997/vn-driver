@@ -169,6 +169,11 @@ impl S3StorageClient {
             .map_err(|e| AppError::Internal(format!("S3 connection failed ({}): {}", url, e)))?;
 
         if head_res.status().is_success() {
+            tracing::info!(
+                "S3 Object Storage bucket '{}' verified ready (region={})",
+                self.bucket,
+                self.region
+            );
             return Ok(());
         }
 

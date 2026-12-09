@@ -14,33 +14,60 @@
           <button
             v-if="pendingCount > 0"
             type="button"
+            :disabled="bulkAttLoading"
             @click="bulkApprovePending"
-            class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition"
+            class="min-w-[132px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
           >
-            ✓ {{ t('apprBulkApproveBtn', { count: pendingCount }) }}
+            <Loader2 v-if="bulkAttLoading" class="w-3.5 h-3.5 animate-spin" />
+            <CheckCheck v-else class="w-3.5 h-3.5" />
+            <span>{{ t('apprBulkApproveBtn', { count: pendingCount }) }}</span>
           </button>
         </div>
       </div>
 
-      <!-- Filter Pills + Search -->
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit text-xs">
-          <button
-            v-for="f in (['ALL', 'PENDING', 'PROCESSED'] as const)"
-            :key="f"
-            @click="attFilter = f"
-            :class="[
-              'px-3 py-1 rounded-lg font-semibold transition',
-              attFilter === f ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
-            ]"
-          >
-            {{ f === 'ALL' ? t('allFilter') : f === 'PENDING' ? t('filterPending') : t('filterProcessed') }}
-          </button>
+      <!-- Labeled Filter & Search Box -->
+      <div class="p-3 rounded-xl bg-gradient-to-b from-slate-50/95 to-blue-50/25 border border-slate-200/85 space-y-2.5">
+        <div>
+          <label class="ui-filter-label">
+            {{ locale === 'ja' ? '承認ステータス' : locale === 'en' ? 'Approval Status' : 'Trạng thái xét duyệt' }}
+          </label>
+          <div class="h-9 inline-flex items-center gap-1 bg-white px-1 rounded-xl border border-slate-200/90 shadow-2xs w-full text-xs">
+            <button
+              v-for="f in (['ALL', 'PENDING', 'PROCESSED'] as const)"
+              :key="f"
+              type="button"
+              @click="attFilter = f"
+              :class="[
+                'flex-1 h-7 px-2.5 rounded-lg font-bold transition',
+                attFilter === f ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+              ]"
+            >
+              {{ f === 'ALL' ? t('allFilter') : f === 'PENDING' ? t('filterPending') : t('filterProcessed') }}
+            </button>
+          </div>
         </div>
 
-        <div class="relative flex-1 min-w-[180px] max-w-xs">
-          <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input v-model="attSearch" :placeholder="t('apprSearchPh')" class="ui-input pl-8 h-8 text-xs" />
+        <div>
+          <label class="ui-filter-label">
+            <Search class="w-3 h-3 text-blue-600" />
+            <span>{{ locale === 'ja' ? 'ドライバー・車両検索' : locale === 'en' ? 'Search Driver / Vehicle' : 'Tìm kiếm tài xế / biển số' }}</span>
+          </label>
+          <div class="relative">
+            <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              v-model="attSearch"
+              :placeholder="t('apprSearchPh')"
+              :class="['ui-filter-input pl-8 pr-7', attSearch.trim() ? 'ui-filter-input-active' : '']"
+            />
+            <button
+              v-if="attSearch"
+              type="button"
+              @click="attSearch = ''"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 hover:text-rose-600 font-bold"
+            >
+              ✕
+            </button>
+          </div>
         </div>
       </div>
 
@@ -141,16 +168,24 @@
 
           <div v-if="item.approval_status === 'PENDING'" class="flex items-center gap-2 pt-1">
             <button
+              type="button"
+              :disabled="Boolean(attBusyMap[item.id])"
               @click="decideAttendance(item.id, 'APPROVED', item.driver_name)"
-              class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shadow-2xs"
+              class="min-w-[112px] h-8 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold inline-flex items-center justify-center gap-1.5 transition shadow-2xs"
             >
-              ✓ {{ t('approve') }}
+              <Loader2 v-if="attBusyMap[item.id] === 'APPROVED'" class="w-3.5 h-3.5 animate-spin" />
+              <Check v-else class="w-3.5 h-3.5" />
+              <span>{{ t('approve') }}</span>
             </button>
             <button
+              type="button"
+              :disabled="Boolean(attBusyMap[item.id])"
               @click="decideAttendance(item.id, 'REJECTED', item.driver_name)"
-              class="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 font-bold transition"
+              class="min-w-[104px] h-8 px-3.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 border border-slate-200/80 disabled:opacity-60 text-slate-700 font-bold inline-flex items-center justify-center gap-1.5 transition"
             >
-              ✕ {{ t('reject') }}
+              <Loader2 v-if="attBusyMap[item.id] === 'REJECTED'" class="w-3.5 h-3.5 animate-spin" />
+              <X v-else class="w-3.5 h-3.5" />
+              <span>{{ t('reject') }}</span>
             </button>
           </div>
         </div>
@@ -171,26 +206,61 @@
           <button
             v-if="pendingExpenseCount > 0"
             type="button"
+            :disabled="bulkExpLoading"
             @click="bulkApproveExpenses"
-            class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition"
+            class="min-w-[132px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
           >
-            ✓ {{ t('expBulkApproveBtn', { count: pendingExpenseCount }) }}
+            <Loader2 v-if="bulkExpLoading" class="w-3.5 h-3.5 animate-spin" />
+            <CheckCheck v-else class="w-3.5 h-3.5" />
+            <span>{{ t('expBulkApproveBtn', { count: pendingExpenseCount }) }}</span>
           </button>
         </div>
       </div>
 
-      <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit text-xs">
-        <button
-          v-for="f in (['ALL', 'PENDING', 'PROCESSED'] as const)"
-          :key="f"
-          @click="expFilter = f"
-          :class="[
-            'px-3 py-1 rounded-lg font-semibold transition',
-            expFilter === f ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
-          ]"
-        >
-          {{ f === 'ALL' ? t('allFilter') : f === 'PENDING' ? t('filterPending') : t('filterProcessed') }}
-        </button>
+      <!-- Labeled Filter & Search Box -->
+      <div class="p-3 rounded-xl bg-gradient-to-b from-slate-50/95 to-blue-50/25 border border-slate-200/85 space-y-2.5">
+        <div>
+          <label class="ui-filter-label">
+            {{ locale === 'ja' ? '承認ステータス' : locale === 'en' ? 'Approval Status' : 'Trạng thái chứng từ' }}
+          </label>
+          <div class="h-9 inline-flex items-center gap-1 bg-white px-1 rounded-xl border border-slate-200/90 shadow-2xs w-full text-xs">
+            <button
+              v-for="f in (['ALL', 'PENDING', 'PROCESSED'] as const)"
+              :key="f"
+              type="button"
+              @click="expFilter = f"
+              :class="[
+                'flex-1 h-7 px-2.5 rounded-lg font-bold transition',
+                expFilter === f ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+              ]"
+            >
+              {{ f === 'ALL' ? t('allFilter') : f === 'PENDING' ? t('filterPending') : t('filterProcessed') }}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="ui-filter-label">
+            <Search class="w-3 h-3 text-blue-600" />
+            <span>{{ locale === 'ja' ? '経費・車両検索' : locale === 'en' ? 'Search Expense / Plate' : 'Tìm kiếm khoản chi / biển số' }}</span>
+          </label>
+          <div class="relative">
+            <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              v-model="expSearch"
+              :placeholder="t('apprSearchPh')"
+              :class="['ui-filter-input pl-8 pr-7', expSearch.trim() ? 'ui-filter-input-active' : '']"
+            />
+            <button
+              v-if="expSearch"
+              type="button"
+              @click="expSearch = ''"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 hover:text-rose-600 font-bold"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="space-y-3 max-h-[68vh] overflow-y-auto pr-1">
@@ -260,16 +330,24 @@
 
           <div v-if="ex.approval_status === 'PENDING'" class="flex items-center gap-2 pt-1">
             <button
+              type="button"
+              :disabled="Boolean(expBusyMap[ex.id])"
               @click="decideExpense(ex.id, 'APPROVED', ex.driver_name)"
-              class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shadow-2xs"
+              class="min-w-[112px] h-8 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold inline-flex items-center justify-center gap-1.5 transition shadow-2xs"
             >
-              ✓ {{ t('approve') }}
+              <Loader2 v-if="expBusyMap[ex.id] === 'APPROVED'" class="w-3.5 h-3.5 animate-spin" />
+              <Check v-else class="w-3.5 h-3.5" />
+              <span>{{ t('approve') }}</span>
             </button>
             <button
+              type="button"
+              :disabled="Boolean(expBusyMap[ex.id])"
               @click="decideExpense(ex.id, 'REJECTED', ex.driver_name)"
-              class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 font-bold transition"
+              class="min-w-[104px] h-8 px-3.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 border border-slate-200/80 disabled:opacity-60 text-slate-700 font-bold inline-flex items-center justify-center gap-1.5 transition"
             >
-              ✕ {{ t('reject') }}
+              <Loader2 v-if="expBusyMap[ex.id] === 'REJECTED'" class="w-3.5 h-3.5 animate-spin" />
+              <X v-else class="w-3.5 h-3.5" />
+              <span>{{ t('reject') }}</span>
             </button>
           </div>
         </div>
@@ -287,32 +365,71 @@
           <button
             v-if="unackedAlertCount > 0"
             type="button"
+            :disabled="bulkAlertLoading"
             @click="bulkAckAllAlerts"
-            class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-2xs transition"
+            class="min-w-[132px] px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
           >
-            ✓ {{ t('alertsBulkAckBtn', { count: unackedAlertCount }) }}
+            <Loader2 v-if="bulkAlertLoading" class="w-3.5 h-3.5 animate-spin" />
+            <CheckCheck v-else class="w-3.5 h-3.5" />
+            <span>{{ t('alertsBulkAckBtn', { count: unackedAlertCount }) }}</span>
           </button>
           <button
+            type="button"
+            :disabled="sosLoading"
             @click="sendTestSos"
-            class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-2xs transition shrink-0"
+            class="min-w-[124px] px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition shrink-0"
           >
-            {{ t('triggerTestSosBtn') }}
+            <Loader2 v-if="sosLoading" class="w-3.5 h-3.5 animate-spin" />
+            <Siren v-else class="w-3.5 h-3.5" />
+            <span>{{ t('triggerTestSosBtn') }}</span>
           </button>
         </div>
       </div>
 
-      <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit text-xs">
-        <button
-          v-for="f in (['ALL', 'PENDING', 'PROCESSED'] as const)"
-          :key="f"
-          @click="alertFilter = f"
-          :class="[
-            'px-3 py-1 rounded-lg font-semibold transition',
-            alertFilter === f ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
-          ]"
-        >
-          {{ f === 'ALL' ? t('allFilter') : f === 'PENDING' ? t('filterPending') : t('filterProcessed') }}
-        </button>
+      <!-- Labeled Filter & Search Box -->
+      <div class="p-3 rounded-xl bg-gradient-to-b from-slate-50/95 to-blue-50/25 border border-slate-200/85 space-y-2.5">
+        <div>
+          <label class="ui-filter-label">
+            {{ locale === 'ja' ? 'アラート状態' : locale === 'en' ? 'Alert Status' : 'Trạng thái xử lý cảnh báo' }}
+          </label>
+          <div class="h-9 inline-flex items-center gap-1 bg-white px-1 rounded-xl border border-slate-200/90 shadow-2xs w-full text-xs">
+            <button
+              v-for="f in (['ALL', 'PENDING', 'PROCESSED'] as const)"
+              :key="f"
+              type="button"
+              @click="alertFilter = f"
+              :class="[
+                'flex-1 h-7 px-2.5 rounded-lg font-bold transition',
+                alertFilter === f ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+              ]"
+            >
+              {{ f === 'ALL' ? t('allFilter') : f === 'PENDING' ? t('filterPending') : t('filterProcessed') }}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="ui-filter-label">
+            <Search class="w-3 h-3 text-blue-600" />
+            <span>{{ locale === 'ja' ? 'アラート・車両検索' : locale === 'en' ? 'Search Alert / Plate' : 'Tìm kiếm cảnh báo / biển số' }}</span>
+          </label>
+          <div class="relative">
+            <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              v-model="alertSearch"
+              :placeholder="t('apprSearchPh')"
+              :class="['ui-filter-input pl-8 pr-7', alertSearch.trim() ? 'ui-filter-input-active' : '']"
+            />
+            <button
+              v-if="alertSearch"
+              type="button"
+              @click="alertSearch = ''"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 hover:text-rose-600 font-bold"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="space-y-3 max-h-[68vh] overflow-y-auto pr-1">
@@ -334,10 +451,14 @@
             </span>
             <button
               v-if="!al.is_acknowledged"
+              type="button"
+              :disabled="Boolean(alertBusyMap[al.id])"
               @click="ackAlert(al.id, al.vehicle_plate)"
-              class="px-3 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-800 hover:bg-slate-100 transition"
+              class="min-w-[128px] h-7 px-3 rounded-lg bg-white border border-slate-300 font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60 inline-flex items-center justify-center gap-1.5 transition"
             >
-              {{ t('ackAlertBtn') }}
+              <Loader2 v-if="alertBusyMap[al.id]" class="w-3 h-3 animate-spin" />
+              <Check v-else class="w-3 h-3 text-emerald-600" />
+              <span>{{ t('ackAlertBtn') }}</span>
             </button>
             <span v-else class="text-emerald-700 font-bold">{{ t('ackedLabel') }}</span>
           </div>
@@ -385,7 +506,7 @@
 </template>
 
 <script setup lang="ts">
-import { Search } from 'lucide-vue-next'
+import { Search, Check, CheckCheck, X, Siren, Loader2 } from 'lucide-vue-next'
 
 const { t, te, locale, apiFetch, resolveMediaUrl, lastEvent } = useAppState()
 const toast = useToast()
@@ -393,7 +514,16 @@ const attendanceList = ref<any[]>([])
 const expensesList = ref<any[]>([])
 const alerts = ref<any[]>([])
 const attSearch = ref('')
+const expSearch = ref('')
+const alertSearch = ref('')
 const previewLightboxUrl = ref('')
+const attBusyMap = reactive<Record<string, string>>({})
+const expBusyMap = reactive<Record<string, string>>({})
+const alertBusyMap = reactive<Record<string, boolean>>({})
+const bulkAttLoading = ref(false)
+const bulkExpLoading = ref(false)
+const bulkAlertLoading = ref(false)
+const sosLoading = ref(false)
 
 const attFilter = ref<'ALL' | 'PENDING' | 'PROCESSED'>('ALL')
 const expFilter = ref<'ALL' | 'PENDING' | 'PROCESSED'>('ALL')
@@ -414,15 +544,23 @@ const filteredAttendance = computed(() => {
 })
 
 const filteredAlerts = computed(() => {
-  if (alertFilter.value === 'PENDING') return alerts.value.filter(x => !x.is_acknowledged)
-  if (alertFilter.value === 'PROCESSED') return alerts.value.filter(x => x.is_acknowledged)
-  return alerts.value
+  const kw = alertSearch.value.trim().toLowerCase()
+  return alerts.value.filter(x => {
+    if (alertFilter.value === 'PENDING' && x.is_acknowledged) return false
+    if (alertFilter.value === 'PROCESSED' && !x.is_acknowledged) return false
+    if (!kw) return true
+    return `${x.vehicle_plate || ''} ${x.title_vi || ''} ${x.title_en || ''} ${x.alert_type || ''}`.toLowerCase().includes(kw)
+  })
 })
 
 const filteredExpenses = computed(() => {
-  if (expFilter.value === 'PENDING') return expensesList.value.filter(x => x.approval_status === 'PENDING')
-  if (expFilter.value === 'PROCESSED') return expensesList.value.filter(x => x.approval_status !== 'PENDING')
-  return expensesList.value
+  const kw = expSearch.value.trim().toLowerCase()
+  return expensesList.value.filter(x => {
+    if (expFilter.value === 'PENDING' && x.approval_status !== 'PENDING') return false
+    if (expFilter.value === 'PROCESSED' && x.approval_status === 'PENDING') return false
+    if (!kw) return true
+    return `${x.driver_name || ''} ${x.vehicle_plate || ''} ${x.trip_title || ''} ${x.note || ''}`.toLowerCase().includes(kw)
+  })
 })
 
 const loadAll = async () => {
@@ -437,60 +575,102 @@ const loadAll = async () => {
 }
 
 const decideExpense = async (id: string, decision: 'APPROVED' | 'REJECTED', driverName: string) => {
-  await apiFetch(`/expenses/${id}/approve`, {
-    method: 'POST',
-    body: JSON.stringify({ decision })
-  })
-  if (decision === 'APPROVED') toast.success(t('toastExpApproved', { name: driverName }))
-  else toast.info(t('toastExpRejected', { name: driverName }))
-  await loadAll()
+  if (expBusyMap[id]) return
+  expBusyMap[id] = decision
+  try {
+    await apiFetch(`/expenses/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ decision })
+    })
+    if (decision === 'APPROVED') toast.success(t('toastExpApproved', { name: driverName }))
+    else toast.info(t('toastExpRejected', { name: driverName }))
+    await loadAll()
+  } finally {
+    delete expBusyMap[id]
+  }
 }
 
 const bulkApproveExpenses = async () => {
-  await apiFetch('/expenses/approve-all', { method: 'POST' })
-  toast.success(t('toastBulkApproved'))
-  await loadAll()
+  if (bulkExpLoading.value) return
+  bulkExpLoading.value = true
+  try {
+    await apiFetch('/expenses/approve-all', { method: 'POST' })
+    toast.success(t('toastBulkApproved'))
+    await loadAll()
+  } finally {
+    bulkExpLoading.value = false
+  }
 }
 
 const decideAttendance = async (id: string, decision: 'APPROVED' | 'REJECTED', driverName: string) => {
-  await apiFetch(`/attendance/${id}/approve`, {
-    method: 'POST',
-    body: JSON.stringify({ decision })
-  })
-  if (decision === 'APPROVED') toast.success(t('toastOtApproved', { name: driverName }))
-  else toast.info(t('toastOtRejected', { name: driverName }))
-  await loadAll()
+  if (attBusyMap[id]) return
+  attBusyMap[id] = decision
+  try {
+    await apiFetch(`/attendance/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ decision })
+    })
+    if (decision === 'APPROVED') toast.success(t('toastOtApproved', { name: driverName }))
+    else toast.info(t('toastOtRejected', { name: driverName }))
+    await loadAll()
+  } finally {
+    delete attBusyMap[id]
+  }
 }
 
 const bulkApprovePending = async () => {
-  await apiFetch('/attendance/approve-all', { method: 'POST' })
-  toast.success(t('toastBulkApproved'))
-  await loadAll()
+  if (bulkAttLoading.value) return
+  bulkAttLoading.value = true
+  try {
+    await apiFetch('/attendance/approve-all', { method: 'POST' })
+    toast.success(t('toastBulkApproved'))
+    await loadAll()
+  } finally {
+    bulkAttLoading.value = false
+  }
 }
 
 const ackAlert = async (id: string, plate?: string) => {
-  await apiFetch(`/fleet/alerts/${id}/acknowledge`, { method: 'PATCH' })
-  toast.success(t('toastAlertAcked'), plate || undefined)
-  await loadAll()
+  if (alertBusyMap[id]) return
+  alertBusyMap[id] = true
+  try {
+    await apiFetch(`/fleet/alerts/${id}/acknowledge`, { method: 'PATCH' })
+    toast.success(t('toastAlertAcked'), plate || undefined)
+    await loadAll()
+  } finally {
+    delete alertBusyMap[id]
+  }
 }
 
 const bulkAckAllAlerts = async () => {
-  await apiFetch('/fleet/alerts/acknowledge-all', { method: 'POST' })
-  toast.success(t('toastBulkAcked'))
-  await loadAll()
+  if (bulkAlertLoading.value) return
+  bulkAlertLoading.value = true
+  try {
+    await apiFetch('/fleet/alerts/acknowledge-all', { method: 'POST' })
+    toast.success(t('toastBulkAcked'))
+    await loadAll()
+  } finally {
+    bulkAlertLoading.value = false
+  }
 }
 
 const sendTestSos = async () => {
-  await apiFetch('/fleet/alerts/sos', {
-    method: 'POST',
-    body: JSON.stringify({
-      lat: 21.0315,
-      lng: 105.8135,
-      note: 'SOS Alert Test from Web Console'
+  if (sosLoading.value) return
+  sosLoading.value = true
+  try {
+    await apiFetch('/fleet/alerts/sos', {
+      method: 'POST',
+      body: JSON.stringify({
+        lat: 21.0315,
+        lng: 105.8135,
+        note: 'SOS Alert Test from Web Console'
+      })
     })
-  })
-  toast.error(t('toastSosSent'))
-  await loadAll()
+    toast.error(t('toastSosSent'))
+    await loadAll()
+  } finally {
+    sosLoading.value = false
+  }
 }
 
 watch(lastEvent, () => loadAll())
