@@ -1029,10 +1029,15 @@ const holForm = reactive({
   name_vi: ''
 })
 
+const WEB_ADMIN_ROLES = new Set(['SUPER_ADMIN', 'DISPATCHER', 'COMPANY_ADMIN'])
+
 const buildQuery = (pageNum: number) => {
   const p = new URLSearchParams()
   p.set('page', String(pageNum))
-  p.set('limit', '30')
+  p.set('limit', resource.value === 'accounts' ? '100' : '30')
+  if (resource.value === 'accounts') {
+    p.set('scope', 'web')
+  }
   Object.entries(filters).forEach(([k, v]) => {
     if (String(v).trim() !== '') {
       p.set(k, String(v).trim())
@@ -1046,11 +1051,17 @@ const fetchPage = async (targetPage = 1, append = false) => {
   else loading.value = true
   try {
     const res = await apiFetch(buildQuery(targetPage))
-    const list = Array.isArray(res.data) ? res.data : []
+    const rawList = Array.isArray(res.data) ? res.data : []
+    const isAccounts = resource.value === 'accounts'
+    const list = isAccounts
+      ? rawList.filter((u: any) => WEB_ADMIN_ROLES.has(String(u.role || '').toUpperCase()))
+      : rawList
+    const strippedMobileAccounts = isAccounts && list.length < rawList.length
+
     rows.value = append ? [...rows.value, ...list] : list
     meta.page = res.meta?.page ?? targetPage
-    meta.total = res.meta?.total ?? rows.value.length
-    meta.hasMore = Boolean(res.meta?.has_more)
+    meta.total = strippedMobileAccounts ? rows.value.length : (res.meta?.total ?? rows.value.length)
+    meta.hasMore = strippedMobileAccounts ? false : Boolean(res.meta?.has_more)
 
     if (resource.value === 'locations' && !append) {
       const holRes = await apiFetch('/masters/holidays')
