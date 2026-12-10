@@ -24,7 +24,9 @@ class _VnDriveZCustomerAppState extends State<VnDriveZCustomerApp> {
     wsUrl: AppApiConfig.wsUrl,
   );
   final RealtimeWsService _ws = RealtimeWsService();
+  final BiometricAuthHelper _bioHelper = BiometricAuthHelper();
   bool _authenticated = false;
+  bool _appLockPending = false;
 
   @override
   void initState() {
@@ -34,14 +36,35 @@ class _VnDriveZCustomerAppState extends State<VnDriveZCustomerApp> {
     };
     _api.onSessionExpired = () {
       _ws.disconnect();
-      if (mounted) setState(() => _authenticated = false);
+      if (mounted) {
+        setState(() {
+          _authenticated = false;
+          _appLockPending = false;
+        });
+      }
     };
     _tryRestoreSession();
   }
 
   Future<void> _tryRestoreSession() async {
     final ok = await _api.restoreSession();
-    if (ok && mounted) {
+    if (!ok || !mounted) return;
+    final lockEnabled = await _api.isBiometricAppLockEnabled();
+    final bioSupported = await _bioHelper.isSupported();
+    if (lockEnabled && bioSupported) {
+      setState(() => _appLockPending = true);
+      await _unlockAppWithBiometrics();
+      return;
+    }
+    _onAuthSuccess();
+  }
+
+  Future<void> _unlockAppWithBiometrics() async {
+    final verified = await _bioHelper.authenticateUser(
+      _i18n.t('biometricSignIn'),
+    );
+    if (verified && mounted) {
+      _appLockPending = false;
       _onAuthSuccess();
     }
   }
@@ -50,13 +73,19 @@ class _VnDriveZCustomerAppState extends State<VnDriveZCustomerApp> {
     final prefLang = _api.currentUser?['preferred_lang']?.toString();
     if (prefLang != null) _i18n.setLang(prefLang);
     _ws.connect(_api.wsUrl, _api.accessToken);
-    setState(() => _authenticated = true);
+    setState(() {
+      _appLockPending = false;
+      _authenticated = true;
+    });
   }
 
   Future<void> _onLogout() async {
     _ws.disconnect();
     await _api.logout();
-    setState(() => _authenticated = false);
+    setState(() {
+      _appLockPending = false;
+      _authenticated = false;
+    });
   }
 
   @override
@@ -88,7 +117,18 @@ class _VnDriveZCustomerAppState extends State<VnDriveZCustomerApp> {
                   i18n: _i18n,
                   onLogout: _onLogout,
                 )
-              : EnterpriseLoginScreen(
+              : _appLockPending
+                  ? BiometricAppLockScreen(
+                      appTitle: 'VnDriveZ Customer',
+                      brandVariant: VnDriveZBrandVariant.customer,
+                      i18n: _i18n,
+                      accountLabel: (_api.currentUser?['email'] ??
+                              _api.currentUser?['full_name'])
+                          ?.toString(),
+                      onUnlock: _unlockAppWithBiometrics,
+                      onLogout: _onLogout,
+                    )
+                  : EnterpriseLoginScreen(
                   appTitle: 'VnDriveZ Customer',
                   brandVariant: VnDriveZBrandVariant.customer,
                   appSubtitle: _i18n.tr(

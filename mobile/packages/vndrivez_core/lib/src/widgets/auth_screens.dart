@@ -44,7 +44,9 @@ class _EnterpriseLoginScreenState extends State<EnterpriseLoginScreen> {
   bool _loading = false;
   bool _obscurePw = true;
   bool _enrollBiometricsAfterLogin = true;
+  bool _bioSupported = false;
   bool _hasStoredBio = false;
+  String? _enrolledBioAccount;
   String? _error;
 
   @override
@@ -58,8 +60,16 @@ class _EnterpriseLoginScreenState extends State<EnterpriseLoginScreen> {
 
   Future<void> _checkBio() async {
     await widget.api.loadSavedServerOrigin();
+    final supported = await _bioHelper.isSupported();
     final enrolled = await widget.api.hasEnrolledBiometricToken();
-    if (mounted) setState(() => _hasStoredBio = enrolled);
+    final account = await widget.api.enrolledBiometricAccount();
+    if (mounted) {
+      setState(() {
+        _bioSupported = supported;
+        _hasStoredBio = enrolled;
+        _enrolledBioAccount = account;
+      });
+    }
   }
 
   @override
@@ -77,7 +87,7 @@ class _EnterpriseLoginScreenState extends State<EnterpriseLoginScreen> {
     try {
       widget.api.currentLang = widget.i18n.lang;
       await widget.api.login(_idCtrl.text.trim(), _pwCtrl.text);
-      if (_enrollBiometricsAfterLogin) {
+      if (_bioSupported && _enrollBiometricsAfterLogin) {
         try {
           await widget.api.enrollBiometric(
             deviceId:
@@ -100,45 +110,59 @@ class _EnterpriseLoginScreenState extends State<EnterpriseLoginScreen> {
       _error = null;
     });
     try {
+      if (!_bioSupported) {
+        throw Exception(
+          widget.i18n.tr(
+            'Thiết bị hoặc trình duyệt hiện tại không hỗ trợ Vân tay / Face ID.',
+            'This device or browser does not support Fingerprint / Face ID.',
+            'この端末またはブラウザは指紋・Face IDに対応していません。',
+          ),
+        );
+      }
+      if (!_hasStoredBio) {
+        throw Exception(
+          widget.i18n.tr(
+            'Vui lòng đăng nhập bằng mật khẩu lần đầu và bật tùy chọn Vân tay / Face ID.',
+            'Please sign in with password once with Fingerprint / Face ID enabled.',
+            '初回はパスワードでログインし、指紋・Face ID設定を有効にしてください。',
+          ),
+        );
+      }
       final verified = await _bioHelper.authenticateUser(
         widget.i18n.t('biometricSignIn'),
       );
-      if (!verified && !_hasStoredBio) {
-        throw Exception('Biometric hardware not enrolled on this device yet.');
+      if (!verified) {
+        throw Exception(
+          widget.i18n.tr(
+            'Xác thực Vân tay / Face ID đã bị hủy hoặc không khớp.',
+            'Fingerprint / Face ID verification was cancelled or failed.',
+            '指紋・Face ID認証がキャンセルされたか失敗しました。',
+          ),
+        );
       }
       await widget.api.loginWithStoredBiometric();
       widget.onAuthenticated();
     } catch (e) {
-      setState(() => _error = e.toString());
+      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   void _openForgotPasswordSheet() {
-    showModalBottomSheet(
+    showForgotPasswordSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => _ForgotAndResetSheet(api: widget.api, i18n: widget.i18n),
+      api: widget.api,
+      i18n: widget.i18n,
+      initialEmail: _idCtrl.text.trim(),
     );
   }
 
   Future<void> _openServerConfigSheet() async {
-    await showModalBottomSheet<void>(
+    await showServerEndpointConfigSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => _ServerEndpointConfigSheet(
-        api: widget.api,
-        i18n: widget.i18n,
-      ),
+      api: widget.api,
+      i18n: widget.i18n,
     );
     if (mounted) setState(() {});
   }
@@ -347,24 +371,59 @@ class _EnterpriseLoginScreenState extends State<EnterpriseLoginScreen> {
                             Row(
                               children: [
                                 Expanded(
-                                  child: CheckboxListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    dense: true,
-                                    controlAffinity:
-                                        ListTileControlAffinity.leading,
-                                    value: _enrollBiometricsAfterLogin,
-                                    onChanged: (v) => setState(
-                                      () => _enrollBiometricsAfterLogin =
-                                          v ?? true,
-                                    ),
-                                    title: Text(
-                                      widget.i18n.t('enableBiometric'),
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
+                                  child: _bioSupported
+                                      ? CheckboxListTile(
+                                          contentPadding: EdgeInsets.zero,
+                                          dense: true,
+                                          controlAffinity:
+                                              ListTileControlAffinity.leading,
+                                          value: _enrollBiometricsAfterLogin,
+                                          onChanged: (v) => setState(
+                                            () => _enrollBiometricsAfterLogin =
+                                                v ?? true,
+                                          ),
+                                          title: Text(
+                                            widget.i18n.t('enableBiometric'),
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        )
+                                      : InkWell(
+                                          onTap: _openServerConfigSheet,
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 8,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                const Icon(
+                                                  Icons.dns_outlined,
+                                                  size: 14,
+                                                  color: Color(0xFF64748B),
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Expanded(
+                                                  child: Text(
+                                                    widget.api.serverOrigin,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color: Color(0xFF64748B),
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
                                 ),
                                 TextButton(
                                   onPressed: _openForgotPasswordSheet,
@@ -386,47 +445,75 @@ class _EnterpriseLoginScreenState extends State<EnterpriseLoginScreen> {
                                 _loading ? '...' : widget.i18n.t('signIn'),
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            // Biometric FaceID / Fingerprint Card Button
-                            InkWell(
-                              onTap: _loading ? null : _handleBiometricUnlock,
-                              borderRadius: BorderRadius.circular(14),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 13,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: primary.withValues(alpha: 0.06),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: primary.withValues(alpha: 0.25),
+                            if (_bioSupported) ...[
+                              const SizedBox(height: 12),
+                              // Biometric FaceID / Fingerprint Card Button
+                              InkWell(
+                                onTap: _loading ? null : _handleBiometricUnlock,
+                                borderRadius: BorderRadius.circular(14),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.fingerprint_rounded,
-                                      color: primary,
-                                      size: 22,
+                                  decoration: BoxDecoration(
+                                    color: _hasStoredBio
+                                        ? primary.withValues(alpha: 0.07)
+                                        : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: _hasStoredBio
+                                          ? primary.withValues(alpha: 0.28)
+                                          : const Color(0xFFE2E8F0),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        widget.i18n.t('biometricSignIn'),
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: primary,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 13.5,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.fingerprint_rounded,
+                                        color: _hasStoredBio
+                                            ? primary
+                                            : const Color(0xFF64748B),
+                                        size: 22,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              widget.i18n.t('biometricSignIn'),
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: _hasStoredBio
+                                                    ? primary
+                                                    : const Color(0xFF475569),
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 13.5,
+                                              ),
+                                            ),
+                                            if (_hasStoredBio &&
+                                                _enrolledBioAccount != null)
+                                              Text(
+                                                _enrolledBioAccount!,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 10.5,
+                                                  color: Color(0xFF64748B),
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                               ],
                             ),
                           ),
@@ -539,10 +626,52 @@ class _EnterpriseLoginScreenState extends State<EnterpriseLoginScreen> {
   }
 }
 
+Future<void> showForgotPasswordSheet({
+  required BuildContext context,
+  required VnDriveZApiClient api,
+  required AppI18n i18n,
+  String? initialEmail,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    builder: (_) => _ForgotAndResetSheet(
+      api: api,
+      i18n: i18n,
+      initialEmail: initialEmail,
+    ),
+  );
+}
+
+Future<void> showServerEndpointConfigSheet({
+  required BuildContext context,
+  required VnDriveZApiClient api,
+  required AppI18n i18n,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    builder: (_) => _ServerEndpointConfigSheet(api: api, i18n: i18n),
+  );
+}
+
 class _ForgotAndResetSheet extends StatefulWidget {
   final VnDriveZApiClient api;
   final AppI18n i18n;
-  const _ForgotAndResetSheet({required this.api, required this.i18n});
+  final String? initialEmail;
+  const _ForgotAndResetSheet({
+    required this.api,
+    required this.i18n,
+    this.initialEmail,
+  });
 
   @override
   State<_ForgotAndResetSheet> createState() => _ForgotAndResetSheetState();
@@ -553,7 +682,17 @@ class _ForgotAndResetSheetState extends State<_ForgotAndResetSheet> {
   final _otpCtrl = TextEditingController();
   final _newPwCtrl = TextEditingController();
   bool _otpSent = false;
+  bool _submitting = false;
   String? _status;
+  String? _err;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialEmail != null && widget.initialEmail!.isNotEmpty) {
+      _emailCtrl.text = widget.initialEmail!;
+    }
+  }
 
   @override
   void dispose() {
@@ -564,24 +703,60 @@ class _ForgotAndResetSheetState extends State<_ForgotAndResetSheet> {
   }
 
   Future<void> _sendOtp() async {
-    await widget.api.forgotPassword(_emailCtrl.text.trim());
+    if (_emailCtrl.text.trim().isEmpty) {
+      setState(() {
+        _err = widget.i18n.tr(
+          'Vui lòng nhập Email tài khoản.',
+          'Please enter your account email.',
+          '登録メールアドレスを入力してください。',
+        );
+      });
+      return;
+    }
     setState(() {
-      _otpSent = true;
-      _status = widget.i18n.tr(
-        'Đã gửi mã OTP 6 số! Vui lòng kiểm tra Mailpit (:8028).',
-        '6-digit OTP sent! Please check Mailpit (:8028).',
-        '6桁のOTPを送信しました！Mailpit (:8028) をご確認ください。',
-      );
+      _submitting = true;
+      _err = null;
     });
+    try {
+      await widget.api.forgotPassword(_emailCtrl.text.trim());
+      if (!mounted) return;
+      setState(() {
+        _otpSent = true;
+        _submitting = false;
+        _status = widget.i18n.tr(
+          'Đã gửi mã OTP 6 số tới email của bạn!',
+          '6-digit OTP sent to your email!',
+          '6桁の認証コード (OTP) を送信しました！',
+        );
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _err = e.toString();
+      });
+    }
   }
 
   Future<void> _resetPw() async {
-    await widget.api.resetPassword(
-      email: _emailCtrl.text.trim(),
-      resetCode: _otpCtrl.text.trim(),
-      newPassword: _newPwCtrl.text,
-    );
-    if (mounted) Navigator.of(context).pop();
+    setState(() {
+      _submitting = true;
+      _err = null;
+    });
+    try {
+      await widget.api.resetPassword(
+        email: _emailCtrl.text.trim(),
+        resetCode: _otpCtrl.text.trim(),
+        newPassword: _newPwCtrl.text,
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _err = e.toString();
+      });
+    }
   }
 
   @override
@@ -613,6 +788,24 @@ class _ForgotAndResetSheetState extends State<_ForgotAndResetSheet> {
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
+          if (_err != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFECACA)),
+              ),
+              child: Text(
+                _err!,
+                style: const TextStyle(
+                  color: Color(0xFFB91C1C),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           if (_status != null)
             Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -644,8 +837,8 @@ class _ForgotAndResetSheetState extends State<_ForgotAndResetSheet> {
           const SizedBox(height: 12),
           if (!_otpSent)
             ElevatedButton(
-              onPressed: _sendOtp,
-              child: Text(widget.i18n.t('sendOtp')),
+              onPressed: _submitting ? null : _sendOtp,
+              child: Text(_submitting ? '...' : widget.i18n.t('sendOtp')),
             )
           else ...[
             TextField(
@@ -672,8 +865,8 @@ class _ForgotAndResetSheetState extends State<_ForgotAndResetSheet> {
             ),
             const SizedBox(height: 12),
             ElevatedButton(
-              onPressed: _resetPw,
-              child: Text(widget.i18n.t('resetPassword')),
+              onPressed: _submitting ? null : _resetPw,
+              child: Text(_submitting ? '...' : widget.i18n.t('resetPassword')),
             ),
           ],
         ],
@@ -939,6 +1132,113 @@ class _ServerEndpointConfigSheetState
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class BiometricAppLockScreen extends StatelessWidget {
+  final String appTitle;
+  final VnDriveZBrandVariant brandVariant;
+  final AppI18n i18n;
+  final String? accountLabel;
+  final VoidCallback onUnlock;
+  final VoidCallback onLogout;
+
+  const BiometricAppLockScreen({
+    super.key,
+    required this.appTitle,
+    required this.brandVariant,
+    required this.i18n,
+    this.accountLabel,
+    required this.onUnlock,
+    required this.onLogout,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF1F5F9),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 380),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0D0F172A),
+                  blurRadius: 24,
+                  offset: Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                VnDriveZBrandLogo(variant: brandVariant, size: 64),
+                const SizedBox(height: 16),
+                Text(
+                  appTitle,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                if (accountLabel != null && accountLabel!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    accountLabel!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  i18n.tr(
+                    'Ứng dụng đang được khóa bảo mật. Vui lòng xác thực Vân tay / Face ID để tiếp tục.',
+                    'App is locked for security. Verify Fingerprint / Face ID to continue.',
+                    'セキュリティロック中です。指紋・Face IDで認証してください。',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF475569),
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: onUnlock,
+                    icon: const Icon(Icons.fingerprint_rounded, size: 20),
+                    label: Text(i18n.t('biometricSignIn')),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: primary,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextButton.icon(
+                  onPressed: onLogout,
+                  icon: const Icon(Icons.logout_rounded, size: 17),
+                  label: Text(i18n.t('logout')),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -414,6 +414,11 @@ class VnDriveZApiClient {
     final bioToken = res.data['data']['biometric_token'] as String;
     await _safeWrite('vndz_bio_device_id', deviceId);
     await _safeWrite('vndz_bio_token', bioToken);
+    final bioLabel =
+        (currentUser?['email'] ?? currentUser?['phone'] ?? '').toString().trim();
+    if (bioLabel.isNotEmpty) {
+      await _safeWrite('vndz_bio_account', bioLabel);
+    }
     return bioToken;
   }
 
@@ -436,6 +441,28 @@ class VnDriveZApiClient {
   Future<bool> hasEnrolledBiometricToken() async {
     final tok = await _safeRead('vndz_bio_token');
     return tok != null && tok.isNotEmpty;
+  }
+
+  Future<String?> enrolledBiometricAccount() async {
+    final acc = await _safeRead('vndz_bio_account');
+    if (acc == null || acc.trim().isEmpty) return null;
+    return acc.trim();
+  }
+
+  Future<void> clearBiometricEnrollment() async {
+    await _safeDelete('vndz_bio_device_id');
+    await _safeDelete('vndz_bio_token');
+    await _safeDelete('vndz_bio_account');
+    await _safeDelete('vndz_bio_app_lock');
+  }
+
+  Future<bool> isBiometricAppLockEnabled() async {
+    final raw = await _safeRead('vndz_bio_app_lock');
+    return raw == 'true';
+  }
+
+  Future<void> setBiometricAppLockEnabled(bool enabled) async {
+    await _safeWrite('vndz_bio_app_lock', enabled ? 'true' : 'false');
   }
 
   // =========================================================================

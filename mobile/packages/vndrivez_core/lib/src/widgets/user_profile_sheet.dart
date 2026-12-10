@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 
 import '../i18n/app_i18n.dart';
 import '../services/api_client.dart';
+import '../services/biometric_auth_helper.dart';
+import 'auth_screens.dart';
 
 /// Compact S3-backed circular avatar for Mobile App headers with camera/edit badge.
 class UserHeaderAvatar extends StatelessWidget {
@@ -150,6 +152,9 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _phoneNoteCtrl = TextEditingController();
+  final _pickupCtrl = TextEditingController();
+  final _dropoffCtrl = TextEditingController();
+  final _bioHelper = BiometricAuthHelper();
 
   Map<String, dynamic> _profile = <String, dynamic>{};
   List<Map<String, dynamic>> _appVersions = const [];
@@ -158,6 +163,10 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
   bool _loadingProfile = true;
   bool _uploadingAvatar = false;
   bool _saving = false;
+  bool _bioSupported = false;
+  bool _bioEnrolled = false;
+  bool _bioAppLock = false;
+  bool _updatingBio = false;
   String? _errorMsg;
 
   @override
@@ -165,6 +174,7 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
     super.initState();
     _applyProfileMap(widget.api.currentUser ?? <String, dynamic>{});
     _refreshLatestProfile();
+    _loadSecuritySettings();
   }
 
   @override
@@ -172,7 +182,73 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _phoneNoteCtrl.dispose();
+    _pickupCtrl.dispose();
+    _dropoffCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadSecuritySettings() async {
+    final supported = await _bioHelper.isSupported();
+    final enrolled = await widget.api.hasEnrolledBiometricToken();
+    final lockOn = await widget.api.isBiometricAppLockEnabled();
+    if (!mounted) return;
+    setState(() {
+      _bioSupported = supported;
+      _bioEnrolled = enrolled;
+      _bioAppLock = lockOn;
+    });
+  }
+
+  Future<void> _toggleBiometricEnroll(bool nextVal) async {
+    if (_updatingBio) return;
+    setState(() {
+      _updatingBio = true;
+      _errorMsg = null;
+    });
+    try {
+      if (nextVal) {
+        final verified = await _bioHelper.authenticateUser(
+          widget.i18n.t('biometricSignIn'),
+        );
+        if (!verified) {
+          throw Exception(
+            widget.i18n.tr(
+              'Xác thực Vân tay / Face ID đã bị hủy hoặc không khớp.',
+              'Fingerprint / Face ID verification cancelled or failed.',
+              '指紋・Face ID認証がキャンセルされたか失敗しました。',
+            ),
+          );
+        }
+        final role = (_profile['role'] ?? '').toString().toUpperCase();
+        final isDriver = role == 'DRIVER';
+        await widget.api.enrollBiometric(
+          deviceId: isDriver
+              ? 'flutter_vndrivez_driver'
+              : 'flutter_vndrivez_customer',
+          deviceName: isDriver ? 'VnDriveZ Driver' : 'VnDriveZ Customer',
+        );
+        if (!mounted) return;
+        setState(() => _bioEnrolled = true);
+      } else {
+        await widget.api.clearBiometricEnrollment();
+        if (!mounted) return;
+        setState(() {
+          _bioEnrolled = false;
+          _bioAppLock = false;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _errorMsg = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _updatingBio = false);
+    }
+  }
+
+  Future<void> _toggleAppLock(bool nextVal) async {
+    if (_updatingBio || !_bioEnrolled) return;
+    await widget.api.setBiometricAppLockEnabled(nextVal);
+    if (mounted) setState(() => _bioAppLock = nextVal);
   }
 
   void _applyProfileMap(Map<String, dynamic> p) {
@@ -182,6 +258,8 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
     _phoneCtrl.text = ph;
     _originalPhone = ph;
     _phoneNoteCtrl.text = (p['phone_note'] ?? '').toString();
+    _pickupCtrl.text = (p['default_pickup_address'] ?? '').toString();
+    _dropoffCtrl.text = (p['default_dropoff_address'] ?? '').toString();
     _avatarUrl = (p['avatar_url'] ?? '').toString();
   }
 
@@ -261,11 +339,16 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
     });
 
     try {
+      final isDriver =
+          (_profile['role'] ?? '').toString().toUpperCase() == 'DRIVER';
       final updated = await widget.api.updateMyProfile(
         fullName: name,
         phone: phone,
         phoneNote: note,
         avatarUrl: _avatarUrl,
+        preferredLang: widget.i18n.lang,
+        defaultPickupAddress: isDriver ? null : _pickupCtrl.text.trim(),
+        defaultDropoffAddress: isDriver ? null : _dropoffCtrl.text.trim(),
       );
       if (!mounted) return;
       setState(() {
@@ -340,8 +423,14 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
         : const <Map<String, dynamic>>[];
 
     final email = (_profile['email'] ?? '').toString();
-    final role = (_profile['role'] ?? '').toString();
+    final role = (_profile['role'] ?? '').toString().toUpperCase();
+    final isDriver = role == 'DRIVER';
     final companyName = (_profile['company_name'] ?? '').toString();
+    final fixedPlate = (_profile['fixed_vehicle_plate'] ?? '').toString().trim();
+    final driverType = (_profile['driver_type'] ?? '').toString().trim();
+    final shiftStatus = (_profile['shift_status'] ?? '').toString().trim();
+    final customerTier = (_profile['customer_tier'] ?? '').toString().trim();
+    final canApproveOt = _profile['can_approve_ot'] == true;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Container(
@@ -818,6 +907,246 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
               ),
             ],
 
+            if (isDriver || customerTier.isNotEmpty || fixedPlate.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: widget.accentColor.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: widget.accentColor.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (isDriver && driverType.isNotEmpty)
+                      _ProfileInfoBadge(
+                        icon: Icons.badge_outlined,
+                        label: i18n.te(driverType),
+                        color: widget.accentColor,
+                      ),
+                    if (isDriver && fixedPlate.isNotEmpty)
+                      _ProfileInfoBadge(
+                        icon: Icons.directions_car_filled_rounded,
+                        label:
+                            '${i18n.tr('Xe cố định', 'Fixed car', '専属車')}: $fixedPlate',
+                        color: const Color(0xFF047857),
+                      ),
+                    if (isDriver && shiftStatus.isNotEmpty)
+                      _ProfileInfoBadge(
+                        icon: Icons.schedule_rounded,
+                        label:
+                            '${i18n.tr('Ca', 'Shift', '勤務')}: $shiftStatus',
+                        color: const Color(0xFF334155),
+                      ),
+                    if (!isDriver && customerTier.isNotEmpty)
+                      _ProfileInfoBadge(
+                        icon: Icons.workspace_premium_rounded,
+                        label: i18n.te(customerTier),
+                        color: widget.accentColor,
+                      ),
+                    if (!isDriver && canApproveOt)
+                      _ProfileInfoBadge(
+                        icon: Icons.verified_user_outlined,
+                        label: i18n.tr(
+                          'Quyền duyệt OT',
+                          'OT Approver',
+                          '残業承認権限',
+                        ),
+                        color: const Color(0xFF0369A1),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+
+            if (!isDriver) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _pickupCtrl,
+                decoration: InputDecoration(
+                  labelText: i18n.tr(
+                    'Điểm đón mặc định',
+                    'Default Pickup Address',
+                    '既定の乗車地',
+                  ),
+                  hintText: i18n.tr(
+                    'VD: Keangnam Landmark 72, Hà Nội',
+                    'e.g. Keangnam Landmark 72, Hanoi',
+                    '例：Keangnam Landmark 72 ハノイ',
+                  ),
+                  prefixIcon: const Icon(Icons.my_location_rounded, size: 19),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _dropoffCtrl,
+                decoration: InputDecoration(
+                  labelText: i18n.tr(
+                    'Điểm trả mặc định',
+                    'Default Dropoff Address',
+                    '既定の降車地',
+                  ),
+                  hintText: i18n.tr(
+                    'VD: KCN Thăng Long, Đông Anh',
+                    'e.g. Thang Long Industrial Park',
+                    '例：タンロン工業団地',
+                  ),
+                  prefixIcon: const Icon(Icons.place_outlined, size: 19),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  isDense: true,
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.fingerprint_rounded,
+                        size: 18,
+                        color: widget.accentColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          i18n.tr(
+                            'Bảo mật & Cài đặt Ứng dụng',
+                            'Security & App Settings',
+                            'セキュリティ・アプリ設定',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
+                      const Text(
+                        'v1.4.0+18',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_bioSupported) ...[
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: _bioEnrolled,
+                      onChanged: _updatingBio ? null : _toggleBiometricEnroll,
+                      title: Text(
+                        i18n.tr(
+                          'Đăng nhập nhanh bằng Vân tay / Face ID',
+                          'Quick Sign-In with Fingerprint / Face ID',
+                          '指紋・Face ID で素早くログイン',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: _bioAppLock,
+                      onChanged: (_updatingBio || !_bioEnrolled)
+                          ? null
+                          : _toggleAppLock,
+                      title: Text(
+                        i18n.tr(
+                          'Yêu cầu Vân tay / Face ID khi mở lại App',
+                          'Require Biometrics when reopening App',
+                          'アプリ再起動時に生体認証を要求',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ] else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, bottom: 4),
+                      child: Text(
+                        i18n.tr(
+                          '• Vân tay / Face ID chỉ hoạt động trên app Android & iOS (không hỗ trợ trên trình duyệt Web).',
+                          '• Fingerprint / Face ID is active on Android & iOS native apps (not supported on Web browsers).',
+                          '・指紋・Face ID は Android / iOS アプリ版のみ対応しています。',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => showForgotPasswordSheet(
+                          context: context,
+                          api: widget.api,
+                          i18n: i18n,
+                          initialEmail: email,
+                        ),
+                        icon: const Icon(Icons.lock_reset_rounded, size: 15),
+                        label: Text(
+                          i18n.tr(
+                            'Đổi mật khẩu (OTP)',
+                            'Reset Password',
+                            'パスワード変更',
+                          ),
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await showServerEndpointConfigSheet(
+                            context: context,
+                            api: widget.api,
+                            i18n: i18n,
+                          );
+                          if (mounted) setState(() {});
+                        },
+                        icon: const Icon(Icons.dns_outlined, size: 15),
+                        label: Text(
+                          'API: ${widget.api.serverOrigin.replaceFirst('https://', '')}',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
             if (_appVersions.isNotEmpty) ...[
               const SizedBox(height: 14),
               Container(
@@ -1041,6 +1370,45 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ProfileInfoBadge extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _ProfileInfoBadge({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }
