@@ -3565,35 +3565,55 @@ const removeResourceBlock = async (blk: any) => {
   }
 }
 
-const resetExtraTripFields = () => {
+const resetTripFormForCreate = (baseDateStr: string) => {
+  editingTripId.value = null
+  formError.value = ''
+  form.booking_code = ''
+  form.trip_category = 'SHARED_POOL'
   form.required_language = ''
-  form.required_equipment = ''
+  form.is_hold_keep = false
+  form.title = ''
+  form.vehicle_id = ''
+  form.vehicle_fixed_driver_id = ''
+  form.vehicle_fixed_driver_name = ''
+  form.driver_id = ''
+  form.backup_reason = ''
+  form.primary_passenger_id = ''
+  form.passenger_contact_phone = ''
+  form.pickup_address = ''
+  form.pickup_lat = null
+  form.pickup_lng = null
+  form.dropoff_address = ''
+  form.dropoff_lat = null
+  form.dropoff_lng = null
   form.guest_name = ''
   form.guest_company = ''
   form.guest_phone = ''
+  form.required_equipment = ''
   form.flight_code = ''
   form.welcome_sign_text = ''
   form.notes = ''
-  form.pickup_lat = null
-  form.pickup_lng = null
-  form.dropoff_lat = null
-  form.dropoff_lng = null
-  showVipSection.value = false
-  showStopsSection.value = false
-}
-
-const openCreateFromCell = (row: any, dateStr: string, startHour: number, endHour?: number) => {
-  editingTripId.value = null
-  formError.value = ''
-  form.is_hold_keep = false
   form.stops = []
-  resetExtraTripFields()
+  form.recurrence_freq = 'NONE'
+  form.days_of_week = [1, 2, 3, 4, 5]
+  form.skip_holidays = true
+  form.skip_conflicts = false
+  const nextD = new Date(baseDateStr + 'T00:00:00')
+  nextD.setDate(nextD.getDate() + 13)
+  form.until_date = nextD.toISOString().slice(0, 10)
   formLabels.vehicle = ''
   formLabels.driver = ''
   formLabels.customer = ''
-  form.vehicle_fixed_driver_id = ''
-  form.vehicle_fixed_driver_name = ''
-  form.backup_reason = ''
+  recData.conflict_check = { ok: true }
+  recData.vehicle_day_slots = []
+  recData.suggested_free_slots = []
+  showVipSection.value = false
+  showStopsSection.value = false
+  tripFv.reset()
+}
+
+const openCreateFromCell = (row: any, dateStr: string, startHour: number, endHour?: number) => {
+  resetTripFormForCreate(dateStr)
 
   if (dimension.value === 'VEHICLE') {
     form.vehicle_id = row.id
@@ -3625,44 +3645,14 @@ const openCreateFromCell = (row: any, dateStr: string, startHour: number, endHou
   const finalEndH = endHour ?? Math.min(23, startHour + 1)
   form.startLocal = `${dateStr}T${pad2(startHour)}:00`
   form.endLocal = `${dateStr}T${pad2(finalEndH)}:00`
-  form.recurrence_freq = 'NONE'
-  form.days_of_week = [1, 2, 3, 4, 5]
-  form.skip_conflicts = false
-  const nextD = new Date(dateStr + 'T00:00:00')
-  nextD.setDate(nextD.getDate() + 13)
-  form.until_date = nextD.toISOString().slice(0, 10)
   showSmartRecs.value = !form.vehicle_id
   showCreate.value = true
 }
 
 const openCreateModal = () => {
-  editingTripId.value = null
-  formError.value = ''
-  form.title = ''
-  form.booking_code = ''
-  form.is_hold_keep = false
-  form.stops = []
-  resetExtraTripFields()
-  form.vehicle_id = ''
-  form.vehicle_fixed_driver_id = ''
-  form.vehicle_fixed_driver_name = ''
-  form.driver_id = ''
-  form.backup_reason = ''
-  form.primary_passenger_id = ''
-  form.passenger_contact_phone = ''
-  form.pickup_address = ''
-  form.dropoff_address = ''
-  formLabels.vehicle = ''
-  formLabels.driver = ''
-  formLabels.customer = ''
+  resetTripFormForCreate(selectedDate.value)
   form.startLocal = `${selectedDate.value}T08:00`
   form.endLocal = `${selectedDate.value}T09:00`
-  form.recurrence_freq = 'NONE'
-  form.days_of_week = [1, 2, 3, 4, 5]
-  form.skip_conflicts = false
-  const nextD = new Date(selectedDate.value + 'T00:00:00')
-  nextD.setDate(nextD.getDate() + 13)
-  form.until_date = nextD.toISOString().slice(0, 10)
   showSmartRecs.value = true
   showCreate.value = true
 }
