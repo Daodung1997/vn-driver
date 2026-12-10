@@ -17,7 +17,6 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <component :is="d.icon" class="w-3.5 h-3.5 shrink-0" />
           <span>{{ d.label }}</span>
           <span
             v-if="d.id === 'QUEUE' && actionNeededTrips.length"
@@ -2284,10 +2283,6 @@ import {
   Plus,
   Wrench,
   Loader2,
-  Car,
-  UserCheck,
-  Users,
-  Inbox,
   Sparkles,
   Clock,
   Rows3,
@@ -2361,10 +2356,10 @@ const blockTypeOptions = computed(() => [
 ])
 
 const dimensions = computed(() => [
-  { id: 'VEHICLE' as const, label: t('dimVehicle'), icon: Car },
-  { id: 'DRIVER' as const, label: t('dimDriver'), icon: UserCheck },
-  { id: 'CUSTOMER' as const, label: t('dimCustomer'), icon: Users },
-  { id: 'QUEUE' as const, label: t('dimQueue'), icon: Inbox }
+  { id: 'VEHICLE' as const, label: t('dimVehicle') },
+  { id: 'DRIVER' as const, label: t('dimDriver') },
+  { id: 'CUSTOMER' as const, label: t('dimCustomer') },
+  { id: 'QUEUE' as const, label: t('dimQueue') }
 ])
 
 const periods = computed(() => [

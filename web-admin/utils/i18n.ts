@@ -98,10 +98,10 @@ export const messages: Record<LocaleCode, Record<string, string>> = {
     dashViewAllLink: 'Xem tất cả',
 
     // Dispatch Console (pages/dispatch/index.vue)
-    dimVehicle: 'Xem theo Xe',
-    dimDriver: 'Xem theo Lái xe',
-    dimCustomer: 'Xem theo Khách',
-    dimQueue: 'Đơn chờ xử lý',
+    dimVehicle: '🚘 Xem theo Xe',
+    dimDriver: '👨‍✈️ Xem theo Lái xe',
+    dimCustomer: '👤 Xem theo Khách',
+    dimQueue: '📥 Đơn chờ xử lý',
     perDay: '📅 Theo Ngày (04h–22h)',
     perWeek: '📆 Theo Tuần (7 ngày)',
     perMonth: '🗓️ Theo Tháng (Ma trận 30 ngày)',
@@ -855,10 +855,10 @@ export const messages: Record<LocaleCode, Record<string, string>> = {
     dashViewAllLink: 'View all',
 
     // Dispatch Console
-    dimVehicle: 'By Vehicle',
-    dimDriver: 'By Driver',
-    dimCustomer: 'By Customer',
-    dimQueue: 'Action Queue',
+    dimVehicle: '🚘 By Vehicle',
+    dimDriver: '👨‍✈️ By Driver',
+    dimCustomer: '👤 By Customer',
+    dimQueue: '📥 Action Queue',
     perDay: '📅 Day (04h–22h)',
     perWeek: '📆 Week (7 Days)',
     perMonth: '🗓️ Month (30-Day Matrix)',
@@ -1612,10 +1612,10 @@ export const messages: Record<LocaleCode, Record<string, string>> = {
     dashViewAllLink: 'すべて表示',
 
     // Dispatch Console
-    dimVehicle: '車両別表示',
-    dimDriver: '運転手別表示',
-    dimCustomer: '顧客別表示',
-    dimQueue: '未処理キュー',
+    dimVehicle: '🚘 車両別表示',
+    dimDriver: '👨‍✈️ 運転手別表示',
+    dimCustomer: '👤 顧客別表示',
+    dimQueue: '📥 未処理キュー',
     perDay: '📅 日次 (04時–22時)',
     perWeek: '📆 週次 (7日間)',
     perMonth: '🗓️ 月次 (30日マトリクス)',
