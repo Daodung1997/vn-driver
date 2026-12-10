@@ -1,37 +1,63 @@
 <template>
-  <div class="ui-card p-2 sm:p-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
-    <!-- Left: Clean Segmented Module Switcher (Scrollable Rail on Mobile/Tablet) -->
-    <div class="w-full lg:w-auto flex flex-nowrap lg:flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 overflow-x-auto no-scrollbar">
-      <NuxtLink
-        v-for="m in modulesList"
-        :key="m.slug"
-        :to="`/masters/${m.slug}`"
-        :class="[
-          'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap',
-          resource === m.slug
-            ? 'bg-blue-600 text-white shadow-xs'
-            : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
-        ]"
-      >
-        <component :is="m.icon" :class="['w-3.5 h-3.5 shrink-0', resource === m.slug ? 'text-white' : 'text-slate-400']" />
-        <span>{{ m.shortLabel }}</span>
-      </NuxtLink>
+  <div class="ui-card overflow-hidden">
+    <!-- Top Row: Full-Width Module Menu -->
+    <div class="p-2 sm:p-2.5 bg-white">
+      <div class="w-full flex flex-nowrap lg:flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 overflow-x-auto no-scrollbar">
+        <NuxtLink
+          v-for="m in modulesList"
+          :key="m.slug"
+          :to="`/masters/${m.slug}`"
+          :class="[
+            'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0',
+            resource === m.slug
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
+          ]"
+        >
+          <component :is="m.icon" :class="['w-3.5 h-3.5 shrink-0', resource === m.slug ? 'text-white' : 'text-slate-400']" />
+          <span>{{ m.shortLabel }}</span>
+        </NuxtLink>
+      </div>
     </div>
 
-    <!-- Right: Structured Breadcrumb Trail -->
-    <nav class="px-2.5 py-1 flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-      <Database class="w-3.5 h-3.5 text-slate-400" />
-      <span>{{ t('masterBreadcrumbRoot') }}</span>
-      <ChevronRight class="w-3.5 h-3.5 text-slate-300" />
-      <NuxtLink :to="`/masters/${resource}`" class="hover:text-blue-600 font-semibold text-slate-700 transition">
-        {{ currentModuleLabel }}
+    <!-- Bottom Row: Dedicated Structured Breadcrumb Strip -->
+    <nav
+      aria-label="Breadcrumb"
+      class="px-3 sm:px-4 py-2 bg-slate-50/90 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-medium"
+    >
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <NuxtLink
+          to="/masters/accounts"
+          class="inline-flex items-center gap-1.5 hover:text-blue-600 transition shrink-0"
+        >
+          <Database class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+          <span>{{ t('masterBreadcrumbRoot') }}</span>
+        </NuxtLink>
+        <ChevronRight class="w-3.5 h-3.5 text-slate-300 shrink-0" />
+        <NuxtLink
+          :to="`/masters/${resource}`"
+          :class="[
+            'transition truncate',
+            mode === 'list' ? 'font-bold text-blue-700' : 'hover:text-blue-600 font-semibold text-slate-700'
+          ]"
+        >
+          {{ currentModuleLabel }}
+        </NuxtLink>
+        <template v-if="mode !== 'list'">
+          <ChevronRight class="w-3.5 h-3.5 text-slate-300 shrink-0" />
+          <span class="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200/70 text-blue-700 font-bold text-[11px] truncate max-w-[240px] sm:max-w-none">
+            {{ mode === 'create' ? t('bcCreate') : mode === 'detail' ? (recordTitle || t('bcDetail')) : t('bcEdit') }}
+          </span>
+        </template>
+      </div>
+
+      <NuxtLink
+        v-if="mode !== 'list'"
+        :to="`/masters/${resource}`"
+        class="text-[11px] font-bold text-slate-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0 transition"
+      >
+        <span>← {{ locale === 'ja' ? '一覧へ戻る' : locale === 'en' ? 'Back to List' : 'Quay lại danh sách' }}</span>
       </NuxtLink>
-      <template v-if="mode !== 'list'">
-        <ChevronRight class="w-3.5 h-3.5 text-slate-300" />
-        <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-[11px]">
-          {{ mode === 'create' ? t('bcCreate') : mode === 'detail' ? (recordTitle || t('bcDetail')) : t('bcEdit') }}
-        </span>
-      </template>
     </nav>
   </div>
 </template>
