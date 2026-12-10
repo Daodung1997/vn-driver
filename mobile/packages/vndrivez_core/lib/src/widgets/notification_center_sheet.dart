@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../i18n/app_i18n.dart';
 import '../services/api_client.dart';
+import '../services/realtime_ws_service.dart';
 
 class NotificationBellButton extends StatelessWidget {
   final int unreadCount;
@@ -170,6 +172,7 @@ Future<void> showNotificationInboxSheet({
   required VnDriveZApiClient api,
   required AppI18n i18n,
   required bool isDriverApp,
+  RealtimeWsService? ws,
   String? activeTripId,
   ValueChanged<int>? onUnreadChanged,
   ValueChanged<Map<String, dynamic>>? onNotificationTap,
@@ -185,6 +188,7 @@ Future<void> showNotificationInboxSheet({
       api: api,
       i18n: i18n,
       isDriverApp: isDriverApp,
+      ws: ws,
       activeTripId: activeTripId,
       onUnreadChanged: onUnreadChanged,
       onNotificationTap: onNotificationTap,
@@ -196,6 +200,7 @@ class _NotificationInboxSheet extends StatefulWidget {
   final VnDriveZApiClient api;
   final AppI18n i18n;
   final bool isDriverApp;
+  final RealtimeWsService? ws;
   final String? activeTripId;
   final ValueChanged<int>? onUnreadChanged;
   final ValueChanged<Map<String, dynamic>>? onNotificationTap;
@@ -204,6 +209,7 @@ class _NotificationInboxSheet extends StatefulWidget {
     required this.api,
     required this.i18n,
     required this.isDriverApp,
+    this.ws,
     this.activeTripId,
     this.onUnreadChanged,
     this.onNotificationTap,
@@ -222,6 +228,7 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
   bool _sending = false;
   String _sendMode = '';
   final _msgCtrl = TextEditingController();
+  StreamSubscription<Map<String, dynamic>>? _wsSub;
 
   @override
   void initState() {
@@ -230,10 +237,50 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
         ? (widget.isDriverApp ? 'TRIP_CUSTOMER' : 'TRIP_DRIVER')
         : 'MANAGERS';
     _load();
+    _wsSub = widget.ws?.events.listen((evt) {
+      if (evt['event'] != 'NOTIFICATION_CREATED' || !mounted) return;
+      final raw = evt['payload'];
+      if (raw is! Map) return;
+      final payload = Map<String, dynamic>.from(raw);
+      final myId = widget.api.currentUser?['id']?.toString();
+      final recips =
+          (payload['recipient_user_ids'] as List<dynamic>? ?? const [])
+              .map((e) => e.toString())
+              .toList();
+      if (myId == null || !recips.contains(myId)) return;
+      final idByUser = payload['id_by_user'];
+      final resolvedId =
+          (idByUser is Map ? idByUser[myId] : null)?.toString() ??
+              (payload['id'] ?? '').toString();
+      if (_items.any((n) => n['id']?.toString() == resolvedId)) return;
+      final nextItem = <String, dynamic>{
+        'id': resolvedId,
+        'category': payload['category'] ?? 'DISPATCH',
+        'severity': payload['severity'] ?? 'INFO',
+        'title_vi': payload['title_vi'] ?? '',
+        'title_en': payload['title_en'] ?? '',
+        'title_ja': payload['title_ja'] ?? '',
+        'body_vi': payload['body_vi'] ?? '',
+        'body_en': payload['body_en'] ?? '',
+        'body_ja': payload['body_ja'] ?? '',
+        'entity_type': payload['entity_type'],
+        'entity_id': payload['entity_id'],
+        'action_url': payload['action_url'],
+        'meta_json': payload['meta_json'] ?? const {},
+        'is_read': false,
+        'created_at': payload['created_at'] ?? DateTime.now().toIso8601String(),
+      };
+      setState(() {
+        _items = [nextItem, ..._items].take(50).toList();
+        _unread += 1;
+      });
+      widget.onUnreadChanged?.call(_unread);
+    });
   }
 
   @override
   void dispose() {
+    _wsSub?.cancel();
     _msgCtrl.dispose();
     super.dispose();
   }

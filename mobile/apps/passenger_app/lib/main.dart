@@ -199,7 +199,8 @@ class CustomerHomeShell extends StatefulWidget {
   State<CustomerHomeShell> createState() => _CustomerHomeShellState();
 }
 
-class _CustomerHomeShellState extends State<CustomerHomeShell> {
+class _CustomerHomeShellState extends State<CustomerHomeShell>
+    with WidgetsBindingObserver {
   int _tabIndex = 0;
   String _scheduleFilter = 'PRIORITY'; // PRIORITY | TODAY | HISTORY
   bool _mapSheetExpanded = false;
@@ -233,6 +234,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final now = DateTime.now();
     _sharedSlotDate = DateTime(now.year, now.month, now.day);
     _loadEverything();
@@ -314,12 +316,22 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
     } catch (_) {}
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.ws.ensureConnected();
+      unawaited(_syncUnreadNotifications());
+      _scheduleWsReload();
+    }
+  }
+
   void _openNotificationCenter() {
     showNotificationInboxSheet(
       context: context,
       api: widget.api,
       i18n: widget.i18n,
       isDriverApp: false,
+      ws: widget.ws,
       activeTripId: _trackedTripId ?? _activeTrip?['id']?.toString(),
       onUnreadChanged: (c) {
         if (mounted) setState(() => _unreadNotifCount = c);
@@ -381,6 +393,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _wsRefreshDebounce?.cancel();
     _wsSub?.cancel();
     super.dispose();

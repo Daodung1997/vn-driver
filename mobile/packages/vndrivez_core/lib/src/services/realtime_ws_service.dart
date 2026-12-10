@@ -22,6 +22,13 @@ class RealtimeWsService {
   bool get isConnected => connectedNotifier.value;
 
   void connect(String wsUrl, String? token) {
+    if (!_manualDisconnect &&
+        _wsUrl == wsUrl &&
+        _token == token &&
+        _channel != null &&
+        connectedNotifier.value) {
+      return;
+    }
     _wsUrl = wsUrl;
     _token = token;
     _manualDisconnect = false;
@@ -29,9 +36,18 @@ class RealtimeWsService {
     _openSocket();
   }
 
+  void ensureConnected() {
+    if (_manualDisconnect || _wsUrl == null || _wsUrl!.isEmpty) return;
+    if (_channel == null || !connectedNotifier.value) {
+      _retryAttempt = 0;
+      _openSocket();
+    }
+  }
+
   void updateToken(String? newToken) {
+    final changed = _token != newToken;
     _token = newToken;
-    if (!_manualDisconnect && _wsUrl != null && !connectedNotifier.value) {
+    if (!_manualDisconnect && _wsUrl != null && (changed || !connectedNotifier.value)) {
       _openSocket();
     }
   }
@@ -56,7 +72,18 @@ class RealtimeWsService {
     try {
       final ch = WebSocketChannel.connect(uri);
       _channel = ch;
-      connectedNotifier.value = true;
+
+      ch.ready.then((_) {
+        if (_channel == ch && !_manualDisconnect) {
+          connectedNotifier.value = true;
+          _retryAttempt = 0;
+        }
+      }).catchError((_) {
+        if (_channel == ch) {
+          connectedNotifier.value = false;
+          _scheduleReconnect();
+        }
+      });
 
       _sub = ch.stream.listen(
         (raw) {

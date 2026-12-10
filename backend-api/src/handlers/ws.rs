@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
@@ -7,6 +9,7 @@ use axum::{
 };
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
+use tokio::time::{interval, MissedTickBehavior};
 
 use crate::{middleware::auth::decode_access_token, state::AppState};
 
@@ -31,10 +34,28 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
     let mut rx = state.ws_tx.subscribe();
 
     let send_task = tokio::spawn(async move {
-        while let Ok(evt) = rx.recv().await {
-            if let Ok(payload) = serde_json::to_string(&evt) {
-                if sender.send(Message::Text(payload)).await.is_err() {
-                    break;
+        let mut heartbeat = interval(Duration::from_secs(25));
+        heartbeat.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        heartbeat.tick().await;
+        loop {
+            tokio::select! {
+                _ = heartbeat.tick() => {
+                    if sender.send(Message::Ping(vec![])).await.is_err() {
+                        break;
+                    }
+                }
+                res = rx.recv() => {
+                    match res {
+                        Ok(evt) => {
+                            if let Ok(payload) = serde_json::to_string(&evt) {
+                                if sender.send(Message::Text(payload)).await.is_err() {
+                                    break;
+                                }
+                            }
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    }
                 }
             }
         }

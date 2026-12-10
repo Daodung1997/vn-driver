@@ -199,6 +199,8 @@ export const useAppState = () => {
     refreshToken.value = null
     accessExpiresAt.value = null
     user.value = null
+    notifications.value = []
+    unreadNotificationsCount.value = 0
     if (proactiveRefreshTimer) {
       clearTimeout(proactiveRefreshTimer)
       proactiveRefreshTimer = null

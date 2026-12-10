@@ -192,7 +192,8 @@ class DriverHomeShell extends StatefulWidget {
   State<DriverHomeShell> createState() => _DriverHomeShellState();
 }
 
-class _DriverHomeShellState extends State<DriverHomeShell> {
+class _DriverHomeShellState extends State<DriverHomeShell>
+    with WidgetsBindingObserver {
   int _tabIndex = 0;
   String _scheduleFilter = 'PRIORITY'; // PRIORITY | TODAY | HISTORY
   bool _mapSheetExpanded = false;
@@ -246,6 +247,7 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshAll();
     _wsSub = widget.ws.events.listen((evt) {
       final kind = evt['event'];
@@ -303,12 +305,22 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
     } catch (_) {}
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.ws.ensureConnected();
+      unawaited(_syncUnreadNotifications());
+      _scheduleWsRefresh();
+    }
+  }
+
   void _openNotificationCenter() {
     showNotificationInboxSheet(
       context: context,
       api: widget.api,
       i18n: widget.i18n,
       isDriverApp: true,
+      ws: widget.ws,
       activeTripId: _trackedTripId ?? _activeTrip?['id']?.toString(),
       onUnreadChanged: (c) {
         if (mounted) setState(() => _unreadNotifCount = c);
@@ -368,6 +380,7 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _wsRefreshDebounce?.cancel();
     _autoDriveTimer?.cancel();
     _realGpsStreamSub?.cancel();
