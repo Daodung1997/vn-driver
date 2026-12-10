@@ -375,9 +375,8 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
 
   Future<void> _loadEverything() async {
     try {
-      final profileFuture = widget.api
-          .fetchMyProfile()
-          .catchError((_) => <String, dynamic>{});
+      final profileFuture =
+          widget.api.fetchMyProfile().catchError((_) => <String, dynamic>{});
       final qpSlots = <String, dynamic>{'date': _fmtYmd(_sharedSlotDate)};
       if (_sharedPoolVehicle != null && _sharedPoolVehicle!['id'] != null) {
         qpSlots['vehicle_id'] = _sharedPoolVehicle!['id'].toString();
@@ -497,8 +496,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
       });
     }
     try {
-      final res =
-          await widget.api.dio.get('/dispatch/trips/$tripId/tracking');
+      final res = await widget.api.dio.get('/dispatch/trips/$tripId/tracking');
       final data = res.data['data'] as Map<String, dynamic>;
       final trip = data['trip'] as Map<String, dynamic>?;
       final tripVeh = data['vehicle'] as Map<String, dynamic>?;
@@ -548,8 +546,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
           );
         } else {
           // Even before a car is assigned, compute road route from Pickup A -> Stops -> Dropoff B!
-          final wps =
-              await SmartNavigationEngine.extractOrderedWaypoints(trip);
+          final wps = await SmartNavigationEngine.extractOrderedWaypoints(trip);
           if (wps.isNotEmpty) {
             plan = await SmartNavigationEngine.computeMultiStopNavigation(
               currentPos: wps.first.point,
@@ -1147,9 +1144,8 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
             color: active ? VnDriveZTheme.primaryBlue : Colors.white,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: active
-                  ? VnDriveZTheme.primaryBlue
-                  : const Color(0xFFE2E8F0),
+              color:
+                  active ? VnDriveZTheme.primaryBlue : const Color(0xFFE2E8F0),
             ),
           ),
           child: Row(
@@ -1739,8 +1735,8 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
                                       child: Builder(
                                         builder: (_) {
                                           final s = Map<String, dynamic>.from(
-                                              (m['itinerary_stops']
-                                                  as List)[si] as Map);
+                                              (m['itinerary_stops'] as List)[si]
+                                                  as Map);
                                           final done = s['completed'] == true;
                                           return Text(
                                             '${done ? "✓" : "•"} ${widget.i18n.tr("Chặng", "Stop", "経由")} #${s['seq'] ?? (si + 1)}: ${s['location'] ?? s['address'] ?? ''}',
@@ -1992,10 +1988,9 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
                           final startHm = TripScheduleSorter.fmtLocalTime(
                             tr['scheduled_start']?.toString(),
                           );
-                          final label = (tr['trip_code'] ??
-                                  tr['title'] ??
-                                  'Trip')
-                              .toString();
+                          final label =
+                              (tr['trip_code'] ?? tr['title'] ?? 'Trip')
+                                  .toString();
                           return Material(
                             color: Colors.transparent,
                             child: InkWell(
@@ -3213,7 +3208,8 @@ class _BookSlotBottomSheetState extends State<_BookSlotBottomSheet> {
     );
     final end = start.add(Duration(hours: _durationHours));
     final hStr = _startHour.toString().padLeft(2, '0');
-    final eStr = ((_startHour + _durationHours) % 24).toString().padLeft(2, '0');
+    final eStr =
+        ((_startHour + _durationHours) % 24).toString().padLeft(2, '0');
     final autoTitle = _titleCtrl.text.trim().isNotEmpty
         ? _titleCtrl.text.trim()
         : '[$hStr:00-$eStr:00] ${pickupTxt.split('(').first.trim()} → ${dropoffTxt.split('(').first.trim()}';
@@ -3550,8 +3546,7 @@ class _BookSlotBottomSheetState extends State<_BookSlotBottomSheet> {
                                 ),
                               )
                               .toList(),
-                          onChanged: (h) =>
-                              setState(() => _startHour = h ?? 9),
+                          onChanged: (h) => setState(() => _startHour = h ?? 9),
                         ),
                       ),
                       const SizedBox(width: 8),
