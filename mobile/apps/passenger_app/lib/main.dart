@@ -19,7 +19,10 @@ class VnDriveZCustomerApp extends StatefulWidget {
 
 class _VnDriveZCustomerAppState extends State<VnDriveZCustomerApp> {
   final AppI18n _i18n = AppI18n();
-  final VnDriveZApiClient _api = VnDriveZApiClient();
+  final VnDriveZApiClient _api = VnDriveZApiClient(
+    baseUrl: AppApiConfig.apiBase,
+    wsUrl: AppApiConfig.wsUrl,
+  );
   final RealtimeWsService _ws = RealtimeWsService();
   bool _authenticated = false;
 

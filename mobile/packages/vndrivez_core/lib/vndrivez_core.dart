@@ -2,6 +2,7 @@ library vndrivez_core;
 
 export 'package:dio/dio.dart' show DioException;
 export 'src/theme/app_theme.dart';
+export 'src/config/app_api_config.dart';
 export 'src/i18n/app_i18n.dart';
 export 'src/services/api_client.dart';
 export 'src/services/biometric_auth_helper.dart';

@@ -325,7 +325,7 @@ const effectiveHost = computed(() => {
 })
 
 const effectiveApiBase = computed(() => {
-  const raw = String(config.public.apiBase || 'http://localhost:8088/api/v1')
+  const raw = String(config.public.apiBase || 'https://vndrivez-api.onrender.com/api/v1')
   return raw
     .replace('://localhost:', `://${effectiveHost.value}:`)
     .replace('://127.0.0.1:', `://${effectiveHost.value}:`)

@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../config/app_api_config.dart';
 import 'platform_file_picker.dart';
 
 class VnDriveZApiClient {
@@ -33,29 +34,17 @@ class VnDriveZApiClient {
           receiveTimeout: const Duration(seconds: 15),
         )),
         storage = const FlutterSecureStorage() {
-    const envOrigin = String.fromEnvironment('API_ORIGIN');
     if (baseUrl != null && baseUrl.isNotEmpty) {
       final stripped = baseUrl.replaceAll(RegExp(r'/api/v1/?$'), '');
       _applyServerOrigin(stripped, customBaseUrl: baseUrl, customWsUrl: wsUrl);
-    } else if (envOrigin.isNotEmpty) {
-      _applyServerOrigin(envOrigin);
-    } else if (kIsWeb) {
-      final host = Uri.base.host.isNotEmpty ? Uri.base.host : '127.0.0.1';
-      final scheme = Uri.base.scheme == 'https' ? 'https' : 'http';
-      final isLocalOrLan = host == 'localhost' ||
-          host == '127.0.0.1' ||
-          host.startsWith('192.168.') ||
-          host.startsWith('10.') ||
-          host.startsWith('172.');
-      if (isLocalOrLan) {
-        _applyServerOrigin('$scheme://$host:8088');
-      } else {
-        _applyServerOrigin('https://vndrivez-api.onrender.com');
-      }
     } else {
-      // Default to live Cloud Production (Render + Neon) for standalone iOS IPA / Android APK builds,
-      // while allowing 1-tap switch to Wi-Fi LAN (192.168.100.52:8088) on the Login screen.
-      _applyServerOrigin('https://vndrivez-api.onrender.com');
+      // Match web-admin runtimeConfig: always use the deployed Render API by default
+      // across iOS, Android, and Web (unless overridden via --dart-define).
+      _applyServerOrigin(
+        AppApiConfig.serverOrigin,
+        customBaseUrl: AppApiConfig.apiBase,
+        customWsUrl: wsUrl ?? AppApiConfig.wsUrl,
+      );
     }
 
     dio.interceptors.add(
@@ -108,9 +97,9 @@ class VnDriveZApiClient {
     String? customWsUrl,
   }) {
     String clean = rawOrigin.trim();
-    if (clean.isEmpty) clean = 'http://127.0.0.1:8088';
+    if (clean.isEmpty) clean = AppApiConfig.defaultServerOrigin;
     if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-      clean = 'http://$clean';
+      clean = 'https://$clean';
     }
     clean = clean
         .replaceAll(RegExp(r'/api/v1/?$'), '')
@@ -124,6 +113,15 @@ class VnDriveZApiClient {
     dio.options.baseUrl = baseUrl;
   }
 
+  static bool _isLegacyLocalOrigin(String raw) {
+    final lower = raw.trim().toLowerCase();
+    return lower.contains('127.0.0.1') ||
+        lower.contains('localhost') ||
+        lower.contains('10.0.2.2') ||
+        lower.contains('192.168.') ||
+        lower.contains(':8088');
+  }
+
   Future<void> setServerOrigin(String rawOrigin) async {
     _applyServerOrigin(rawOrigin);
     await _safeWrite('vndz_server_origin', serverOrigin);
@@ -132,6 +130,10 @@ class VnDriveZApiClient {
   Future<void> loadSavedServerOrigin() async {
     final saved = await _safeRead('vndz_server_origin');
     if (saved != null && saved.trim().isNotEmpty) {
+      if (_isLegacyLocalOrigin(saved)) {
+        await _safeDelete('vndz_server_origin');
+        return;
+      }
       _applyServerOrigin(saved);
     }
   }

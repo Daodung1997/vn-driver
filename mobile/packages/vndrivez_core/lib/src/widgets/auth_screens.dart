@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config/app_api_config.dart';
 import '../i18n/app_i18n.dart';
 import '../services/api_client.dart';
 import '../services/biometric_auth_helper.dart';
@@ -226,9 +227,12 @@ class _EnterpriseLoginScreenState extends State<EnterpriseLoginScreen> {
                       const SizedBox(height: 24),
                       Row(
                         children: [
-                          VnDriveZBrandLogo(
-                            variant: widget.brandVariant,
-                            size: 62,
+                          GestureDetector(
+                            onLongPress: _openServerConfigSheet,
+                            child: VnDriveZBrandLogo(
+                              variant: widget.brandVariant,
+                              size: 62,
+                            ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -253,66 +257,14 @@ class _EnterpriseLoginScreenState extends State<EnterpriseLoginScreen> {
                                     height: 1.35,
                                   ),
                                 ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: _openServerConfigSheet,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.22),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.dns_rounded,
-                                  color: Colors.white,
-                                  size: 15,
-                                ),
-                                const SizedBox(width: 7),
-                                Expanded(
-                                  child: Text(
-                                    'API: ${widget.api.serverOrigin}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  widget.i18n.tr(
-                                    'Đổi máy chủ ⚙️',
-                                    'Server ⚙️',
-                                    '接続先設定 ⚙️',
-                                  ),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
                               ],
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ),
+                ),
 
                 // Elevated Login Card + Biometric Unlock + Quick Demo Switcher
                 Padding(
@@ -785,33 +737,17 @@ class _ServerEndpointConfigSheetState
     final presets = [
       (
         widget.i18n.tr(
-          'Cloud Production (Render + Neon • 4G/Wi-Fi toàn cầu)',
-          'Cloud Production (Render + Neon • Global 4G/Wi-Fi)',
-          'クラウド本番環境 (Render + Neon • 4G/Wi-Fi)',
+          'Production API (Render + Neon • Mặc định như Web)',
+          'Production API (Render + Neon • Default)',
+          '本番API (Render + Neon • デフォルト)',
         ),
-        'https://vndrivez-api.onrender.com',
+        AppApiConfig.defaultServerOrigin,
       ),
       (
         widget.i18n.tr(
-          'Điện thoại thật (iPhone / Android cùng mạng Wi-Fi LAN)',
-          'Physical Phone (iPhone / Android on Same Wi-Fi LAN)',
-          '同一Wi-Fi上の実機スマートフォン (iPhone / Android)',
-        ),
-        'http://192.168.100.52:8088',
-      ),
-      (
-        widget.i18n.tr(
-          'Máy ảo Android Studio Emulator',
-          'Android Studio Emulator (10.0.2.2)',
-          'Androidエミュレータ (10.0.2.2)',
-        ),
-        'http://10.0.2.2:8088',
-      ),
-      (
-        widget.i18n.tr(
-          'Cáp USB (adb reverse) / iOS Simulator',
-          'USB (adb reverse) / iOS Simulator',
-          'USB (adb reverse) / iOSシミュレータ',
+          'Local Development API (localhost:8088)',
+          'Local Development API (localhost:8088)',
+          'ローカル開発API (localhost:8088)',
         ),
         'http://127.0.0.1:8088',
       ),
@@ -926,7 +862,7 @@ class _ServerEndpointConfigSheetState
                 'Server Origin URL (HTTP / HTTPS)',
                 'サーバーURL (HTTP / HTTPS)',
               ),
-              hintText: 'http://192.168.100.52:8088',
+              hintText: AppApiConfig.defaultServerOrigin,
               prefixIcon: const Icon(Icons.link_rounded),
             ),
           ),
