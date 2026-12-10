@@ -395,13 +395,6 @@
           </div>
 
           <div :class="['relative grid grid-cols-19', compactRows ? 'h-13' : 'h-18']">
-            <!-- Live Current-Time Laser Line -->
-            <div
-              v-if="isSelectedToday && nowLineLeftPct !== null"
-              class="absolute top-0 bottom-0 w-0.5 bg-rose-500/85 z-10 pointer-events-none"
-              :style="{ left: `${nowLineLeftPct}%` }"
-            ></div>
-
             <!-- Interactive Hour Cells (Click or Click-and-Drag Multi-Hour Slot + Drop Target!) -->
             <div
               v-for="h in dayHours"
