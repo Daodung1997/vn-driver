@@ -89,9 +89,11 @@ class _EnterpriseLoginScreenState extends State<EnterpriseLoginScreen> {
       await widget.api.login(_idCtrl.text.trim(), _pwCtrl.text);
       if (_bioSupported && _enrollBiometricsAfterLogin) {
         try {
+          final devId = await widget.api.getOrCreateBiometricDeviceId(
+            'flutter_${widget.appTitle}',
+          );
           await widget.api.enrollBiometric(
-            deviceId:
-                'flutter_${widget.appTitle.replaceAll(' ', '_').toLowerCase()}',
+            deviceId: devId,
             deviceName: widget.appTitle,
           );
         } catch (_) {}

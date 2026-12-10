@@ -67,8 +67,13 @@ impl AppConfig {
                 .ok()
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
-            jwt_secret: env::var("JWT_SECRET").unwrap_or_else(|_| {
-                "vndrivez_super_secure_jwt_secret_key_2026_enterprise".to_string()
+            jwt_secret: non_empty("JWT_SECRET").unwrap_or_else(|| {
+                if cfg!(not(debug_assertions)) {
+                    eprintln!("SECURITY WARNING: JWT_SECRET not set in release mode; generating ephemeral random secret.");
+                    format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple())
+                } else {
+                    "vndrivez_super_secure_jwt_secret_key_2026_enterprise".to_string()
+                }
             }),
             jwt_access_expires_minutes: env::var("JWT_ACCESS_EXPIRES_MINUTES")
                 .ok()

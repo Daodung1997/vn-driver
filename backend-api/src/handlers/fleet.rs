@@ -861,6 +861,7 @@ pub async fn acknowledge_alert(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<serde_json::Value>> {
+    auth.require_manager()?;
     sqlx::query(
         "UPDATE alerts SET is_acknowledged = TRUE, acknowledged_by = $1, acknowledged_at = NOW() WHERE id = $2",
     )
@@ -1394,6 +1395,72 @@ pub async fn approve_attendance(
     Path(id): Path<Uuid>,
     Json(req): Json<ApproveAttendanceReq>,
 ) -> AppResult<Json<serde_json::Value>> {
+    if auth.role == "DRIVER" {
+        return Err(AppError::Forbidden(
+            "Drivers cannot approve attendance or overtime logs".to_string(),
+        ));
+    }
+
+    let is_global_mgr = matches!(auth.role.as_str(), "SUPER_ADMIN" | "DISPATCHER");
+    let is_company_admin = auth.role == "COMPANY_ADMIN";
+    let is_customer = matches!(auth.role.as_str(), "PASSENGER" | "CUSTOMER");
+
+    if !is_global_mgr && !is_company_admin && !is_customer {
+        return Err(AppError::Forbidden("Insufficient permission to approve attendance".to_string()));
+    }
+
+    let allowed: Option<bool> = sqlx::query_scalar(
+        r#"
+        SELECT (
+            $2::bool = TRUE
+            OR ($3::bool = TRUE AND ($4::uuid IS NULL OR v.company_id = $4))
+            OR (
+                $5::bool = TRUE
+                AND (
+                    a.passenger_id = $6
+                    OR EXISTS (
+                        SELECT 1 FROM passenger_profiles pp
+                        WHERE pp.user_id = $6 AND pp.dedicated_vehicle_id = a.vehicle_id
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM dispatch_trips dt
+                        WHERE dt.primary_passenger_id = $6
+                          AND dt.driver_id = a.driver_id
+                          AND (dt.scheduled_start AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = a.work_date
+                    )
+                )
+            )
+        )
+        FROM attendance_logs a
+        LEFT JOIN vehicles v ON v.id = a.vehicle_id
+        WHERE a.id = $1
+        "#,
+    )
+    .bind(id)
+    .bind(is_global_mgr)
+    .bind(is_company_admin)
+    .bind(auth.company_id)
+    .bind(is_customer)
+    .bind(auth.user_id)
+    .fetch_optional(&state.db)
+    .await?;
+
+    match allowed {
+        None => return Err(AppError::NotFound("Attendance record not found".to_string())),
+        Some(false) => {
+            return Err(AppError::Forbidden(
+                "You do not have permission to approve this attendance log".to_string(),
+            ))
+        }
+        Some(true) => {}
+    }
+
+    let decision = if req.decision.trim().eq_ignore_ascii_case("REJECTED") {
+        "REJECTED"
+    } else {
+        "APPROVED"
+    };
+
     sqlx::query(
         r#"
         UPDATE attendance_logs
@@ -1404,7 +1471,7 @@ pub async fn approve_attendance(
         WHERE id = $4
         "#,
     )
-    .bind(&req.decision)
+    .bind(decision)
     .bind(&req.usage_type)
     .bind(auth.user_id)
     .bind(id)
@@ -1418,7 +1485,7 @@ pub async fn approve_attendance(
     .fetch_optional(&state.db)
     .await
     {
-        let approved = req.decision == "APPROVED";
+        let approved = decision == "APPROVED";
         notifier::notify_users_and_managers(
             &state,
             vec![drv_id],
@@ -1444,13 +1511,13 @@ pub async fn approve_attendance(
                 } else {
                     format!("❌ 勤怠・残業が却下されました ({})", work_dt)
                 },
-                body_vi: format!("Phiếu chấm công ngày {} đã được xử lý: {}.", work_dt, req.decision),
-                body_en: format!("Attendance record for {} has been {}.", work_dt, req.decision),
-                body_ja: format!("{} の勤怠申請は {} となりました。", work_dt, req.decision),
+                body_vi: format!("Phiếu chấm công ngày {} đã được xử lý: {}.", work_dt, decision),
+                body_en: format!("Attendance record for {} has been {}.", work_dt, decision),
+                body_ja: format!("{} の勤怠申請は {} となりました。", work_dt, decision),
                 entity_type: Some("attendance".to_string()),
                 entity_id: Some(id),
                 action_url: Some("/approvals".to_string()),
-                meta_json: json!({ "attendance_id": id, "decision": req.decision }),
+                meta_json: json!({ "attendance_id": id, "decision": decision }),
                 exclude_sender: true,
             },
         )

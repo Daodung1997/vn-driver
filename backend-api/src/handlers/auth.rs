@@ -341,6 +341,15 @@ pub async fn login(
     Json(req): Json<LoginRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
     let identifier = req.identifier.trim().to_lowercase();
+    let rl_key = format!("login:{}", identifier);
+    if !state.check_rate_limit(&rl_key, 25, 300).await {
+        return Err(AppError::forbidden_i18n(
+            "Quá nhiều lần đăng nhập thất bại. Vui lòng thử lại sau ít phút.",
+            "Too many failed login attempts. Please wait a few minutes and try again.",
+            "ログイン試行回数が上限を超えました。数分後に再試行してください。",
+        ));
+    }
+
     let row = sqlx::query_as::<_, AuthCredentialRow>(
         r#"
         SELECT id, password_hash, is_active
@@ -364,6 +373,7 @@ pub async fn login(
         ));
     }
 
+    state.reset_rate_limit(&rl_key).await;
     let profile = fetch_user_profile(&state.db, row.id).await?;
     enforce_portal_role_access(
         &profile.role,
@@ -386,7 +396,6 @@ pub struct RegisterRequest {
     pub full_name: String,
     pub preferred_lang: Option<String>,
     pub customer_tier: Option<String>,
-    pub company_id: Option<Uuid>,
 }
 
 pub async fn register(
@@ -405,11 +414,10 @@ pub async fn register(
     let user_id: Uuid = sqlx::query_scalar(
         r#"
         INSERT INTO users (company_id, email, phone, password_hash, full_name, role, preferred_lang)
-        VALUES ($1, $2, $3, $4, $5, 'PASSENGER', $6)
+        VALUES (NULL, $1, $2, $3, $4, 'PASSENGER', $5)
         RETURNING id
         "#,
     )
-    .bind(req.company_id)
     .bind(&email)
     .bind(&req.phone)
     .bind(&pw_hash)
@@ -547,6 +555,17 @@ pub async fn forgot_password(
     Json(req): Json<ForgotPasswordRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
     let email = req.email.trim().to_lowercase();
+    if email.is_empty() {
+        return Err(AppError::BadRequest("Email is required".to_string()));
+    }
+    if !state.check_rate_limit(&format!("forgot:{}", email), 6, 600).await {
+        return Err(AppError::forbidden_i18n(
+            "Bạn đã yêu cầu mã OTP quá nhiều lần. Vui lòng thử lại sau 10 phút.",
+            "Too many OTP reset requests. Please try again in 10 minutes.",
+            "OTP再発行回数が上限に達しました。10分後に再試行してください。",
+        ));
+    }
+
     let user_opt: Option<(Uuid, String, String)> = sqlx::query_as(
         "SELECT id, full_name, preferred_lang FROM users WHERE LOWER(email) = $1 LIMIT 1",
     )
@@ -589,12 +608,6 @@ pub async fn forgot_password(
             )
             .await;
         });
-
-        return Ok(Json(json!({
-            "success": true,
-            "message": "Reset verification code sent to email",
-            "dev_mailpit_inbox": "http://localhost:8028"
-        })));
     }
 
     Ok(Json(json!({
@@ -621,6 +634,7 @@ pub async fn reset_password(
     }
 
     let email = req.email.trim().to_lowercase();
+    let otp_fail_key = format!("otp_fail:{}", email);
     let reset_row: Option<(Uuid, Uuid)> = sqlx::query_as(
         r#"
         SELECT id, user_id
@@ -638,8 +652,23 @@ pub async fn reset_password(
     .fetch_optional(&state.db)
     .await?;
 
-    let (reset_id, user_id) = reset_row
-        .ok_or_else(|| AppError::BadRequest("Invalid or expired reset code".to_string()))?;
+    let Some((reset_id, user_id)) = reset_row else {
+        if !state.check_rate_limit(&otp_fail_key, 5, 900).await {
+            let _ = sqlx::query(
+                "UPDATE password_resets SET used_at = NOW() WHERE LOWER(email) = $1 AND used_at IS NULL",
+            )
+            .bind(&email)
+            .execute(&state.db)
+            .await;
+            return Err(AppError::forbidden_i18n(
+                "Nhập sai mã OTP quá nhiều lần. Mã khôi phục đã bị vô hiệu hóa, vui lòng yêu cầu mã mới.",
+                "Too many invalid OTP attempts. Reset code invalidated; please request a new one.",
+                "OTPの誤入力が上限に達したためコードは無効化されました。再発行してください。",
+            ));
+        }
+        return Err(AppError::BadRequest("Invalid or expired reset code".to_string()));
+    };
+    state.reset_rate_limit(&otp_fail_key).await;
 
     let new_hash = hash_password_argon2(&req.new_password)?;
 
@@ -727,6 +756,15 @@ pub async fn biometric_login(
     State(state): State<AppState>,
     Json(req): Json<BiometricLoginRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
+    let dev_key = format!("bio_login:{}", req.device_id.trim());
+    if !state.check_rate_limit(&dev_key, 20, 300).await {
+        return Err(AppError::forbidden_i18n(
+            "Quá nhiều lần xác thực sinh trắc học thất bại.",
+            "Too many biometric login attempts. Please wait a few minutes.",
+            "生体認証ログイン試行回数が上限を超えました。",
+        ));
+    }
+
     let token_hash = sha256_hex(&req.biometric_token);
     let user_id: Option<Uuid> = sqlx::query_scalar(
         r#"
@@ -743,6 +781,7 @@ pub async fn biometric_login(
 
     let uid = user_id
         .ok_or_else(|| AppError::Unauthorized("Biometric token not recognized".to_string()))?;
+    state.reset_rate_limit(&dev_key).await;
     let profile = fetch_user_profile(&state.db, uid).await?;
     let session_payload =
         issue_tokens_for_user(&state, &profile, Some(format!("biometric:{}", req.device_id)))
@@ -1048,30 +1087,34 @@ pub async fn neon_auth_exchange(
         }
         uid
     } else {
-        // Auto-link newly registered Neon Auth user into VnDriveZ `users` table
-        let default_company: Option<Uuid> = sqlx::query_scalar(
-            "SELECT id FROM companies ORDER BY CASE WHEN company_type = 'INTERNAL' THEN 0 ELSE 1 END, created_at ASC LIMIT 1",
-        )
-        .fetch_optional(&state.db)
-        .await?;
-
+        // Auto-link newly registered Neon Auth user with least-privilege 'PASSENGER' role (never admin/dispatcher).
         let random_secret = format!("NeonManagedAuth#{}", Uuid::new_v4());
         let pw_hash = hash_password_argon2(&random_secret)?;
 
-        sqlx::query_scalar::<_, Uuid>(
+        let new_uid = sqlx::query_scalar::<_, Uuid>(
             r#"
             INSERT INTO users (company_id, email, password_hash, full_name, avatar_url, role, preferred_lang, is_active)
-            VALUES ($1, $2, $3, $4, $5, 'DISPATCHER', 'vi', TRUE)
+            VALUES (NULL, $1, $2, $3, $4, 'PASSENGER', 'vi', TRUE)
             RETURNING id
             "#,
         )
-        .bind(default_company)
         .bind(&email)
         .bind(&pw_hash)
         .bind(&full_name)
         .bind(&avatar_url)
         .fetch_one(&state.db)
-        .await?
+        .await?;
+
+        let code = format!("CUS-{}", &new_uid.to_string()[..8].to_uppercase());
+        let _ = sqlx::query(
+            "INSERT INTO passenger_profiles (user_id, customer_code, customer_tier) VALUES ($1, $2, 'INTERNAL_STAFF') ON CONFLICT DO NOTHING",
+        )
+        .bind(new_uid)
+        .bind(code)
+        .execute(&state.db)
+        .await;
+
+        new_uid
     };
 
     let profile = fetch_user_profile(&state.db, user_id).await?;

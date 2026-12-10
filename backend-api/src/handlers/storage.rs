@@ -270,6 +270,9 @@ pub async fn stream_from_s3(
     Query(q): Query<StreamFileQuery>,
 ) -> Result<Response, AppError> {
     let clean_key = s3_key.trim_start_matches('/').to_string();
+    if clean_key.is_empty() || clean_key.contains("..") {
+        return Err(AppError::BadRequest("Invalid storage key".to_string()));
+    }
     let (bytes, s3_ct) = state.s3.get_object(&clean_key).await?;
 
     // Look up original filename & recorded MIME from media_assets if available
@@ -293,7 +296,13 @@ pub async fn stream_from_s3(
         }
     };
 
-    let disposition_mode = if q.download == Some(true) {
+    let lower_ct = content_type.to_ascii_lowercase();
+    let scriptable = lower_ct.contains("svg")
+        || lower_ct.contains("html")
+        || lower_ct.contains("xml")
+        || lower_ct.contains("javascript");
+
+    let disposition_mode = if q.download == Some(true) || scriptable {
         "attachment"
     } else {
         "inline"
@@ -304,6 +313,10 @@ pub async fn stream_from_s3(
     if let Ok(ct_val) = HeaderValue::from_str(&content_type) {
         headers.insert(header::CONTENT_TYPE, ct_val);
     }
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
     headers.insert(
         header::CACHE_CONTROL,
         HeaderValue::from_static("public, max-age=31536000, immutable"),

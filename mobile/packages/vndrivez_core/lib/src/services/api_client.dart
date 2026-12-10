@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -400,6 +401,24 @@ class VnDriveZApiClient {
       'reset_code': resetCode,
       'new_password': newPassword,
     });
+  }
+
+  Future<String> getOrCreateBiometricDeviceId(String appTag) async {
+    final existing = await _safeRead('vndz_bio_device_id');
+    if (existing != null &&
+        existing.trim().isNotEmpty &&
+        existing.contains('_') &&
+        existing.length >= 24) {
+      return existing.trim();
+    }
+    final rng = Random.secure();
+    final bytes = List<int>.generate(12, (_) => rng.nextInt(256));
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    final cleanTag =
+        appTag.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    final generated = '${cleanTag}_$hex';
+    await _safeWrite('vndz_bio_device_id', generated);
+    return generated;
   }
 
   Future<String> enrollBiometric({

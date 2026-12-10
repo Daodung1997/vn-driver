@@ -7,14 +7,17 @@ mod state;
 
 use axum::{
     extract::DefaultBodyLimit,
-    http::Method,
+    http::{header, HeaderValue, Method},
     routing::{delete, get, patch, post},
     Json, Router,
 };
 use serde_json::json;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use std::{net::SocketAddr, str::FromStr};
-use tower_http::{cors::CorsLayer, trace::TraceLayer};
+use tower_http::{
+    cors::{AllowOrigin, CorsLayer},
+    trace::TraceLayer,
+};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::{config::AppConfig, state::AppState};
@@ -75,8 +78,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     services::hazard_sync::spawn_background_hazard_sync(app_state.clone());
 
+    let extra_origins: Vec<String> = std::env::var("CORS_ALLOWED_ORIGINS")
+        .unwrap_or_default()
+        .split(',')
+        .map(|s| s.trim().trim_end_matches('/').to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+
     let cors = CorsLayer::new()
-        .allow_origin(tower_http::cors::Any)
+        .allow_origin(AllowOrigin::predicate(move |origin: &HeaderValue, _| {
+            let raw = origin.to_str().unwrap_or("").trim_end_matches('/');
+            if raw == "https://vndrivez-admin.vercel.app"
+                || (raw.starts_with("https://vndrivez-admin-") && raw.ends_with(".vercel.app"))
+                || raw.starts_with("http://localhost:")
+                || raw == "http://localhost"
+                || raw.starts_with("http://127.0.0.1:")
+                || raw == "http://127.0.0.1"
+            {
+                return true;
+            }
+            extra_origins.iter().any(|allowed| allowed == raw)
+        }))
         .allow_methods([
             Method::GET,
             Method::POST,
@@ -85,7 +107,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             Method::DELETE,
             Method::OPTIONS,
         ])
-        .allow_headers(tower_http::cors::Any);
+        .allow_headers([
+            header::AUTHORIZATION,
+            header::CONTENT_TYPE,
+            header::ACCEPT,
+            header::ACCEPT_LANGUAGE,
+        ]);
 
     let health_branch = config.neon_branch.clone();
     let health_branch_id = config.neon_branch_id.clone();

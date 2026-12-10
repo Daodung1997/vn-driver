@@ -221,10 +221,11 @@ class _UserProfileEditorSheetState extends State<UserProfileEditorSheet> {
         }
         final role = (_profile['role'] ?? '').toString().toUpperCase();
         final isDriver = role == 'DRIVER';
+        final devId = await widget.api.getOrCreateBiometricDeviceId(
+          isDriver ? 'flutter_vndrivez_driver' : 'flutter_vndrivez_customer',
+        );
         await widget.api.enrollBiometric(
-          deviceId: isDriver
-              ? 'flutter_vndrivez_driver'
-              : 'flutter_vndrivez_customer',
+          deviceId: devId,
           deviceName: isDriver ? 'VnDriveZ Driver' : 'VnDriveZ Customer',
         );
         if (!mounted) return;

@@ -203,6 +203,16 @@ pub async fn ensure_trip_room(
     let (comp_id, veh_id, drv_id, pass_id, code, title) =
         trip.ok_or_else(|| AppError::NotFound("Trip not found".to_string()))?;
 
+    let is_manager = matches!(
+        auth.role.as_str(),
+        "SUPER_ADMIN" | "DISPATCHER" | "COMPANY_ADMIN"
+    );
+    if !is_manager && drv_id != Some(auth.user_id) && pass_id != Some(auth.user_id) {
+        return Err(AppError::Forbidden(
+            "You do not belong to this trip chat room".to_string(),
+        ));
+    }
+
     let existing_id: Option<Uuid> = sqlx::query_scalar(
         "SELECT id FROM chat_rooms WHERE trip_id = $1 ORDER BY created_at DESC LIMIT 1",
     )
@@ -275,11 +285,53 @@ pub struct ChatMessageDto {
     pub created_at: DateTime<Utc>,
 }
 
+async fn ensure_room_access(
+    db: &sqlx::PgPool,
+    auth: &AuthUser,
+    room_id: Uuid,
+) -> AppResult<()> {
+    let is_global_mgr = matches!(auth.role.as_str(), "SUPER_ADMIN" | "DISPATCHER");
+    if is_global_mgr {
+        return Ok(());
+    }
+    let has_access: bool = sqlx::query_scalar(
+        r#"
+        SELECT (
+            EXISTS (SELECT 1 FROM chat_room_members WHERE room_id = $1 AND user_id = $2)
+            OR EXISTS (
+                SELECT 1 FROM chat_rooms r
+                LEFT JOIN dispatch_trips t ON t.id = r.trip_id
+                WHERE r.id = $1
+                  AND (
+                    t.driver_id = $2
+                    OR t.primary_passenger_id = $2
+                    OR ($3 = 'COMPANY_ADMIN' AND $4::uuid IS NOT NULL AND r.company_id = $4)
+                  )
+            )
+        )
+        "#,
+    )
+    .bind(room_id)
+    .bind(auth.user_id)
+    .bind(&auth.role)
+    .bind(auth.company_id)
+    .fetch_one(db)
+    .await?;
+
+    if !has_access {
+        return Err(AppError::Forbidden(
+            "You do not have access to this chat room".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 pub async fn list_messages(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(room_id): Path<Uuid>,
 ) -> AppResult<Json<serde_json::Value>> {
+    ensure_room_access(&state.db, &auth, room_id).await?;
     let rows = sqlx::query_as::<_, ChatMessageDto>(
         r#"
         SELECT
@@ -323,6 +375,7 @@ pub async fn send_message(
     Path(room_id): Path<Uuid>,
     Json(req): Json<SendMessageReq>,
 ) -> AppResult<Json<serde_json::Value>> {
+    ensure_room_access(&state.db, &auth, room_id).await?;
     let raw_text = req.text.unwrap_or_default();
     let trimmed_text = raw_text.trim();
     let has_attachment = req
