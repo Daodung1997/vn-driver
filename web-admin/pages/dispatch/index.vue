@@ -212,15 +212,6 @@
       </div>
 
       <div v-if="dimension !== 'QUEUE'" class="text-slate-500 font-medium flex items-center gap-2 ml-auto">
-        <button
-          v-if="period === 'DAY' && isSelectedToday"
-          type="button"
-          @click="scrollToNowHour"
-          class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold flex items-center gap-1 transition"
-        >
-          <Clock class="w-3 h-3" />
-          <span>{{ t('jumpNowBtn') }}</span>
-        </button>
         <span>{{ t('legendLoadedRows', { shown: entityRows.length, total: entityTotal }) }}</span>
         <span class="text-slate-300 hidden sm:inline">|</span>
         <span class="hidden sm:inline">{{ t('legendStamps') }}</span>
@@ -2420,21 +2411,6 @@ const isSelectedToday = computed(() => {
 })
 
 const currentLocalHour = computed(() => nowTick.value.getHours())
-
-const nowLineLeftPct = computed(() => {
-  const h = nowTick.value.getHours() + nowTick.value.getMinutes() / 60
-  if (h < 4 || h > 23) return null
-  return ((h - 4) / 19) * 100
-})
-
-const scrollToNowHour = () => {
-  if (!matrixScrollRef.value) return
-  const pct = (nowLineLeftPct.value ?? 25) / 100
-  matrixScrollRef.value.scrollTo({
-    left: Math.max(0, (matrixScrollRef.value.scrollWidth - 264) * pct - 240),
-    behavior: 'smooth'
-  })
-}
 
 const matrixScrollRef = ref<HTMLElement | null>(null)
 const rawEntities = ref<any[]>([])
