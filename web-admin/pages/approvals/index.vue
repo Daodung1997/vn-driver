@@ -1,7 +1,7 @@
 <template>
-  <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+  <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
     <!-- 1. 1-Tap Attendance & OT Approval -->
-    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 space-y-4">
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3.5 sm:p-5 space-y-4">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 class="text-sm font-bold text-slate-900">{{ t('apprTitle') }}</h2>

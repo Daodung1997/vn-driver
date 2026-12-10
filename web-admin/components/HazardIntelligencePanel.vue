@@ -16,9 +16,9 @@
         </p>
       </div>
 
-      <div class="flex flex-wrap items-end gap-2.5">
+      <div class="flex flex-wrap items-end gap-2 sm:gap-2.5">
         <!-- Region Filter -->
-        <div class="w-40">
+        <div class="w-[calc(50%-0.25rem)] sm:w-40">
           <label class="ui-filter-label">
             {{ locale === 'ja' ? '監視エリア' : locale === 'en' ? 'Region' : 'Khu vực giám sát' }}
           </label>
@@ -37,7 +37,7 @@
         </div>
 
         <!-- Period Filter -->
-        <div class="w-32">
+        <div class="w-[calc(50%-0.25rem)] sm:w-32">
           <label class="ui-filter-label">
             {{ locale === 'ja' ? '集計期間' : locale === 'en' ? 'Period' : 'Chu kỳ thống kê' }}
           </label>

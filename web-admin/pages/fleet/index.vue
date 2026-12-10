@@ -171,9 +171,9 @@
           </button>
         </div>
 
-        <!-- Floating Bottom-Left High-Contrast Frosted Card for Map Route & Vehicle Legend -->
+        <!-- Floating Bottom-Left High-Contrast Frosted Card for Map Route & Vehicle Legend (Desktop/Tablet) -->
         <div
-          class="absolute bottom-3 left-3 z-[400] max-w-[calc(100%-1.5rem)] bg-white/95 backdrop-blur-md text-slate-800 px-3 py-2 rounded-xl shadow-lg ring-1 ring-slate-900/10 border border-slate-300/90 flex flex-wrap items-center gap-1.5 text-[11px] font-bold"
+          class="hidden sm:flex absolute bottom-3 left-3 z-[400] max-w-[calc(100%-1.5rem)] bg-white/95 backdrop-blur-md text-slate-800 px-3 py-2 rounded-xl shadow-lg ring-1 ring-slate-900/10 border border-slate-300/90 flex-wrap items-center gap-1.5 text-[11px] font-bold"
         >
           <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-900 border border-blue-200/90">
             <span class="w-4 h-1 rounded-full bg-blue-600 shrink-0"></span>
@@ -203,13 +203,43 @@
         </div>
       </div>
 
+      <!-- Compact Mobile Map Legend Bar (< sm) placed cleanly below map so map stays unobstructed -->
+      <div
+        class="sm:hidden bg-white text-slate-800 px-3 py-2 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold"
+      >
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
+          <span class="w-3 h-1 rounded-full bg-blue-600"></span>
+          <span>{{ t('roadLegendDriven') }}</span>
+        </span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200">
+          <span class="w-3 h-0 border-t-2 border-dashed border-emerald-600"></span>
+          <span>{{ t('roadLegendAhead') }}</span>
+        </span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>{{ te('ON_TRIP') }}</span>
+        </span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
+          <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+          <span>{{ te('FIXED') }}</span>
+        </span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 text-violet-900 border border-violet-200">
+          <span class="w-2 h-2 rounded-full bg-violet-600"></span>
+          <span>{{ te('POOL') }}</span>
+        </span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-950 border border-amber-200">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span>{{ te('PARKED_WATCH') }}</span>
+        </span>
+      </div>
+
       <!-- Active Vehicle Road-Network Guidance + Daily Km History Card -->
-      <div v-if="activeVehicle" class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+      <div v-if="activeVehicle" class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
               <span
-                class="w-3 h-3 rounded-full inline-block"
+                class="w-3 h-3 rounded-full inline-block shrink-0"
                 :style="{ backgroundColor: vehicleBodyColor(activeVehicle) }"
               ></span>
               <span>{{ activeVehicle.plate_number }} — {{ activeVehicle.brand }} {{ activeVehicle.model }}</span>
@@ -224,13 +254,13 @@
             </p>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
             <NuxtLink
               :to="`/dispatch?q=${encodeURIComponent(activeVehicle.plate_number)}`"
-              class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold transition inline-flex items-center gap-1.5"
+              class="w-full sm:w-auto justify-center px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold transition inline-flex items-center gap-1.5"
             >
-              <CalendarClock class="w-3.5 h-3.5" />
-              <span>{{ t('fleetOpenDispatchBtn') }}</span>
+              <CalendarClock class="w-3.5 h-3.5 shrink-0" />
+              <span class="truncate">{{ t('fleetOpenDispatchBtn') }}</span>
             </NuxtLink>
 
             <button
@@ -238,40 +268,40 @@
               :disabled="togglingParked"
               @click="toggleParked(activeVehicle)"
               :class="[
-                'min-w-[136px] px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 transition shadow-2xs',
+                'w-full sm:w-auto sm:min-w-[136px] px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 transition shadow-2xs',
                 activeVehicle.parked_watch_enabled
                   ? 'bg-amber-500 text-white hover:bg-amber-600'
                   : 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100'
               ]"
             >
-              <Loader2 v-if="togglingParked" class="w-3.5 h-3.5 animate-spin" />
+              <Loader2 v-if="togglingParked" class="w-3.5 h-3.5 animate-spin shrink-0" />
               <span v-else>{{ activeVehicle.parked_watch_enabled ? '🔓' : '🔒' }}</span>
-              <span>{{ activeVehicle.parked_watch_enabled ? t('parkedWatchOff') : t('parkedWatch') }}</span>
+              <span class="truncate">{{ activeVehicle.parked_watch_enabled ? t('parkedWatchOff') : t('parkedWatch') }}</span>
             </button>
 
             <button
               type="button"
               :disabled="simulatingGps"
               @click="stepAlongRoad(activeVehicle)"
-              class="min-w-[128px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
+              class="w-full sm:w-auto sm:min-w-[128px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
             >
-              <Loader2 v-if="simulatingGps" class="w-3.5 h-3.5 animate-spin" />
+              <Loader2 v-if="simulatingGps" class="w-3.5 h-3.5 animate-spin shrink-0" />
               <span v-else>📡</span>
-              <span>{{ t('simulateGps') }}</span>
+              <span class="truncate">{{ t('simulateGps') }}</span>
             </button>
 
             <button
               type="button"
               @click="toggleAutoDrive"
               :class="[
-                'min-w-[132px] px-3 py-2 rounded-xl text-xs font-bold shadow-2xs transition inline-flex items-center justify-center gap-1.5',
+                'w-full sm:w-auto sm:min-w-[132px] px-3 py-2 rounded-xl text-xs font-bold shadow-2xs transition inline-flex items-center justify-center gap-1.5',
                 autoDriving
                   ? 'bg-rose-600 hover:bg-rose-700 text-white'
                   : 'bg-indigo-600 hover:bg-indigo-700 text-white'
               ]"
             >
-              <Navigation class="w-3.5 h-3.5" />
-              <span>{{ autoDriving ? t('autoDriveStopBtn') : t('autoDriveStartBtn') }}</span>
+              <Navigation class="w-3.5 h-3.5 shrink-0" />
+              <span class="truncate">{{ autoDriving ? t('autoDriveStopBtn') : t('autoDriveStartBtn') }}</span>
             </button>
 
             <button
@@ -279,11 +309,11 @@
               type="button"
               :disabled="simulatingOffRoute"
               @click="simulateOffRouteTurn(activeVehicle)"
-              class="min-w-[124px] px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 disabled:opacity-60 text-orange-700 border border-orange-300 text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
+              class="col-span-2 sm:col-span-1 w-full sm:w-auto sm:min-w-[124px] px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 disabled:opacity-60 text-orange-700 border border-orange-300 text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
             >
-              <Loader2 v-if="simulatingOffRoute" class="w-3.5 h-3.5 animate-spin" />
+              <Loader2 v-if="simulatingOffRoute" class="w-3.5 h-3.5 animate-spin shrink-0" />
               <span v-else>↪</span>
-              <span>{{ t('testOffRouteBtn') }}</span>
+              <span class="truncate">{{ t('testOffRouteBtn') }}</span>
             </button>
           </div>
         </div>
@@ -446,7 +476,7 @@
 
         <!-- Daily Km History Table -->
         <div class="overflow-x-auto">
-          <table class="w-full text-xs text-left border-t border-slate-100">
+          <table class="w-full min-w-[460px] text-xs text-left border-t border-slate-100">
             <thead class="text-slate-500 font-semibold border-b border-slate-100">
               <tr>
                 <th class="py-2.5">{{ t('fleetColDate') }}</th>

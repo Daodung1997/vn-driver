@@ -1,7 +1,7 @@
 <template>
-  <div class="ui-card p-2.5 flex flex-wrap items-center justify-between gap-3">
-    <!-- Left: Clean Segmented Module Switcher with Lucide Icons -->
-    <div class="flex flex-wrap gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/70">
+  <div class="ui-card p-2 sm:p-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
+    <!-- Left: Clean Segmented Module Switcher (Scrollable Rail on Mobile/Tablet) -->
+    <div class="w-full lg:w-auto flex flex-nowrap lg:flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 overflow-x-auto no-scrollbar">
       <NuxtLink
         v-for="m in modulesList"
         :key="m.slug"

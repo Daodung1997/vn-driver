@@ -6,7 +6,7 @@
     <!-- Main Dedicated List Card -->
     <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
       <!-- Header + Dedicated Create Page CTA -->
-      <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div class="px-3.5 sm:px-5 py-3 sm:py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div class="flex items-center gap-2">
             <h2 class="text-sm font-bold text-slate-900">{{ pageTitle }}</h2>
@@ -240,7 +240,7 @@
       <!-- ================================================================= -->
       <!-- DEDICATED SCROLLABLE DATA TABLE (30 RECORDS PER BATCH!)           -->
       <!-- ================================================================= -->
-      <div ref="tableScrollRef" @scroll="onTableScroll" class="max-h-[63vh] overflow-y-auto">
+      <div ref="tableScrollRef" @scroll="onTableScroll" class="max-h-[65dvh] overflow-auto">
         <div v-if="loading && rows.length === 0" class="p-8 space-y-3">
           <div v-for="n in 6" :key="n" class="animate-pulse h-11 bg-slate-100 rounded-xl"></div>
         </div>
@@ -250,7 +250,7 @@
         </div>
 
         <!-- 1. ACCOUNTS TABLE -->
-        <table v-else-if="resource === 'accounts'" class="w-full text-xs text-left">
+        <table v-else-if="resource === 'accounts'" class="w-full min-w-[780px] text-xs text-left">
           <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold sticky top-0 z-10">
             <tr>
               <th class="p-3.5">{{ t('colAccUser') }}</th>
@@ -331,7 +331,7 @@
         </table>
 
         <!-- 2. VEHICLES TABLE -->
-        <table v-else-if="resource === 'vehicles'" class="w-full text-xs text-left">
+        <table v-else-if="resource === 'vehicles'" class="w-full min-w-[780px] text-xs text-left">
           <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold sticky top-0 z-10">
             <tr>
               <th class="p-3.5">{{ t('colPlateCode') }}</th>

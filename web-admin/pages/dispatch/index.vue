@@ -154,11 +154,11 @@
         </div>
 
         <!-- Primary Dispatch Actions -->
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             @click="openBlockDrawer"
-            class="h-9 px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold transition inline-flex items-center gap-1.5 shadow-2xs"
+            class="flex-1 sm:flex-initial justify-center h-9 px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold transition inline-flex items-center gap-1.5 shadow-2xs"
           >
             <Wrench class="w-3.5 h-3.5 text-amber-600" />
             <span>{{ t('dispBlockBtn') }}</span>
@@ -166,7 +166,7 @@
           <button
             type="button"
             @click="openCreateModal()"
-            class="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm shadow-blue-600/20 transition inline-flex items-center gap-1.5"
+            class="flex-1 sm:flex-initial justify-center h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm shadow-blue-600/20 transition inline-flex items-center gap-1.5"
           >
             <Plus class="w-3.5 h-3.5" />
             <span>{{ t('dispCreateBtn') }}</span>
@@ -334,8 +334,8 @@
       @scroll="onMatrixScroll"
       @mouseup="finishDragRange"
       :class="[
-        'bg-white rounded-2xl border border-slate-200 shadow-2xs max-h-[calc(100vh-174px)] relative w-full',
-        period === 'DAY' ? 'overflow-auto' : 'overflow-y-auto overflow-x-hidden'
+        'bg-white rounded-2xl border border-slate-200 shadow-2xs max-h-[calc(100dvh-174px)] relative w-full',
+        period === 'DAY' ? 'overflow-auto' : 'overflow-auto lg:overflow-x-hidden'
       ]"
     >
       <div v-if="entityLoading && entityRows.length === 0" class="p-6 space-y-3">
@@ -352,8 +352,8 @@
       <!-- ===================================================================== -->
       <!-- VIEW B: DAY HOURLY TIMELINE (04:00 -> 22:00) + DRAG SELECT & DND      -->
       <!-- ===================================================================== -->
-      <div v-else-if="period === 'DAY'" class="min-w-[980px] lg:min-w-0 w-full relative">
-        <div class="grid grid-cols-[264px_1fr] border-b border-blue-600 bg-blue-800 text-white sticky top-0 z-30">
+      <div v-else-if="period === 'DAY'" class="min-w-[880px] lg:min-w-0 w-full relative">
+        <div class="grid grid-cols-[164px_1fr] sm:grid-cols-[220px_1fr] lg:grid-cols-[264px_1fr] border-b border-blue-600 bg-blue-800 text-white sticky top-0 z-30">
           <div class="p-2.5 font-extrabold text-xs border-r border-blue-700 sticky left-0 bg-blue-800 z-30 flex items-center justify-between">
             <span>{{ dimensionHeaderLabel }}</span>
             <span class="font-mono text-[10px] text-cyan-200">{{ selectedDate }}</span>
@@ -375,7 +375,7 @@
         <div
           v-for="row in entityRows"
           :key="row.id"
-          class="grid grid-cols-[264px_1fr] border-b border-slate-100 hover:bg-slate-50/70 transition-colors"
+          class="grid grid-cols-[164px_1fr] sm:grid-cols-[220px_1fr] lg:grid-cols-[264px_1fr] border-b border-slate-100 hover:bg-slate-50/70 transition-colors"
         >
           <div
             :class="[
@@ -483,9 +483,9 @@
       <!-- ===================================================================== -->
       <!-- VIEW C: WEEK 7-DAY FULL-WIDTH MATRIX (ZERO HORIZONTAL SCROLL!)        -->
       <!-- ===================================================================== -->
-      <table v-else-if="period === 'WEEK'" class="w-full table-fixed text-xs border-collapse">
+      <table v-else-if="period === 'WEEK'" class="w-full min-w-[820px] lg:min-w-0 table-fixed text-xs border-collapse">
         <colgroup>
-          <col class="w-[164px] lg:w-[196px] xl:w-[224px]" />
+          <col class="w-[140px] sm:w-[164px] lg:w-[196px] xl:w-[224px]" />
           <col v-for="d in weekDays" :key="'wk-col-' + d.dateStr" />
         </colgroup>
         <thead class="sticky top-0 z-30">
@@ -602,9 +602,9 @@
       <!-- ===================================================================== -->
       <!-- VIEW D1: MONTH 30/31-DAY FULL-WIDTH MATRIX (ZERO HORIZONTAL SCROLL!)  -->
       <!-- ===================================================================== -->
-      <table v-else-if="monthLayout === 'MATRIX'" class="w-full table-fixed text-[10.5px] border-collapse">
+      <table v-else-if="monthLayout === 'MATRIX'" class="w-full min-w-[1060px] lg:min-w-0 table-fixed text-[10.5px] border-collapse">
         <colgroup>
-          <col class="w-[148px] lg:w-[176px] xl:w-[204px]" />
+          <col class="w-[140px] sm:w-[148px] lg:w-[176px] xl:w-[204px]" />
           <col v-for="day in monthDays" :key="'mo-col-' + day.dateStr" />
           <col class="w-[42px] lg:w-[48px]" />
         </colgroup>
@@ -712,7 +712,7 @@
       <!-- ===================================================================== -->
       <!-- VIEW D2: MONTH 7-COLUMN CALENDAR GRID (MON -> SUN, ZERO H-SCROLL!)    -->
       <!-- ===================================================================== -->
-      <div v-else class="w-full">
+      <div v-else class="w-full min-w-[660px] lg:min-w-0">
         <div class="grid grid-cols-7 bg-blue-800 text-white sticky top-0 z-30 border-b border-blue-700">
           <div
             v-for="(wdName, wIdx) in weekHeaderLabels"
@@ -841,7 +841,7 @@
         <form
           @submit.prevent="submitTripForm"
           novalidate
-          class="w-full max-w-[660px] h-screen bg-slate-100/85 border-l border-slate-200 shadow-2xl flex flex-col text-xs animate-slide-in-right"
+          class="w-full max-w-[660px] h-[100dvh] bg-slate-100/85 border-l border-slate-200 shadow-2xl flex flex-col text-xs animate-slide-in-right"
         >
           <div class="px-4 py-3 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-center justify-between shrink-0">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -1594,8 +1594,8 @@
     <!-- ========================================================================= -->
     <Transition name="drawer-fade">
       <div v-if="selectedTrip" @click.self="selectedTrip = null" class="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] z-50 flex justify-end select-text">
-        <div class="w-full max-w-lg h-screen bg-white border-l border-slate-200 shadow-2xl flex flex-col text-xs animate-slide-in-right">
-          <div class="px-5 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-start justify-between gap-3 shrink-0">
+        <div class="w-full max-w-lg h-[100dvh] bg-white border-l border-slate-200 shadow-2xl flex flex-col text-xs animate-slide-in-right">
+          <div class="px-4 sm:px-5 py-3.5 sm:py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-start justify-between gap-3 shrink-0">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span :class="['px-2 py-0.5 rounded-md text-white font-bold text-[10px] ring-1 ring-white/30', tripColorBg(selectedTrip)]">
@@ -1628,9 +1628,9 @@
             </button>
           </div>
 
-          <div class="flex-1 overflow-y-auto p-5 space-y-4">
+          <div class="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
             <!-- Quick Set-Time/Repeat, Clone, Return Trip & 1-Click Live Map / Trip Chat Bar -->
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 type="button"
                 @click="openQuickTimeModal(selectedTrip)"
@@ -1657,7 +1657,7 @@
               </button>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <NuxtLink
                 :to="`/chat?trip_id=${selectedTrip.id}`"
                 class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold flex items-center justify-center gap-1.5 transition"

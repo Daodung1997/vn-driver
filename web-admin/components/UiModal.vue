@@ -3,7 +3,7 @@
     <div
       v-if="modelValue"
       @click.self="$emit('update:modelValue', false)"
-      class="fixed inset-0 z-[70] bg-blue-950/35 backdrop-blur-[2px] flex items-center justify-center p-4"
+      class="fixed inset-0 z-[70] bg-blue-950/35 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4"
     >
       <div
         :class="[
@@ -11,7 +11,7 @@
           resolvedWidthClass
         ]"
       >
-        <div class="px-6 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-center justify-between gap-3">
+        <div class="px-4 py-3 sm:px-6 sm:py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-center justify-between gap-3">
           <div class="min-w-0">
             <h3 class="text-sm sm:text-base font-extrabold text-white">{{ title }}</h3>
             <p v-if="subtitle" class="text-[11.5px] text-blue-100 mt-0.5 truncate">{{ subtitle }}</p>
@@ -24,7 +24,7 @@
             ✕
           </button>
         </div>
-        <div class="p-6 max-h-[86vh] overflow-y-auto">
+        <div class="p-4 sm:p-6 max-h-[85dvh] overflow-y-auto">
           <slot />
         </div>
       </div>

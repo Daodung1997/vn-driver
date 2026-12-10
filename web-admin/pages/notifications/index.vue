@@ -277,7 +277,7 @@
       </div>
 
       <div v-else class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-xs">
+        <table class="w-full min-w-[760px] text-left border-collapse text-xs">
           <thead>
             <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-600 uppercase tracking-wider">
               <th class="px-4 py-3">{{ L('Thời gian', 'Time', '日時') }}</th>

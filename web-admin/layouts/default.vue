@@ -2,8 +2,16 @@
   <div class="min-h-screen bg-slate-100/90 flex flex-col">
     <!-- Rich Vibrant Royal-Ocean Blue Top Horizontal Enterprise Navigation Bar -->
     <header class="h-14 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 text-white border-b border-blue-600/50 px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sticky top-0 z-40 shadow-md shadow-blue-900/10">
-      <!-- Left: Brand + Horizontal Navigation Links -->
-      <div class="flex items-center gap-2.5 lg:gap-3.5 min-w-0">
+      <!-- Left: Mobile Hamburger + Brand + Desktop Horizontal Navigation Links -->
+      <div class="flex items-center gap-2 sm:gap-2.5 lg:gap-3.5 min-w-0">
+        <button
+          type="button"
+          @click="showMobileMenu = true"
+          class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white shrink-0 transition"
+          :title="locale === 'ja' ? 'メニュー' : locale === 'en' ? 'Menu' : 'Mở menu điều hướng'"
+        >
+          <Menu class="w-4 h-4" />
+        </button>
         <NuxtLink to="/" class="flex items-center gap-2 shrink-0 group">
           <BrandLogoAdmin size="sm" class="w-8 h-8 group-hover:scale-105 transition-transform shadow-sm rounded-lg ring-1 ring-white/25" />
           <div class="leading-tight hidden sm:block">
@@ -17,7 +25,7 @@
 
         <div class="h-5 w-px bg-white/20 hidden md:block shrink-0"></div>
 
-        <nav class="flex items-center gap-0.5 xl:gap-1 overflow-x-auto no-scrollbar py-1">
+        <nav class="hidden lg:flex items-center gap-0.5 xl:gap-1 overflow-x-auto no-scrollbar py-1">
           <NuxtLink
             v-for="item in navItems"
             :key="item.to"
@@ -78,17 +86,17 @@
           <span class="text-blue-50 font-semibold">{{ wsConnected ? t('wsOnline') : t('wsOffline') }}</span>
         </div>
 
-        <div class="flex items-center gap-0.5 bg-blue-900/40 p-0.5 rounded-xl border border-white/20">
+        <div class="flex items-center gap-0.5 bg-blue-900/40 p-0.5 rounded-xl border border-white/20 shrink-0">
           <button
             v-for="lang in (['vi', 'en', 'ja'] as const)"
             :key="lang"
             @click="changeLang(lang)"
             :class="[
-              'px-2 py-1 rounded-lg text-[11px] font-bold transition',
+              'px-1.5 sm:px-2 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-bold transition',
               locale === lang ? 'bg-white text-blue-800 shadow-2xs' : 'text-blue-100 hover:text-white hover:bg-white/10'
             ]"
           >
-            {{ lang === 'vi' ? 'VI' : lang === 'en' ? 'EN' : '日本語' }}
+            {{ lang === 'vi' ? 'VI' : lang === 'en' ? 'EN' : 'JP' }}
           </button>
         </div>
 
@@ -108,7 +116,7 @@
           <div v-else class="w-7 h-7 rounded-full bg-white/20 border border-white/30 flex items-center justify-center text-[11px] font-bold text-white shrink-0">
             {{ userInitials }}
           </div>
-          <div class="text-left leading-tight">
+          <div class="hidden xl:block text-left leading-tight">
             <div class="text-xs font-bold text-white max-w-[130px] truncate">{{ user.full_name }}</div>
             <div class="text-[10px] text-cyan-200 font-semibold tracking-wide">{{ user.phone || te(user.role) }}</div>
           </div>
@@ -116,11 +124,11 @@
 
         <button
           @click="handleLogout"
-          class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-rose-500 border border-white/20 hover:border-rose-400 text-[11px] font-bold text-white transition"
+          class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-rose-500 border border-white/20 hover:border-rose-400 text-[11px] font-bold text-white transition"
           :title="t('logout')"
         >
           <LogOut class="w-3.5 h-3.5" />
-          <span class="hidden sm:inline">{{ t('logout') }}</span>
+          <span class="hidden lg:inline">{{ t('logout') }}</span>
         </button>
       </div>
     </header>
@@ -130,8 +138,8 @@
       :class="[
         'flex-1 w-full overflow-x-hidden',
         route.path.startsWith('/dispatch') || route.path.startsWith('/fleet')
-          ? 'px-2 sm:px-3 py-2.5'
-          : 'px-3.5 sm:px-5 py-4'
+          ? 'px-2 sm:px-3 py-2 sm:py-2.5'
+          : 'px-3 sm:px-5 py-3 sm:py-4'
       ]"
     >
       <slot />
@@ -140,13 +148,115 @@
     <ToastContainer />
     <GlobalQuickCommandModal v-model="showQuickSearch" />
 
+    <!-- Mobile / Tablet Navigation Drawer (< lg) -->
+    <div
+      v-if="showMobileMenu"
+      @click.self="showMobileMenu = false"
+      class="fixed inset-0 bg-slate-950/40 backdrop-blur-[2px] z-50 flex lg:hidden"
+    >
+      <div class="w-[84vw] max-w-[320px] h-[100dvh] bg-white shadow-2xl flex flex-col border-r border-slate-200">
+        <div class="px-4 py-3.5 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 text-white flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-sm tracking-tight">VnDriveZ Admin</span>
+            <span
+              :class="[
+                'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border',
+                wsConnected ? 'bg-emerald-500/20 border-emerald-300/40 text-emerald-100' : 'bg-amber-500/20 border-amber-300/40 text-amber-100'
+              ]"
+            >
+              <span :class="['w-1.5 h-1.5 rounded-full', wsConnected ? 'bg-emerald-300' : 'bg-amber-300']"></span>
+              {{ wsConnected ? t('wsOnline') : t('wsOffline') }}
+            </span>
+          </div>
+          <button
+            type="button"
+            @click="showMobileMenu = false"
+            class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white flex items-center justify-center"
+          >
+            <X class="w-4 h-4" />
+          </button>
+        </div>
+
+        <!-- Mobile Profile Summary -->
+        <button
+          v-if="user"
+          type="button"
+          @click="showMobileMenu = false; openSelfProfileModal()"
+          class="mx-3 mt-3 p-3 rounded-xl bg-slate-50 hover:bg-blue-50/60 border border-slate-200 flex items-center gap-3 text-left transition shrink-0"
+        >
+          <img
+            v-if="resolveMediaUrl(user.avatar_url)"
+            :src="resolveMediaUrl(user.avatar_url)"
+            class="w-10 h-10 rounded-full object-cover border border-blue-200 shrink-0"
+            alt="Avatar"
+          />
+          <div v-else class="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-extrabold shrink-0">
+            {{ userInitials }}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-extrabold text-slate-900 truncate">{{ user.full_name }}</div>
+            <div class="text-[11px] text-slate-500 truncate">{{ user.phone || te(user.role) }}</div>
+          </div>
+        </button>
+
+        <!-- Primary Mobile Nav Links -->
+        <nav class="flex-1 overflow-y-auto p-3 space-y-1">
+          <NuxtLink
+            v-for="item in navItems"
+            :key="item.to"
+            :to="item.to"
+            @click="showMobileMenu = false"
+            :class="[
+              'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition',
+              (item.to === '/' ? route.path === '/' : route.path.startsWith(item.to))
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-700 hover:bg-slate-100'
+            ]"
+          >
+            <component :is="item.icon" class="w-4 h-4 shrink-0" />
+            <span>{{ t(item.label) }}</span>
+          </NuxtLink>
+
+          <div class="pt-2 mt-2 border-t border-slate-200 space-y-1">
+            <NuxtLink
+              to="/welcome"
+              @click="showMobileMenu = false"
+              class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+            >
+              <Globe class="w-4 h-4 shrink-0 text-blue-600" />
+              <span>{{ locale === 'ja' ? 'サービス紹介ページ' : locale === 'en' ? 'Landing Page' : 'Trang giới thiệu VnDriveZ' }}</span>
+            </NuxtLink>
+            <button
+              type="button"
+              @click="showMobileMenu = false; openNotifManagementPage()"
+              class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition text-left"
+            >
+              <Bell class="w-4 h-4 shrink-0 text-blue-600" />
+              <span>{{ locale === 'ja' ? '通知履歴管理' : locale === 'en' ? 'Notification History' : 'Quản lý lịch sử thông báo' }}</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="p-3 border-t border-slate-200 bg-slate-50 shrink-0">
+          <button
+            type="button"
+            @click="showMobileMenu = false; handleLogout()"
+            class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition"
+          >
+            <LogOut class="w-4 h-4" />
+            <span>{{ t('logout') }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Slide-Over Notification Inbox Drawer -->
     <div
       v-if="showNotifDrawer"
       @click.self="showNotifDrawer = false"
       class="fixed inset-0 bg-slate-950/30 backdrop-blur-[2px] z-50 flex justify-end"
     >
-      <div class="w-full max-w-md h-screen bg-slate-50 border-l border-slate-200 shadow-2xl flex flex-col text-xs">
+      <div class="w-full max-w-md h-[100dvh] bg-slate-50 border-l border-slate-200 shadow-2xl flex flex-col text-xs">
         <div class="px-4 py-3 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 text-white flex items-center justify-between shrink-0">
           <div class="flex items-center gap-2">
             <Bell class="w-4 h-4 text-cyan-200" />
@@ -407,7 +517,8 @@ import {
   LogOut,
   Save,
   X,
-  Loader2
+  Loader2,
+  Menu
 } from 'lucide-vue-next'
 import type { LocaleCode } from '~/utils/i18n'
 
@@ -439,6 +550,7 @@ const {
 const showProfileModal = ref(false)
 const showQuickSearch = ref(false)
 const showNotifDrawer = ref(false)
+const showMobileMenu = ref(false)
 const notifFilter = ref<'ALL' | 'UNREAD' | 'REQUESTS' | 'PROXIMITY' | 'ALERTS'>('ALL')
 
 const countByCategories = (cats: string[]) =>

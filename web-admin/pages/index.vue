@@ -118,15 +118,15 @@
       </NuxtLink>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
       <!-- Today's Schedule Snapshot -->
-      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5">
-        <div class="flex items-center justify-between mb-4 gap-3">
+      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3.5 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-3.5 sm:mb-4 gap-2.5 sm:gap-3">
           <div>
             <h2 class="text-sm font-bold text-slate-900">{{ t('dashTodayScheduleTitle') }}</h2>
             <p class="text-xs text-slate-500">{{ t('dashTodayScheduleSub') }}</p>
           </div>
-          <NuxtLink to="/dispatch" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shrink-0">
+          <NuxtLink to="/dispatch" class="w-full sm:w-auto text-center px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shrink-0">
             {{ t('dashOpenMatrixBtn') }}
           </NuxtLink>
         </div>
@@ -140,7 +140,7 @@
             v-for="trip in todayTrips"
             :key="trip.id"
             :to="`/dispatch?trip_id=${trip.id}`"
-            class="p-3.5 rounded-xl border border-slate-200/90 hover:border-blue-400 hover:bg-blue-50/20 flex items-center justify-between gap-4 transition block"
+            class="p-3 sm:p-3.5 rounded-xl border border-slate-200/90 hover:border-blue-400 hover:bg-blue-50/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 transition block"
           >
             <div class="flex items-start gap-3 min-w-0">
               <div
@@ -173,11 +173,11 @@
                 </div>
               </div>
             </div>
-            <div class="text-right shrink-0">
+            <div class="flex items-center sm:block sm:text-right justify-between gap-2 shrink-0 pl-4 sm:pl-0">
               <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700">
                 {{ te(trip.status) }}
               </span>
-              <div class="text-[11px] text-slate-500 mt-1 font-medium">{{ trip.driver_name || t('dashUnassignedDriver') }}</div>
+              <div class="text-[11px] text-slate-500 sm:mt-1 font-medium">{{ trip.driver_name || t('dashUnassignedDriver') }}</div>
             </div>
           </NuxtLink>
         </div>
@@ -217,9 +217,9 @@
     </div>
 
     <!-- Section 3.1 & G9: Monthly Contract Quota Billing Reconciliation + Proactive Maintenance & Backup Warm-up Watch -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
       <!-- Left 2 Cols: Corporate Rental Monthly Km Quota, OT & Expenses Reconciliation -->
-      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5">
+      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3.5 sm:p-5">
         <div class="flex items-center justify-between gap-2 mb-3">
           <div>
             <h2 class="text-sm font-bold text-slate-900">{{ t('quotaPanelTitle') }}</h2>
@@ -231,7 +231,7 @@
         </div>
 
         <div class="overflow-x-auto">
-          <table class="w-full text-xs text-left">
+          <table class="w-full min-w-[540px] text-xs text-left">
             <thead class="text-slate-500 font-semibold border-b border-slate-200">
               <tr>
                 <th class="py-2.5 pr-3">{{ t('colCompanyClient') }}</th>

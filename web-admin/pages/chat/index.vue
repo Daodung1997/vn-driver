@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs h-[80vh] grid grid-cols-1 md:grid-cols-[350px_1fr] overflow-hidden relative">
-    <!-- Left Room List with Search & Create Room Action -->
-    <div class="border-r border-slate-200 flex flex-col bg-white">
+  <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs h-[calc(100dvh-6.25rem)] min-h-[500px] grid grid-cols-1 md:grid-cols-[270px_1fr] lg:grid-cols-[340px_1fr] overflow-hidden relative">
+    <!-- Left Room List with Search & Create Room Action (Hidden on Mobile when Viewing Active Room) -->
+    <div :class="['border-r border-slate-200 flex-col bg-white min-h-0', mobileChatOpen && activeRoom ? 'hidden md:flex' : 'flex']">
       <div class="p-4 border-b border-slate-200 space-y-2.5">
         <div class="flex items-start justify-between gap-2">
           <div>
@@ -67,7 +67,7 @@
     <!-- Right Message Stream -->
     <div
       v-if="activeRoom"
-      class="flex flex-col h-full bg-slate-50/60"
+      :class="['flex-col h-full min-h-0 bg-slate-50/60', mobileChatOpen ? 'flex' : 'hidden md:flex']"
       @dragover.prevent
       @drop.prevent="onDropFiles"
     >
@@ -120,11 +120,24 @@
         </div>
       </div>
 
-      <div ref="msgScrollRef" class="flex-1 p-5 overflow-y-auto space-y-3.5">
+      <!-- Mobile Back-to-Rooms Strip (< md) -->
+      <div class="md:hidden px-3 py-2 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <button
+          type="button"
+          @click="mobileChatOpen = false"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
+        >
+          <ArrowLeft class="w-3.5 h-3.5" />
+          <span>{{ trChat('Danh sách phòng', 'Rooms', 'ルーム一覧') }}</span>
+        </button>
+        <span class="text-xs font-bold text-slate-700 truncate">{{ activeRoom.name }}</span>
+      </div>
+
+      <div ref="msgScrollRef" class="flex-1 p-3 sm:p-5 overflow-y-auto space-y-3 sm:space-y-3.5">
         <div
           v-for="m in chatMessages"
           :key="m.id"
-          :class="['flex flex-col max-w-lg', m.sender_id === user?.id ? 'ml-auto items-end' : 'items-start']"
+          :class="['flex flex-col max-w-[88%] sm:max-w-lg', m.sender_id === user?.id ? 'ml-auto items-end' : 'items-start']"
         >
           <div class="text-[11px] text-slate-500 mb-1 px-1">
             <b>{{ m.sender_name }}</b> ({{ te(m.sender_role) }}) • <span class="uppercase font-bold">{{ m.original_lang }}</span>
@@ -191,8 +204,8 @@
       </div>
 
       <!-- Quick Phrases, Pending S3 Attachment Chip & Composer -->
-      <div class="p-3.5 bg-white border-t border-slate-200 space-y-2.5">
-        <div class="flex gap-1.5 overflow-x-auto pb-0.5">
+      <div class="p-2.5 sm:p-3.5 bg-white border-t border-slate-200 space-y-2 sm:space-y-2.5">
+        <div class="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
           <button
             v-for="phrase in quickPhrases"
             :key="phrase"
@@ -234,10 +247,10 @@
           </button>
         </div>
 
-        <form @submit.prevent="sendChat" class="flex items-center gap-2">
+        <form @submit.prevent="sendChat" class="flex items-center gap-1.5 sm:gap-2">
           <label
             :class="[
-              'min-w-[104px] px-3 py-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/60 text-slate-600 hover:text-blue-700 cursor-pointer inline-flex items-center justify-center gap-1.5 text-xs font-bold shrink-0 transition',
+              'min-w-[44px] sm:min-w-[104px] px-2.5 sm:px-3 py-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/60 text-slate-600 hover:text-blue-700 cursor-pointer inline-flex items-center justify-center gap-1.5 text-xs font-bold shrink-0 transition',
               uploadingFile ? 'opacity-60 pointer-events-none' : ''
             ]"
             :title="trChat('Đính kèm Ảnh hoặc Tệp (Lưu S3)', 'Attach Image or File (S3)', '画像・ファイルを添付 (S3)')"
@@ -258,12 +271,12 @@
             v-model="draft"
             @paste="onPasteClipboard"
             :placeholder="pendingAttachment ? trChat('Nhập ghi chú kèm theo (hoặc bấm Gửi ngay)...', 'Add optional caption or press Send...', 'コメントを入力（またはそのまま送信）...') : t('chatInputPh')"
-            class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/15"
+            class="flex-1 min-w-0 px-3 sm:px-4 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/15"
           />
           <button
             type="submit"
             :disabled="sendingMsg || uploadingFile || (!draft.trim() && !pendingAttachment)"
-            class="min-w-[108px] px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:pointer-events-none text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
+            class="min-w-[78px] sm:min-w-[108px] px-3 sm:px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:pointer-events-none text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition shrink-0"
           >
             <Loader2 v-if="sendingMsg" class="w-3.5 h-3.5 animate-spin" />
             <Send v-else class="w-3.5 h-3.5" />
@@ -274,8 +287,8 @@
     </div>
 
     <!-- Create New Chat Room Modal -->
-    <div v-if="showNewRoomModal" @click.self="!creatingRoom && (showNewRoomModal = false)" class="fixed inset-0 bg-slate-950/45 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-      <form @submit.prevent="createChatRoom" novalidate class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-xs">
+    <div v-if="showNewRoomModal" @click.self="!creatingRoom && (showNewRoomModal = false)" class="fixed inset-0 bg-slate-950/45 backdrop-blur-xs z-50 flex items-center justify-center p-2.5 sm:p-4">
+      <form @submit.prevent="createChatRoom" novalidate class="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl border border-slate-200 space-y-4 text-xs">
         <div class="text-sm font-bold text-slate-900">{{ t('createRoomTitle') }}</div>
         <UiField :label="t('roomNamePh')" required :error="roomFv.errorOf('name')">
           <input
@@ -316,7 +329,7 @@
 </template>
 
 <script setup lang="ts">
-import { Search, Paperclip, Download, Plus, Send, X, Loader2 } from 'lucide-vue-next'
+import { Search, Paperclip, Download, Plus, Send, X, Loader2, ArrowLeft } from 'lucide-vue-next'
 import type { FormattedAsyncOption } from '~/components/AsyncSelect.vue'
 import type { S3UploadedAsset } from '~/composables/useAppState'
 
@@ -325,6 +338,7 @@ const route = useRoute()
 const toast = useToast()
 const rooms = ref<any[]>([])
 const activeRoom = ref<any>(null)
+const mobileChatOpen = ref(false)
 const chatMessages = ref<any[]>([])
 const draft = ref('')
 const roomSearch = ref('')
@@ -401,6 +415,7 @@ const scrollToBottom = () => {
 
 const selectRoom = async (room: any) => {
   activeRoom.value = room
+  mobileChatOpen.value = true
   const res = await apiFetch(`/chat/rooms/${room.id}/messages`)
   chatMessages.value = res.data
   scrollToBottom()
