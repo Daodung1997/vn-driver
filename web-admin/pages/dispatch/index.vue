@@ -178,15 +178,15 @@
     <!-- ========================================================================= -->
     <!-- INTERACTIVE 4-COLOR FILTER CHIPS + DRAG/DROP HINT + PAGINATION METRICS    -->
     <!-- ========================================================================= -->
-    <div class="bg-white rounded-xl border border-slate-200/80 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-      <div class="flex flex-wrap items-center gap-1.5">
+    <div class="bg-white rounded-xl border border-slate-200/80 px-3 py-1.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 text-[11px]">
+      <div class="flex flex-wrap items-center gap-1 min-w-0">
         <button
           v-for="chip in colorFilterChips"
           :key="chip.id"
           type="button"
           @click="activeColorFilter = chip.id"
           :class="[
-            'px-2.5 py-1 rounded-lg font-semibold transition flex items-center gap-1.5 border',
+            'px-2 py-0.5 rounded-lg font-semibold transition flex items-center gap-1 border whitespace-nowrap',
             activeColorFilter === chip.id
               ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
               : 'bg-slate-50/80 hover:bg-slate-100 text-slate-700 border-slate-200/80'
@@ -204,13 +204,22 @@
           </span>
         </button>
 
-        <span class="hidden 2xl:inline-flex items-center gap-1 text-slate-400 pl-2">
-          <Sparkles class="w-3.5 h-3.5 text-blue-500" />
-          <span>{{ t('dragRangeHint') }}</span>
+        <span
+          :title="
+            locale === 'ja'
+              ? '空き時間セルをドラッグして複数時間を一括選択、または運行バーをドラッグ＆ドロップして時間・車両を変更できます'
+              : locale === 'en'
+              ? 'Drag across empty hour cells to select a time range, or drag & drop a trip card to reschedule or move'
+              : 'Kéo chuột qua nhiều ô giờ trống để chọn nhanh khoảng thời gian, hoặc kéo thả thẻ chuyến để đổi giờ / đổi xe'
+          "
+          class="hidden xl:inline-flex items-center gap-1 text-slate-400 pl-1.5 min-w-0"
+        >
+          <Sparkles class="w-3 h-3 text-blue-500 shrink-0" />
+          <span class="truncate">{{ t('dragRangeHint') }}</span>
         </span>
       </div>
 
-      <div v-if="dimension !== 'QUEUE'" class="text-slate-500 font-medium flex items-center gap-2 ml-auto">
+      <div v-if="dimension !== 'QUEUE'" class="text-slate-500 font-medium flex items-center gap-1.5 ml-auto shrink-0 whitespace-nowrap">
         <span>{{ t('legendLoadedRows', { shown: entityRows.length, total: entityTotal }) }}</span>
         <span class="text-slate-300 hidden sm:inline">|</span>
         <span class="hidden sm:inline">{{ t('legendStamps') }}</span>
