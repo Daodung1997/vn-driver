@@ -221,13 +221,20 @@ class _NotificationInboxSheet extends StatefulWidget {
 }
 
 class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
+  static const int _pageSize = 30;
   List<Map<String, dynamic>> _items = [];
+  List<Map<String, dynamic>> _categoryCounts = [];
+  int _allTotal = 0;
+  int _filteredTotal = 0;
   int _unread = 0;
   bool _loading = true;
+  bool _loadingMore = false;
   String _filter = 'ALL';
   bool _sending = false;
   String _sendMode = '';
   final _msgCtrl = TextEditingController();
+  final _searchCtrl = TextEditingController();
+  Timer? _searchDebounce;
   StreamSubscription<Map<String, dynamic>>? _wsSub;
 
   @override
@@ -236,7 +243,7 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
     _sendMode = widget.activeTripId != null
         ? (widget.isDriverApp ? 'TRIP_CUSTOMER' : 'TRIP_DRIVER')
         : 'MANAGERS';
-    _load();
+    _load(reset: true);
     _wsSub = widget.ws?.events.listen((evt) {
       if (evt['event'] != 'NOTIFICATION_CREATED' || !mounted) return;
       final raw = evt['payload'];
@@ -253,9 +260,10 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
           (idByUser is Map ? idByUser[myId] : null)?.toString() ??
               (payload['id'] ?? '').toString();
       if (_items.any((n) => n['id']?.toString() == resolvedId)) return;
+      final cat = (payload['category'] ?? 'DISPATCH').toString();
       final nextItem = <String, dynamic>{
         'id': resolvedId,
-        'category': payload['category'] ?? 'DISPATCH',
+        'category': cat,
         'severity': payload['severity'] ?? 'INFO',
         'title_vi': payload['title_vi'] ?? '',
         'title_en': payload['title_en'] ?? '',
@@ -271,8 +279,25 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
         'created_at': payload['created_at'] ?? DateTime.now().toIso8601String(),
       };
       setState(() {
-        _items = [nextItem, ..._items].take(50).toList();
         _unread += 1;
+        _allTotal += 1;
+        final existingIdx =
+            _categoryCounts.indexWhere((c) => c['category'] == cat);
+        if (existingIdx >= 0) {
+          final prev = Map<String, dynamic>.from(_categoryCounts[existingIdx]);
+          prev['total'] = ((prev['total'] as num?)?.toInt() ?? 0) + 1;
+          prev['unread'] = ((prev['unread'] as num?)?.toInt() ?? 0) + 1;
+          _categoryCounts[existingIdx] = prev;
+        } else {
+          _categoryCounts = [
+            {'category': cat, 'total': 1, 'unread': 1},
+            ..._categoryCounts,
+          ];
+        }
+        if (_matchesActiveFilter(nextItem)) {
+          _items = [nextItem, ..._items];
+          _filteredTotal += 1;
+        }
       });
       widget.onUnreadChanged?.call(_unread);
     });
@@ -281,25 +306,99 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
   @override
   void dispose() {
     _wsSub?.cancel();
+    _searchDebounce?.cancel();
     _msgCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  String? _apiCategoryParam() {
+    return switch (_filter) {
+      'PROXIMITY' => 'PROXIMITY',
+      'DISPATCH' => 'DISPATCH,DRIVER_STATUS,CUSTOMER_REQUEST,APPROVAL',
+      'ALERT' => 'ALERT,SAFETY_ALERT',
+      'CHAT' => 'CHAT',
+      _ => null,
+    };
+  }
+
+  bool _matchesActiveFilter(Map<String, dynamic> n) {
+    final cat = (n['category'] ?? '').toString();
+    final q = _searchCtrl.text.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      final hay =
+          '${n['title_vi'] ?? ''} ${n['title_en'] ?? ''} ${n['title_ja'] ?? ''} ${n['body_vi'] ?? ''} ${n['body_en'] ?? ''} ${n['body_ja'] ?? ''}'
+              .toLowerCase();
+      if (!hay.contains(q)) return false;
+    }
+    return switch (_filter) {
+      'UNREAD' => n['is_read'] != true,
+      'PROXIMITY' => cat == 'PROXIMITY',
+      'DISPATCH' => cat == 'DISPATCH' ||
+          cat == 'DRIVER_STATUS' ||
+          cat == 'CUSTOMER_REQUEST' ||
+          cat == 'APPROVAL',
+      'ALERT' => cat == 'ALERT' || cat == 'SAFETY_ALERT',
+      'CHAT' => cat == 'CHAT',
+      _ => true,
+    };
+  }
+
+  int _countForCategories(List<String> cats) {
+    var sum = 0;
+    for (final c in _categoryCounts) {
+      if (cats.contains((c['category'] ?? '').toString())) {
+        sum += (c['total'] as num?)?.toInt() ?? 0;
+      }
+    }
+    return sum;
+  }
+
+  bool get _hasMore => _items.length < _filteredTotal;
+
+  Future<void> _load({bool reset = true}) async {
+    if (reset) {
+      setState(() => _loading = true);
+    } else {
+      if (_loadingMore || !_hasMore) return;
+      setState(() => _loadingMore = true);
+    }
     try {
-      final res = await widget.api.fetchNotifications(limit: 40);
+      final res = await widget.api.fetchNotifications(
+        limit: _pageSize,
+        offset: reset ? 0 : _items.length,
+        readStatus: _filter == 'UNREAD' ? 'UNREAD' : null,
+        category: _apiCategoryParam(),
+        search: _searchCtrl.text.trim(),
+      );
       final raw = res['data'] as List<dynamic>? ?? const [];
+      final fetched =
+          raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
       final uc = (res['unread_count'] as num?)?.toInt() ?? 0;
+      final total = (res['total'] as num?)?.toInt() ?? fetched.length;
+      final allTotal = (res['all_total'] as num?)?.toInt() ?? total;
+      final catCountsRaw = res['category_counts'] as List<dynamic>? ?? const [];
       if (!mounted) return;
       setState(() {
-        _items = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _items = reset ? fetched : [..._items, ...fetched];
         _unread = uc;
+        _filteredTotal = total;
+        _allTotal = allTotal;
+        _categoryCounts = catCountsRaw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
         _loading = false;
+        _loadingMore = false;
       });
       widget.onUnreadChanged?.call(uc);
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadingMore = false;
+        });
+      }
     }
   }
 
@@ -351,20 +450,11 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
     }
   }
 
-  List<Map<String, dynamic>> get _filteredItems {
-    return _items.where((n) {
-      final cat = (n['category'] ?? '').toString();
-      if (_filter == 'UNREAD') return n['is_read'] != true;
-      if (_filter == 'PROXIMITY') return cat == 'PROXIMITY';
-      if (_filter == 'DISPATCH') {
-        return cat == 'DISPATCH' ||
-            cat == 'DRIVER_STATUS' ||
-            cat == 'CUSTOMER_REQUEST' ||
-            cat == 'APPROVAL';
-      }
-      if (_filter == 'CHAT') return cat == 'CHAT';
-      return true;
-    }).toList();
+  void _onSearchChanged(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) _load(reset: true);
+    });
   }
 
   @override
@@ -458,16 +548,65 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
                   ],
                 ),
                 const SizedBox(height: 8),
+                TextField(
+                  controller: _searchCtrl,
+                  onChanged: _onSearchChanged,
+                  onSubmitted: (_) => _load(reset: true),
+                  style: const TextStyle(fontSize: 12),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                    suffixIcon: _searchCtrl.text.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              _load(reset: true);
+                            },
+                            icon: const Icon(Icons.clear_rounded, size: 16),
+                          )
+                        : null,
+                    hintText: widget.i18n.tr(
+                      'Tìm lịch sử thông báo theo từ khóa...',
+                      'Search notification history...',
+                      '通知履歴を検索...',
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
                       for (final tab in [
-                        ('ALL', widget.i18n.tr('Tất cả', 'All', 'すべて')),
-                        ('UNREAD', widget.i18n.tr('Chưa đọc', 'Unread', '未読')),
-                        ('PROXIMITY', widget.i18n.tr('Xe gần đến', 'Arriving', '接近')),
-                        ('DISPATCH', widget.i18n.tr('Điều phối', 'Dispatch', '配車')),
-                        ('CHAT', widget.i18n.tr('Tin nhắn', 'Chat', 'チャット')),
+                        (
+                          'ALL',
+                          '${widget.i18n.tr('Tất cả', 'All', 'すべて')} ($_allTotal)'
+                        ),
+                        (
+                          'UNREAD',
+                          '${widget.i18n.tr('Chưa đọc', 'Unread', '未読')} ($_unread)'
+                        ),
+                        (
+                          'PROXIMITY',
+                          '${widget.i18n.tr('Xe gần đến', 'Arriving', '接近')} (${_countForCategories(['PROXIMITY'])})'
+                        ),
+                        (
+                          'DISPATCH',
+                          '${widget.i18n.tr('Điều phối', 'Dispatch', '配車')} (${_countForCategories(['DISPATCH', 'DRIVER_STATUS', 'CUSTOMER_REQUEST', 'APPROVAL'])})'
+                        ),
+                        (
+                          'ALERT',
+                          '${widget.i18n.tr('Cảnh báo', 'Alerts', '警告')} (${_countForCategories(['ALERT', 'SAFETY_ALERT'])})'
+                        ),
+                        (
+                          'CHAT',
+                          '${widget.i18n.tr('Tin nhắn', 'Chat', 'チャット')} (${_countForCategories(['CHAT'])})'
+                        ),
                       ])
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
@@ -476,7 +615,10 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
                                 style: const TextStyle(
                                     fontSize: 11, fontWeight: FontWeight.w700)),
                             selected: _filter == tab.$1,
-                            onSelected: (_) => setState(() => _filter = tab.$1),
+                            onSelected: (_) {
+                              setState(() => _filter = tab.$1);
+                              _load(reset: true);
+                            },
                             visualDensity: VisualDensity.compact,
                           ),
                         ),
@@ -568,7 +710,7 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _filteredItems.isEmpty
+                : _items.isEmpty
                     ? Center(
                         child: Text(
                           widget.i18n.tr(
@@ -581,13 +723,42 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
                         ),
                       )
                     : RefreshIndicator(
-                        onRefresh: _load,
+                        onRefresh: () => _load(reset: true),
                         child: ListView.separated(
                           padding: const EdgeInsets.fromLTRB(12, 6, 12, 20),
-                          itemCount: _filteredItems.length,
+                          itemCount: _items.length + (_hasMore ? 1 : 0),
                           separatorBuilder: (_, __) => const SizedBox(height: 6),
                           itemBuilder: (_, idx) {
-                            final n = _filteredItems[idx];
+                            if (idx >= _items.length) {
+                              return Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  child: OutlinedButton.icon(
+                                    onPressed: _loadingMore
+                                        ? null
+                                        : () => _load(reset: false),
+                                    icon: _loadingMore
+                                        ? const SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2),
+                                          )
+                                        : const Icon(Icons.history_rounded,
+                                            size: 16),
+                                    label: Text(
+                                      widget.i18n.tr(
+                                        'Xem thêm lịch sử (${_items.length}/$_filteredTotal)',
+                                        'Load older history (${_items.length}/$_filteredTotal)',
+                                        '過去の履歴を読み込む (${_items.length}/$_filteredTotal)',
+                                      ),
+                                      style: const TextStyle(fontSize: 11.5),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                            final n = _items[idx];
                             final isRead = n['is_read'] == true;
                             final sev =
                                 (n['severity'] ?? 'INFO').toString().toUpperCase();
@@ -607,7 +778,11 @@ class _NotificationInboxSheetState extends State<_NotificationInboxSheet> {
                                         await widget.api.markNotificationRead(nid);
                                     if (mounted) {
                                       setState(() {
-                                        _items[idx] = {...n, 'is_read': true};
+                                        final pos = _items.indexWhere(
+                                            (el) => el['id']?.toString() == nid);
+                                        if (pos >= 0) {
+                                          _items[pos] = {..._items[pos], 'is_read': true};
+                                        }
                                         _unread = newUnread;
                                       });
                                       widget.onUnreadChanged?.call(newUnread);

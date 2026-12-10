@@ -180,7 +180,7 @@
           </div>
         </div>
 
-        <!-- Category Filter Bar -->
+        <!-- Category Filter Bar with Per-Type Counts -->
         <div class="px-3 py-2 bg-white border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
           <button
             v-for="tab in notifFilterTabs"
@@ -188,14 +188,38 @@
             type="button"
             @click="notifFilter = tab.id"
             :class="[
-              'px-2.5 py-1 rounded-lg font-bold text-[11px] whitespace-nowrap transition border',
+              'px-2.5 py-1 rounded-lg font-bold text-[11px] whitespace-nowrap transition border inline-flex items-center gap-1.5',
               notifFilter === tab.id
                 ? 'bg-blue-600 text-white border-blue-600'
                 : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200'
             ]"
           >
-            {{ tab.label }}
+            <span>{{ tab.label }}</span>
+            <span
+              :class="[
+                'px-1.5 py-0.2 rounded-full text-[9.5px] font-extrabold',
+                notifFilter === tab.id ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
+              ]"
+            >
+              {{ tab.count }}
+            </span>
           </button>
+        </div>
+
+        <!-- Per-Category Breakdown Strip -->
+        <div
+          v-if="notificationCategoryCounts.length > 0"
+          class="px-3 py-1.5 bg-slate-100/80 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
+        >
+          <span
+            v-for="cat in notificationCategoryCounts"
+            :key="cat.category"
+            class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-bold text-slate-700 whitespace-nowrap inline-flex items-center gap-1"
+          >
+            <span>{{ cat.category }}</span>
+            <span class="text-blue-700">{{ cat.total }}</span>
+            <span v-if="cat.unread > 0" class="text-rose-600">({{ cat.unread }}*)</span>
+          </span>
         </div>
 
         <!-- Notification List -->
@@ -240,6 +264,17 @@
               <span class="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-semibold">{{ n.category }}</span>
               <span class="font-mono">{{ fmtNotifTime(n.created_at) }}</span>
             </div>
+          </button>
+        </div>
+
+        <!-- Drawer Footer: Jump to Full Historical List & Management Console -->
+        <div class="p-3 bg-white border-t border-slate-200 shrink-0">
+          <button
+            type="button"
+            @click="openNotifManagementPage"
+            class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition"
+          >
+            <span>{{ locale === 'ja' ? '履歴一覧・通知管理ページを開く →' : locale === 'en' ? 'View Full History & Manage Notifications →' : 'Xem toàn bộ lịch sử & Quản lý thông báo →' }}</span>
           </button>
         </div>
       </div>
@@ -394,6 +429,8 @@ const {
   wsConnected,
   notifications,
   unreadNotificationsCount,
+  notificationsTotal,
+  notificationCategoryCounts,
   fetchNotifications,
   markNotificationRead,
   markAllNotificationsRead
@@ -404,12 +441,37 @@ const showQuickSearch = ref(false)
 const showNotifDrawer = ref(false)
 const notifFilter = ref<'ALL' | 'UNREAD' | 'REQUESTS' | 'PROXIMITY' | 'ALERTS'>('ALL')
 
+const countByCategories = (cats: string[]) =>
+  notificationCategoryCounts.value
+    .filter(c => cats.includes(c.category))
+    .reduce((sum, c) => sum + Number(c.total || 0), 0)
+
 const notifFilterTabs = computed(() => [
-  { id: 'ALL' as const, label: locale.value === 'ja' ? 'すべて' : locale.value === 'en' ? 'All' : 'Tất cả' },
-  { id: 'UNREAD' as const, label: locale.value === 'ja' ? '未読' : locale.value === 'en' ? 'Unread' : 'Chưa đọc' },
-  { id: 'REQUESTS' as const, label: locale.value === 'ja' ? '申請・顧客' : locale.value === 'en' ? 'Requests' : 'Yêu cầu / Duyệt' },
-  { id: 'PROXIMITY' as const, label: locale.value === 'ja' ? '接近通知' : locale.value === 'en' ? 'Proximity' : 'Xe gần đến' },
-  { id: 'ALERTS' as const, label: locale.value === 'ja' ? '警告' : locale.value === 'en' ? 'Alerts' : 'Cảnh báo' }
+  {
+    id: 'ALL' as const,
+    label: locale.value === 'ja' ? 'すべて' : locale.value === 'en' ? 'All' : 'Tất cả',
+    count: notificationsTotal.value || notifications.value.length
+  },
+  {
+    id: 'UNREAD' as const,
+    label: locale.value === 'ja' ? '未読' : locale.value === 'en' ? 'Unread' : 'Chưa đọc',
+    count: unreadNotificationsCount.value
+  },
+  {
+    id: 'REQUESTS' as const,
+    label: locale.value === 'ja' ? '申請・顧客' : locale.value === 'en' ? 'Requests' : 'Yêu cầu / Duyệt',
+    count: countByCategories(['CUSTOMER_REQUEST', 'APPROVAL', 'DRIVER_STATUS'])
+  },
+  {
+    id: 'PROXIMITY' as const,
+    label: locale.value === 'ja' ? '接近通知' : locale.value === 'en' ? 'Proximity' : 'Xe gần đến',
+    count: countByCategories(['PROXIMITY'])
+  },
+  {
+    id: 'ALERTS' as const,
+    label: locale.value === 'ja' ? '警告' : locale.value === 'en' ? 'Alerts' : 'Cảnh báo',
+    count: countByCategories(['ALERT', 'SAFETY_ALERT'])
+  }
 ])
 
 const filteredNotifications = computed(() => {
@@ -417,7 +479,7 @@ const filteredNotifications = computed(() => {
     if (notifFilter.value === 'UNREAD') return !n.is_read
     if (notifFilter.value === 'REQUESTS') return ['CUSTOMER_REQUEST', 'APPROVAL', 'DRIVER_STATUS'].includes(n.category)
     if (notifFilter.value === 'PROXIMITY') return n.category === 'PROXIMITY'
-    if (notifFilter.value === 'ALERTS') return n.category === 'SAFETY_ALERT' || n.severity === 'CRITICAL'
+    if (notifFilter.value === 'ALERTS') return ['ALERT', 'SAFETY_ALERT'].includes(n.category) || n.severity === 'CRITICAL'
     return true
   })
 })
@@ -445,6 +507,11 @@ const fmtNotifTime = (iso?: string) => {
 const openNotifDrawer = async () => {
   showNotifDrawer.value = true
   await fetchNotifications()
+}
+
+const openNotifManagementPage = () => {
+  showNotifDrawer.value = false
+  navigateTo('/notifications')
 }
 
 const onClickNotificationItem = async (n: any) => {

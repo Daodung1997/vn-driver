@@ -571,15 +571,24 @@ class VnDriveZApiClient {
 
   Future<Map<String, dynamic>> fetchNotifications({
     int limit = 40,
+    int offset = 0,
     bool unreadOnly = false,
+    String? readStatus,
+    String? category,
+    String? severity,
+    String? search,
   }) async {
-    final res = await dio.get(
-      '/notifications',
-      queryParameters: {
-        'limit': limit,
-        'unread_only': unreadOnly,
-      },
-    );
+    final qp = <String, dynamic>{
+      'limit': limit,
+      'offset': offset,
+      'unread_only': unreadOnly,
+      if (readStatus != null && readStatus.isNotEmpty)
+        'read_status': readStatus,
+      if (category != null && category.isNotEmpty) 'category': category,
+      if (severity != null && severity.isNotEmpty) 'severity': severity,
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+    };
+    final res = await dio.get('/notifications', queryParameters: qp);
     return Map<String, dynamic>.from(res.data as Map);
   }
 

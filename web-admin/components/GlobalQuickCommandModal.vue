@@ -274,6 +274,11 @@ const quickShortcuts = computed(() => [
     sub: locale.value === 'ja' ? 'GPS×メーター二重照合＆S3領収書確認' : locale.value === 'en' ? 'Dual GPS-Odometer check & S3 receipts' : 'Đối soát kép Odometer vs GPS & xem hóa đơn S3'
   },
   {
+    to: '/notifications',
+    title: locale.value === 'ja' ? '🔔 通知履歴・管理センター' : locale.value === 'en' ? '🔔 Notification History & Manager' : '🔔 Lịch sử & Quản lý Thông báo',
+    sub: locale.value === 'ja' ? '種別件数・検索フィルター・一斉配信' : locale.value === 'en' ? 'Per-type counts, filters & broadcast' : 'Đếm theo loại, lọc nâng cao & gửi thông báo'
+  },
+  {
     to: '/chat',
     title: locale.value === 'ja' ? '💬 3言語自動翻訳チャット' : locale.value === 'en' ? '💬 3-Language Auto-Translated Chat' : '💬 Tin nhắn Chat dịch tự động',
     sub: locale.value === 'ja' ? '日⇄英⇄越 リアルタイム運行連絡' : locale.value === 'en' ? 'VI ⇄ EN ⇄ JA per-trip messaging' : 'Liên lạc theo chuyến Việt ⇄ Anh ⇄ Nhật'

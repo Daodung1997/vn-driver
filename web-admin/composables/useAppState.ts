@@ -63,6 +63,11 @@ export const useAppState = () => {
   const lastEvent = useState<any>('vndz_last_ws_event', () => null)
   const notifications = useState<any[]>('vndz_notifications', () => [])
   const unreadNotificationsCount = useState<number>('vndz_unread_notifications', () => 0)
+  const notificationsTotal = useState<number>('vndz_notif_total', () => 0)
+  const notificationCategoryCounts = useState<Array<{ category: string; total: number; unread: number }>>(
+    'vndz_notif_cat_counts',
+    () => []
+  )
 
   const t = (key: string, params?: Record<string, string | number>): string => {
     let raw = messages[locale.value]?.[key] || messages.vi[key] || key
@@ -201,6 +206,8 @@ export const useAppState = () => {
     user.value = null
     notifications.value = []
     unreadNotificationsCount.value = 0
+    notificationsTotal.value = 0
+    notificationCategoryCounts.value = []
     if (proactiveRefreshTimer) {
       clearTimeout(proactiveRefreshTimer)
       proactiveRefreshTimer = null
@@ -369,6 +376,8 @@ export const useAppState = () => {
       const res = await apiFetch<any>('/notifications?limit=40')
       notifications.value = Array.isArray(res?.data) ? res.data : []
       unreadNotificationsCount.value = Number(res?.unread_count || 0)
+      notificationsTotal.value = Number(res?.all_total ?? res?.total ?? notifications.value.length)
+      notificationCategoryCounts.value = Array.isArray(res?.category_counts) ? res.category_counts : []
     } catch {}
   }
 
@@ -378,6 +387,8 @@ export const useAppState = () => {
       if (target && !target.is_read) {
         target.is_read = true
         unreadNotificationsCount.value = Math.max(0, unreadNotificationsCount.value - 1)
+        const catEntry = notificationCategoryCounts.value.find(c => c.category === target.category)
+        if (catEntry && catEntry.unread > 0) catEntry.unread -= 1
       }
       const res = await apiFetch<any>(`/notifications/${id}/read`, { method: 'POST' })
       if (typeof res?.unread_count === 'number') {
@@ -390,6 +401,7 @@ export const useAppState = () => {
     try {
       notifications.value = notifications.value.map(n => ({ ...n, is_read: true }))
       unreadNotificationsCount.value = 0
+      notificationCategoryCounts.value = notificationCategoryCounts.value.map(c => ({ ...c, unread: 0 }))
       await apiFetch('/notifications/read-all', { method: 'POST' })
     } catch {}
   }
@@ -436,6 +448,17 @@ export const useAppState = () => {
             if (!notifications.value.some(n => n.id === resolvedId)) {
               notifications.value = [item, ...notifications.value].slice(0, 60)
               unreadNotificationsCount.value += 1
+              notificationsTotal.value += 1
+              const existingCat = notificationCategoryCounts.value.find(c => c.category === item.category)
+              if (existingCat) {
+                existingCat.total += 1
+                existingCat.unread += 1
+              } else {
+                notificationCategoryCounts.value = [
+                  { category: item.category, total: 1, unread: 1 },
+                  ...notificationCategoryCounts.value
+                ]
+              }
             }
             const loc = locale.value
             const titleText = (loc === 'ja' ? item.title_ja : loc === 'en' ? item.title_en : item.title_vi) || item.title_vi
@@ -514,6 +537,8 @@ export const useAppState = () => {
     lastEvent,
     notifications,
     unreadNotificationsCount,
+    notificationsTotal,
+    notificationCategoryCounts,
     fetchNotifications,
     markNotificationRead,
     markAllNotificationsRead,

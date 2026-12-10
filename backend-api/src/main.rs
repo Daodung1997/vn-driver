@@ -389,12 +389,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Unified Bidirectional Real-Time & Persistent Notifications Inbox
         .route("/notifications", get(handlers::notifications::list_notifications))
         .route(
+            "/notifications/manage",
+            get(handlers::notifications::manage_notifications),
+        )
+        .route(
             "/notifications/read-all",
             post(handlers::notifications::mark_all_notifications_read),
         )
         .route(
             "/notifications/:id/read",
             post(handlers::notifications::mark_notification_read),
+        )
+        .route(
+            "/notifications/:id",
+            delete(handlers::notifications::delete_notification),
         )
         .route(
             "/notifications/send",
