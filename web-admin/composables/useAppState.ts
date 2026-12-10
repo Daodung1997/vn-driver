@@ -61,6 +61,8 @@ export const useAppState = () => {
   const locale = useState<LocaleCode>('vndz_locale', () => 'vi')
   const wsConnected = useState<boolean>('vndz_ws_connected', () => false)
   const lastEvent = useState<any>('vndz_last_ws_event', () => null)
+  const notifications = useState<any[]>('vndz_notifications', () => [])
+  const unreadNotificationsCount = useState<number>('vndz_unread_notifications', () => 0)
 
   const t = (key: string, params?: Record<string, string | number>): string => {
     let raw = messages[locale.value]?.[key] || messages.vi[key] || key
@@ -359,6 +361,37 @@ export const useAppState = () => {
     return json
   }
 
+  const fetchNotifications = async () => {
+    if (!accessToken.value) return
+    try {
+      const res = await apiFetch<any>('/notifications?limit=40')
+      notifications.value = Array.isArray(res?.data) ? res.data : []
+      unreadNotificationsCount.value = Number(res?.unread_count || 0)
+    } catch {}
+  }
+
+  const markNotificationRead = async (id: string) => {
+    try {
+      const target = notifications.value.find(n => n.id === id)
+      if (target && !target.is_read) {
+        target.is_read = true
+        unreadNotificationsCount.value = Math.max(0, unreadNotificationsCount.value - 1)
+      }
+      const res = await apiFetch<any>(`/notifications/${id}/read`, { method: 'POST' })
+      if (typeof res?.unread_count === 'number') {
+        unreadNotificationsCount.value = res.unread_count
+      }
+    } catch {}
+  }
+
+  const markAllNotificationsRead = async () => {
+    try {
+      notifications.value = notifications.value.map(n => ({ ...n, is_read: true }))
+      unreadNotificationsCount.value = 0
+      await apiFetch('/notifications/read-all', { method: 'POST' })
+    } catch {}
+  }
+
   const connectRealtime = () => {
     if (!import.meta.client || !accessToken.value) return
     const w = window as any
@@ -369,10 +402,48 @@ export const useAppState = () => {
 
     ws.onopen = () => {
       wsConnected.value = true
+      fetchNotifications()
     }
     ws.onmessage = (e) => {
       try {
-        lastEvent.value = JSON.parse(e.data)
+        const parsed = JSON.parse(e.data)
+        lastEvent.value = parsed
+        if (parsed?.event === 'NOTIFICATION_CREATED' && parsed?.payload) {
+          const p = parsed.payload
+          const myId = user.value?.id
+          const recipients: string[] = Array.isArray(p.recipient_user_ids) ? p.recipient_user_ids : []
+          if (myId && recipients.includes(myId)) {
+            const resolvedId = p.id_by_user?.[myId] || p.id
+            const item = {
+              id: resolvedId,
+              category: p.category || 'DISPATCH',
+              severity: p.severity || 'INFO',
+              title_vi: p.title_vi || '',
+              title_en: p.title_en || '',
+              title_ja: p.title_ja || '',
+              body_vi: p.body_vi || '',
+              body_en: p.body_en || '',
+              body_ja: p.body_ja || '',
+              entity_type: p.entity_type,
+              entity_id: p.entity_id,
+              action_url: p.action_url,
+              meta_json: p.meta_json || {},
+              is_read: false,
+              created_at: p.created_at || new Date().toISOString()
+            }
+            if (!notifications.value.some(n => n.id === resolvedId)) {
+              notifications.value = [item, ...notifications.value].slice(0, 60)
+              unreadNotificationsCount.value += 1
+            }
+            const loc = locale.value
+            const titleText = (loc === 'ja' ? item.title_ja : loc === 'en' ? item.title_en : item.title_vi) || item.title_vi
+            const bodyText = (loc === 'ja' ? item.body_ja : loc === 'en' ? item.body_en : item.body_vi) || item.body_vi
+            const toast = useToast()
+            if (item.severity === 'CRITICAL') toast.error(titleText, bodyText)
+            else if (item.severity === 'SUCCESS') toast.success(titleText, bodyText)
+            else toast.info(titleText, bodyText)
+          }
+        }
       } catch {}
     }
     ws.onclose = () => {
@@ -439,6 +510,11 @@ export const useAppState = () => {
     locale,
     wsConnected,
     lastEvent,
+    notifications,
+    unreadNotificationsCount,
+    fetchNotifications,
+    markNotificationRead,
+    markAllNotificationsRead,
     initFromStorage,
     setLocale,
     t,

@@ -386,6 +386,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/chat/rooms/:id/messages",
             get(handlers::chat::list_messages).post(handlers::chat::send_message),
         )
+        // Unified Bidirectional Real-Time & Persistent Notifications Inbox
+        .route("/notifications", get(handlers::notifications::list_notifications))
+        .route(
+            "/notifications/read-all",
+            post(handlers::notifications::mark_all_notifications_read),
+        )
+        .route(
+            "/notifications/:id/read",
+            post(handlers::notifications::mark_notification_read),
+        )
+        .route(
+            "/notifications/send",
+            post(handlers::notifications::send_custom_notification),
+        )
         // Enterprise S3 Object Storage (Images, Avatars, Vehicles, Contracts, APK/IPA Releases & Chat Files)
         .route(
             "/storage/upload",

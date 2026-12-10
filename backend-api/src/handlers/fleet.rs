@@ -13,6 +13,7 @@ use crate::{
     services::{
         geo::{haversine_km, haversine_meters},
         hazard_sync::{infer_region_code, run_full_third_party_sync},
+        notifier::{self, NotificationPayload},
     },
     state::{AppState, RealtimeEvent},
 };
@@ -229,6 +230,45 @@ pub async fn ingest_telemetry(
                     "severity": "CRITICAL",
                     "drift_meters": drift_m.round()
                 })));
+
+                let pax_id: Option<Uuid> = if let Some(tid) = req.trip_id {
+                    sqlx::query_scalar("SELECT primary_passenger_id FROM dispatch_trips WHERE id = $1")
+                        .bind(tid)
+                        .fetch_optional(&state.db)
+                        .await
+                        .ok()
+                        .flatten()
+                } else {
+                    None
+                };
+                let mut recipients = Vec::new();
+                if let Some(p) = pax_id {
+                    recipients.push(p);
+                }
+                notifier::notify_users_and_managers(
+                    &state,
+                    recipients,
+                    prev.6,
+                    NotificationPayload {
+                        company_id: prev.6,
+                        sender_user_id: Some(auth.user_id),
+                        sender_role: Some(auth.role.clone()),
+                        category: "SAFETY_ALERT".to_string(),
+                        severity: "CRITICAL".to_string(),
+                        title_vi: format!("🚨 Xe {} dịch chuyển khi Đỗ Chờ!", prev.5),
+                        title_en: format!("🚨 Vehicle {} moved during Parked Watch!", prev.5),
+                        title_ja: format!("🚨 駐車監視中の車両 {} が移動しました！", prev.5),
+                        body_vi: format!("Xe {} vừa dịch chuyển {:.0}m khỏi điểm neo đỗ chờ.", prev.5, drift_m),
+                        body_en: format!("Vehicle {} moved {:.0}m from its parked anchor.", prev.5, drift_m),
+                        body_ja: format!("車両 {} が待機地点から {:.0}m 移動しました。", prev.5, drift_m),
+                        entity_type: Some("vehicle".to_string()),
+                        entity_id: Some(req.vehicle_id),
+                        action_url: Some("/fleet".to_string()),
+                        meta_json: json!({ "alert_type": "PARKED_MOVEMENT", "plate": prev.5 }),
+                        exclude_sender: false,
+                    },
+                )
+                .await;
             }
         }
     }
@@ -336,6 +376,157 @@ pub async fn ingest_telemetry(
                         "alert_type": "OFF_DUTY_MOVEMENT",
                         "severity": "WARNING"
                     })));
+
+                    notifier::notify_managers(
+                        &state,
+                        prev.6,
+                        NotificationPayload {
+                            company_id: prev.6,
+                            sender_user_id: Some(auth.user_id),
+                            sender_role: Some(auth.role.clone()),
+                            category: "SAFETY_ALERT".to_string(),
+                            severity: "WARNING".to_string(),
+                            title_vi: format!("⚠️ Xe {} chạy ngoài ca trực!", prev.5),
+                            title_en: format!("⚠️ Off-duty movement: {}", prev.5),
+                            title_ja: format!("⚠️ 勤務外走行検知: {}", prev.5),
+                            body_vi: format!("Xe {} di chuyển ({:.0} km/h) khi tài xế đã chốt ca và không có lịch điều phối.", prev.5, speed),
+                            body_en: format!("Vehicle {} moving ({:.0} km/h) after shift check-out with no dispatch.", prev.5, speed),
+                            body_ja: format!("退勤後かつ未配車状態で車両 {} が走行中 ({:.0} km/h)。", prev.5, speed),
+                            entity_type: Some("vehicle".to_string()),
+                            entity_id: Some(req.vehicle_id),
+                            action_url: Some("/fleet".to_string()),
+                            meta_json: json!({ "alert_type": "OFF_DUTY_MOVEMENT", "plate": prev.5 }),
+                            exclude_sender: false,
+                        },
+                    )
+                    .await;
+                }
+            }
+        }
+    }
+
+    // Proximity Geofencing Alerts ("Xe sắp đến điểm đón / tới sát điểm đón / sắp tới điểm trả")
+    if let Ok(Some(active_trip)) = sqlx::query_as::<
+        _,
+        (
+            Uuid,
+            Option<Uuid>,
+            Option<Uuid>,
+            Option<Uuid>,
+            String,
+            String,
+            Option<f64>,
+            Option<f64>,
+            Option<f64>,
+            Option<f64>,
+        ),
+    >(
+        r#"
+        SELECT id, company_id, driver_id, primary_passenger_id, title, status,
+               pickup_lat, pickup_lng, dropoff_lat, dropoff_lng
+        FROM dispatch_trips
+        WHERE vehicle_id = $1
+          AND status IN ('SCHEDULED', 'DEPARTED', 'ARRIVED_PICKUP', 'IN_PROGRESS')
+          AND scheduled_start <= NOW() + INTERVAL '90 minutes'
+          AND scheduled_end >= NOW() - INTERVAL '60 minutes'
+        ORDER BY scheduled_start ASC
+        LIMIT 1
+        "#,
+    )
+    .bind(req.vehicle_id)
+    .fetch_optional(&state.db)
+    .await
+    {
+        let (tid, cid, drv_id, pax_id, trip_title, st, p_lat, p_lng, d_lat, d_lng) = active_trip;
+        let mut target_users = Vec::new();
+        if let Some(p) = pax_id {
+            target_users.push(p);
+        }
+        if let Some(d) = drv_id {
+            target_users.push(d);
+        }
+
+        if matches!(st.as_str(), "SCHEDULED" | "DEPARTED") {
+            if let (Some(plat), Some(plng)) = (p_lat, p_lng) {
+                let dist_m = haversine_meters(req.lat, req.lng, plat, plng);
+                if dist_m <= 150.0 {
+                    notifier::notify_proximity_once(
+                        &state,
+                        tid,
+                        "AT_PICKUP",
+                        target_users,
+                        cid,
+                        NotificationPayload {
+                            company_id: cid,
+                            sender_user_id: Some(auth.user_id),
+                            sender_role: Some(auth.role.clone()),
+                            severity: "SUCCESS".to_string(),
+                            title_vi: format!("📍 Xe {} đã tới sát điểm đón!", prev.5),
+                            title_en: format!("📍 Vehicle {} arrived near pickup!", prev.5),
+                            title_ja: format!("📍 車両 {} が乗車地点に到着しました！", prev.5),
+                            body_vi: format!("Xe {} đang ở cách điểm đón chuyến '{}' khoảng {:.0}m. Quý khách vui lòng chuẩn bị lên xe.", prev.5, trip_title, dist_m),
+                            body_en: format!("Vehicle {} is {:.0}m from pickup for '{}'. Please prepare to board.", prev.5, dist_m, trip_title),
+                            body_ja: format!("「{}」の車両 {} は乗車地点から約 {:.0}m です。", trip_title, prev.5, dist_m),
+                            action_url: Some("/dispatch".to_string()),
+                            meta_json: json!({ "trip_id": tid, "plate": prev.5, "distance_m": dist_m.round() }),
+                            ..Default::default()
+                        },
+                    )
+                    .await;
+                } else if dist_m <= 650.0 {
+                    let eta_min = ((dist_m / 450.0).ceil() as i32).max(1);
+                    notifier::notify_proximity_once(
+                        &state,
+                        tid,
+                        "APPROACHING_PICKUP",
+                        target_users,
+                        cid,
+                        NotificationPayload {
+                            company_id: cid,
+                            sender_user_id: Some(auth.user_id),
+                            sender_role: Some(auth.role.clone()),
+                            severity: "INFO".to_string(),
+                            title_vi: format!("🚘 Xe {} sắp đến điểm đón (~{} phút)", prev.5, eta_min),
+                            title_en: format!("🚘 Vehicle {} arriving in ~{} min", prev.5, eta_min),
+                            title_ja: format!("🚘 車両 {} がまもなく到着（約{}分）", prev.5, eta_min),
+                            body_vi: format!("Xe {} cách điểm đón chuyến '{}' khoảng {:.0}m.", prev.5, trip_title, dist_m),
+                            body_en: format!("Vehicle {} is ~{:.0}m away from pickup for '{}'.", prev.5, dist_m, trip_title),
+                            body_ja: format!("「{}」の車両 {} が乗車地点まで約 {:.0}m です。", trip_title, prev.5, dist_m),
+                            action_url: Some("/dispatch".to_string()),
+                            meta_json: json!({ "trip_id": tid, "plate": prev.5, "distance_m": dist_m.round(), "eta_min": eta_min }),
+                            ..Default::default()
+                        },
+                    )
+                    .await;
+                }
+            }
+        } else if st == "IN_PROGRESS" {
+            if let (Some(dlat), Some(dlng)) = (d_lat, d_lng) {
+                let dist_m = haversine_meters(req.lat, req.lng, dlat, dlng);
+                if dist_m <= 500.0 {
+                    notifier::notify_proximity_once(
+                        &state,
+                        tid,
+                        "APPROACHING_DROPOFF",
+                        target_users,
+                        cid,
+                        NotificationPayload {
+                            company_id: cid,
+                            sender_user_id: Some(auth.user_id),
+                            sender_role: Some(auth.role.clone()),
+                            severity: "INFO".to_string(),
+                            title_vi: format!("🏁 Xe {} sắp tới điểm trả (~{:.0}m)", prev.5, dist_m),
+                            title_en: format!("🏁 Vehicle {} nearing dropoff (~{:.0}m)", prev.5, dist_m),
+                            title_ja: format!("🏁 車両 {} が降車地付近（約{:.0}m）", prev.5, dist_m),
+                            body_vi: format!("Chuyến '{}' chuẩn bị tới điểm trả khách.", trip_title),
+                            body_en: format!("Trip '{}' is approaching the dropoff destination.", trip_title),
+                            body_ja: format!("「{}」はまもなく降車地に到着します。", trip_title),
+                            action_url: Some("/dispatch".to_string()),
+                            meta_json: json!({ "trip_id": tid, "plate": prev.5, "distance_m": dist_m.round() }),
+                            ..Default::default()
+                        },
+                    )
+                    .await;
                 }
             }
         }
@@ -534,6 +725,67 @@ pub async fn toggle_parked_watch(
         .await?;
     }
 
+    if let Ok(Some((plate, fixed_drv, cid))) = sqlx::query_as::<_, (String, Option<Uuid>, Option<Uuid>)>(
+        "SELECT plate_number, fixed_driver_id, company_id FROM vehicles WHERE id = $1",
+    )
+    .bind(vehicle_id)
+    .fetch_optional(&state.db)
+    .await
+    {
+        let mut recips = Vec::new();
+        if let Some(d) = fixed_drv {
+            recips.push(d);
+        }
+        notifier::notify_users_and_managers(
+            &state,
+            recips,
+            cid,
+            NotificationPayload {
+                company_id: cid,
+                sender_user_id: Some(auth.user_id),
+                sender_role: Some(auth.role.clone()),
+                category: "CUSTOMER_REQUEST".to_string(),
+                severity: if req.enabled { "WARNING".to_string() } else { "INFO".to_string() },
+                title_vi: if req.enabled {
+                    format!("🔒 Bật Cảnh giới Đỗ xe {}", plate)
+                } else {
+                    format!("🔓 Tắt Cảnh giới Đỗ xe {}", plate)
+                },
+                title_en: if req.enabled {
+                    format!("🔒 Parked Watch enabled: {}", plate)
+                } else {
+                    format!("🔓 Parked Watch disabled: {}", plate)
+                },
+                title_ja: if req.enabled {
+                    format!("🔒 駐車監視有効: {}", plate)
+                } else {
+                    format!("🔓 駐車監視解除: {}", plate)
+                },
+                body_vi: if req.enabled {
+                    format!("Khách hàng vừa bật chế độ giám sát đỗ chờ cho xe {}.", plate)
+                } else {
+                    format!("Khách hàng đã tắt chế độ giám sát đỗ chờ cho xe {}.", plate)
+                },
+                body_en: if req.enabled {
+                    format!("Customer enabled Parked Watch security for vehicle {}.", plate)
+                } else {
+                    format!("Customer disabled Parked Watch security for vehicle {}.", plate)
+                },
+                body_ja: if req.enabled {
+                    format!("顧客が車両 {} の駐車監視モードを有効にしました。", plate)
+                } else {
+                    format!("顧客が車両 {} の駐車監視モードを解除しました。", plate)
+                },
+                entity_type: Some("vehicle".to_string()),
+                entity_id: Some(vehicle_id),
+                action_url: Some("/fleet".to_string()),
+                meta_json: json!({ "vehicle_id": vehicle_id, "enabled": req.enabled }),
+                exclude_sender: true,
+            },
+        )
+        .await;
+    }
+
     Ok(Json(json!({
         "success": true,
         "parked_watch_enabled": req.enabled
@@ -616,6 +868,7 @@ pub async fn acknowledge_alert(
     .bind(id)
     .execute(&state.db)
     .await?;
+
     Ok(Json(json!({ "success": true })))
 }
 
@@ -670,6 +923,35 @@ pub async fn trigger_sos(
         "severity": "CRITICAL",
         "note": note
     })));
+
+    let sender_name: String = sqlx::query_scalar("SELECT full_name FROM users WHERE id = $1")
+        .bind(auth.user_id)
+        .fetch_optional(&state.db)
+        .await?
+        .unwrap_or_else(|| "User".to_string());
+    notifier::notify_managers(
+        &state,
+        auth.company_id,
+        NotificationPayload {
+            company_id: auth.company_id,
+            sender_user_id: Some(auth.user_id),
+            sender_role: Some(auth.role.clone()),
+            category: "SAFETY_ALERT".to_string(),
+            severity: "CRITICAL".to_string(),
+            title_vi: format!("🆘 KHẨN CẤP (SOS) từ {}", sender_name),
+            title_en: format!("🆘 EMERGENCY SOS from {}", sender_name),
+            title_ja: format!("🆘 緊急SOS発信: {}", sender_name),
+            body_vi: note.clone(),
+            body_en: note.clone(),
+            body_ja: note.clone(),
+            entity_type: Some("alert".to_string()),
+            entity_id: Some(alert_id),
+            action_url: Some("/fleet".to_string()),
+            meta_json: json!({ "alert_type": "SOS", "lat": req.lat, "lng": req.lng }),
+            exclude_sender: true,
+        },
+    )
+    .await;
 
     Ok(Json(json!({ "success": true, "alert_id": alert_id })))
 }
@@ -1058,6 +1340,37 @@ pub async fn attendance_check_out(
         ("OT1_WEEKDAY", 1.5)
     };
 
+    if ot_mins > 0 || discrepancy_alert {
+        let drv_name: String = sqlx::query_scalar("SELECT full_name FROM users WHERE id = $1")
+            .bind(auth.user_id)
+            .fetch_optional(&state.db)
+            .await?
+            .unwrap_or_else(|| "Tài xế".to_string());
+        notifier::notify_managers(
+            &state,
+            auth.company_id,
+            NotificationPayload {
+                company_id: auth.company_id,
+                sender_user_id: Some(auth.user_id),
+                sender_role: Some(auth.role.clone()),
+                category: "APPROVAL".to_string(),
+                severity: if discrepancy_alert { "WARNING".to_string() } else { "INFO".to_string() },
+                title_vi: format!("⏱️ Chốt ca cần duyệt: {}", drv_name),
+                title_en: format!("⏱️ Shift Check-Out Needs Approval: {}", drv_name),
+                title_ja: format!("⏱️ 退勤・残業承認待ち: {}", drv_name),
+                body_vi: format!("{} vừa chốt ca (OT: {} phút • Odo: {:.1} km{}). Vui lòng kiểm tra duyệt.", drv_name, ot_mins, driven, if discrepancy_alert { " • ⚠️ Lệch GPS" } else { "" }),
+                body_en: format!("{} checked out (OT: {} min • Odo: {:.1} km{}). Review required.", drv_name, ot_mins, driven, if discrepancy_alert { " • ⚠️ GPS discrepancy" } else { "" }),
+                body_ja: format!("{} が退勤しました（残業 {}分 • {:.1} km）。承認を確認してください。", drv_name, ot_mins, driven),
+                entity_type: Some("attendance".to_string()),
+                entity_id: Some(aid),
+                action_url: Some("/approvals".to_string()),
+                meta_json: json!({ "attendance_id": aid, "ot_minutes": ot_mins, "discrepancy": discrepancy_alert }),
+                exclude_sender: true,
+            },
+        )
+        .await;
+    }
+
     Ok(Json(json!({
         "success": true,
         "working_minutes": mins,
@@ -1097,6 +1410,52 @@ pub async fn approve_attendance(
     .bind(id)
     .execute(&state.db)
     .await?;
+
+    if let Ok(Some((drv_id, work_dt))) = sqlx::query_as::<_, (Uuid, NaiveDate)>(
+        "SELECT driver_id, work_date FROM attendance_logs WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await
+    {
+        let approved = req.decision == "APPROVED";
+        notifier::notify_users_and_managers(
+            &state,
+            vec![drv_id],
+            auth.company_id,
+            NotificationPayload {
+                company_id: auth.company_id,
+                sender_user_id: Some(auth.user_id),
+                sender_role: Some(auth.role.clone()),
+                category: "APPROVAL".to_string(),
+                severity: if approved { "SUCCESS".to_string() } else { "WARNING".to_string() },
+                title_vi: if approved {
+                    format!("✅ Đã duyệt ca trực / OT ({})", work_dt)
+                } else {
+                    format!("❌ Từ chối duyệt ca / OT ({})", work_dt)
+                },
+                title_en: if approved {
+                    format!("✅ Shift / OT Approved ({})", work_dt)
+                } else {
+                    format!("❌ Shift / OT Rejected ({})", work_dt)
+                },
+                title_ja: if approved {
+                    format!("✅ 勤怠・残業が承認されました ({})", work_dt)
+                } else {
+                    format!("❌ 勤怠・残業が却下されました ({})", work_dt)
+                },
+                body_vi: format!("Phiếu chấm công ngày {} đã được xử lý: {}.", work_dt, req.decision),
+                body_en: format!("Attendance record for {} has been {}.", work_dt, req.decision),
+                body_ja: format!("{} の勤怠申請は {} となりました。", work_dt, req.decision),
+                entity_type: Some("attendance".to_string()),
+                entity_id: Some(id),
+                action_url: Some("/approvals".to_string()),
+                meta_json: json!({ "attendance_id": id, "decision": req.decision }),
+                exclude_sender: true,
+            },
+        )
+        .await;
+    }
 
     Ok(Json(json!({ "success": true })))
 }
@@ -1363,6 +1722,37 @@ pub async fn report_road_hazard(
         "kind": "ROAD_HAZARD_REPORTED",
         "id": id
     })));
+
+    if !is_manager {
+        let reporter_name: String = sqlx::query_scalar("SELECT full_name FROM users WHERE id = $1")
+            .bind(auth.user_id)
+            .fetch_optional(&state.db)
+            .await?
+            .unwrap_or_else(|| "Tài xế".to_string());
+        notifier::notify_managers(
+            &state,
+            auth.company_id,
+            NotificationPayload {
+                company_id: auth.company_id,
+                sender_user_id: Some(auth.user_id),
+                sender_role: Some(auth.role.clone()),
+                category: "SAFETY_ALERT".to_string(),
+                severity: "WARNING".to_string(),
+                title_vi: format!("🚧 Báo cáo tuyến đường: {}", corridor),
+                title_en: format!("🚧 Road Hazard Reported: {}", corridor),
+                title_ja: format!("🚧 道路障害報告: {}", corridor),
+                body_vi: format!("{} báo cáo {} tại {}.", reporter_name, htype, corridor),
+                body_en: format!("{} reported {} at {}.", reporter_name, htype, corridor),
+                body_ja: format!("{} が {} を報告しました（{}）。", reporter_name, htype, corridor),
+                entity_type: Some("road_hazard".to_string()),
+                entity_id: Some(id),
+                action_url: Some("/fleet".to_string()),
+                meta_json: json!({ "hazard_id": id, "hazard_type": htype }),
+                exclude_sender: true,
+            },
+        )
+        .await;
+    }
 
     Ok(Json(json!({ "success": true, "id": id })))
 }
@@ -1936,6 +2326,30 @@ pub async fn report_route_deviation(
         "deviation_meters": dev_m
     })));
 
+    notifier::notify_managers(
+        &state,
+        auth.company_id,
+        NotificationPayload {
+            company_id: auth.company_id,
+            sender_user_id: Some(auth.user_id),
+            sender_role: Some(auth.role.clone()),
+            category: "SAFETY_ALERT".to_string(),
+            severity: "WARNING".to_string(),
+            title_vi: format!("🛣️ Xe {} lệch tuyến ({:.0}m)", plate, dev_m),
+            title_en: format!("🛣️ Route deviation on {} ({:.0}m)", plate, dev_m),
+            title_ja: format!("🛣️ 車両 {} ルート逸脱 ({:.0}m)", plate, dev_m),
+            body_vi: m_vi,
+            body_en: m_en,
+            body_ja: m_ja,
+            entity_type: Some("vehicle".to_string()),
+            entity_id: Some(req.vehicle_id),
+            action_url: Some("/fleet".to_string()),
+            meta_json: json!({ "alert_id": alert_id, "deviation_meters": dev_m }),
+            exclude_sender: true,
+        },
+    )
+    .await;
+
     Ok(Json(json!({ "success": true, "alert_id": alert_id })))
 }
 
@@ -2063,6 +2477,35 @@ pub async fn create_trip_expense(
         "expense_id": id
     })));
 
+    let drv_name: String = sqlx::query_scalar("SELECT full_name FROM users WHERE id = $1")
+        .bind(auth.user_id)
+        .fetch_optional(&state.db)
+        .await?
+        .unwrap_or_else(|| "Tài xế".to_string());
+    notifier::notify_managers(
+        &state,
+        auth.company_id,
+        NotificationPayload {
+            company_id: auth.company_id,
+            sender_user_id: Some(auth.user_id),
+            sender_role: Some(auth.role.clone()),
+            category: "APPROVAL".to_string(),
+            severity: "INFO".to_string(),
+            title_vi: format!("🧾 Đề xuất duyệt chi phí từ {}", drv_name),
+            title_en: format!("🧾 Expense Approval Request from {}", drv_name),
+            title_ja: format!("🧾 経費承認申請: {}", drv_name),
+            body_vi: format!("Loại: {} • Số tiền: {:.0}đ.", req.expense_type.trim(), req.amount_vnd),
+            body_en: format!("Type: {} • Amount: {:.0} VND.", req.expense_type.trim(), req.amount_vnd),
+            body_ja: format!("種別: {} • 金額: {:.0} VND。", req.expense_type.trim(), req.amount_vnd),
+            entity_type: Some("expense".to_string()),
+            entity_id: Some(id),
+            action_url: Some("/approvals".to_string()),
+            meta_json: json!({ "expense_id": id, "amount_vnd": req.amount_vnd }),
+            exclude_sender: true,
+        },
+    )
+    .await;
+
     Ok(Json(json!({ "success": true, "id": id })))
 }
 
@@ -2090,6 +2533,51 @@ pub async fn approve_trip_expense(
         "expense_id": id,
         "status": status
     })));
+
+    if let Ok(Some((drv_id, exp_type, amt))) = sqlx::query_as::<_, (Uuid, String, f64)>(
+        "SELECT driver_id, expense_type, amount_vnd FROM trip_expenses WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await
+    {
+        let approved = status == "APPROVED";
+        notifier::notify_users(
+            &state,
+            vec![drv_id],
+            NotificationPayload {
+                company_id: auth.company_id,
+                sender_user_id: Some(auth.user_id),
+                sender_role: Some(auth.role.clone()),
+                category: "APPROVAL".to_string(),
+                severity: if approved { "SUCCESS".to_string() } else { "WARNING".to_string() },
+                title_vi: if approved {
+                    format!("✅ Đã duyệt chi phí {} ({:.0}đ)", exp_type, amt)
+                } else {
+                    format!("❌ Từ chối chi phí {} ({:.0}đ)", exp_type, amt)
+                },
+                title_en: if approved {
+                    format!("✅ Expense Approved: {} ({:.0} VND)", exp_type, amt)
+                } else {
+                    format!("❌ Expense Rejected: {} ({:.0} VND)", exp_type, amt)
+                },
+                title_ja: if approved {
+                    format!("✅ 経費が承認されました: {} ({:.0} VND)", exp_type, amt)
+                } else {
+                    format!("❌ 経費が却下されました: {} ({:.0} VND)", exp_type, amt)
+                },
+                body_vi: format!("Khoản chi phí {} số tiền {:.0}đ đã được {}.", exp_type, amt, if approved { "duyệt" } else { "từ chối" }),
+                body_en: format!("Your {} expense of {:.0} VND has been {}.", exp_type, amt, status),
+                body_ja: format!("{} 経費（{:.0} VND）は {} となりました。", exp_type, amt, status),
+                entity_type: Some("expense".to_string()),
+                entity_id: Some(id),
+                action_url: Some("/approvals".to_string()),
+                meta_json: json!({ "expense_id": id, "status": status }),
+                exclude_sender: true,
+            },
+        )
+        .await;
+    }
 
     Ok(Json(json!({ "success": true, "status": status })))
 }

@@ -187,6 +187,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
   List<dynamic> _dailyMetrics = [];
   List<dynamic> _alerts = [];
   List<dynamic> _pendingAttendance = [];
+  int _unreadNotifCount = 0;
   StreamSubscription<Map<String, dynamic>>? _wsSub;
 
   @override
@@ -241,12 +242,70 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
             }
           });
         }
+      } else if (kind == 'NOTIFICATION_CREATED') {
+        if (!mounted) return;
+        final hit = handleRealtimeNotificationEvent(
+          context: context,
+          event: evt,
+          api: widget.api,
+          i18n: widget.i18n,
+          onOpenInbox: _openNotificationCenter,
+        );
+        if (hit && mounted) {
+          setState(() => _unreadNotifCount += 1);
+          _scheduleWsReload();
+        }
       } else if (kind == 'DISPATCH_UPDATED' ||
           kind == 'ALERT_TRIGGERED' ||
           kind == 'WS_RECONNECTED') {
+        if (kind == 'WS_RECONNECTED') {
+          unawaited(_syncUnreadNotifications());
+        }
         _scheduleWsReload();
       }
     });
+  }
+
+  Future<void> _syncUnreadNotifications() async {
+    try {
+      final res = await widget.api.fetchNotifications(limit: 1);
+      final uc = (res['unread_count'] as num?)?.toInt() ?? 0;
+      if (mounted) setState(() => _unreadNotifCount = uc);
+    } catch (_) {}
+  }
+
+  void _openNotificationCenter() {
+    showNotificationInboxSheet(
+      context: context,
+      api: widget.api,
+      i18n: widget.i18n,
+      isDriverApp: false,
+      activeTripId: _trackedTripId ?? _activeTrip?['id']?.toString(),
+      onUnreadChanged: (c) {
+        if (mounted) setState(() => _unreadNotifCount = c);
+      },
+      onNotificationTap: (n) {
+        final cat = (n['category'] ?? '').toString();
+        final meta = n['meta_json'];
+        final tid = (meta is Map ? meta['trip_id'] : null)?.toString();
+        if (cat == 'CHAT') {
+          setState(() {
+            if (tid != null) _preferredChatTripId = tid;
+            _tabIndex = 3;
+          });
+        } else if (cat == 'PROXIMITY' || cat == 'DRIVER_STATUS') {
+          if (tid != null) {
+            _trackCustomerTrip(tid, switchToMap: true);
+          } else {
+            setState(() => _tabIndex = 1);
+          }
+        } else if (cat == 'DISPATCH' || cat == 'CUSTOMER_REQUEST') {
+          setState(() => _tabIndex = 0);
+        } else if (cat == 'APPROVAL' || cat == 'SAFETY_ALERT') {
+          setState(() => _tabIndex = 2);
+        }
+      },
+    );
   }
 
   void _scheduleWsReload() {
@@ -332,6 +391,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
         widget.api.dio.get('/fleet/road-hazards'),
       ]);
       await profileFuture;
+      unawaited(_syncUnreadNotifications());
 
       final trips = res[0].data['data'] as List<dynamic>;
       final slotsData =
@@ -840,6 +900,15 @@ class _CustomerHomeShellState extends State<CustomerHomeShell> {
                         ),
                       ],
                     ),
+                  ),
+                ),
+                NotificationBellButton(
+                  unreadCount: _unreadNotifCount,
+                  onPressed: _openNotificationCenter,
+                  tooltip: widget.i18n.tr(
+                    'Trung tâm thông báo',
+                    'Notifications',
+                    '通知センター',
                   ),
                 ),
                 IconButton(

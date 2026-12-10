@@ -542,6 +542,53 @@ class VnDriveZApiClient {
     return const [];
   }
 
+  Future<Map<String, dynamic>> fetchNotifications({
+    int limit = 40,
+    bool unreadOnly = false,
+  }) async {
+    final res = await dio.get(
+      '/notifications',
+      queryParameters: {
+        'limit': limit,
+        'unread_only': unreadOnly,
+      },
+    );
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<int> markNotificationRead(String id) async {
+    try {
+      final res = await dio.post('/notifications/$id/read');
+      return (res.data['unread_count'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    try {
+      await dio.post('/notifications/read-all');
+    } catch (_) {}
+  }
+
+  Future<void> sendCustomNotification({
+    required String targetMode,
+    String? tripId,
+    String? recipientUserId,
+    String? title,
+    required String message,
+    String severity = 'INFO',
+  }) async {
+    await dio.post('/notifications/send', data: {
+      'target_mode': targetMode,
+      if (tripId != null) 'trip_id': tripId,
+      if (recipientUserId != null) 'recipient_user_id': recipientUserId,
+      if (title != null) 'title': title,
+      'message': message,
+      'severity': severity,
+    });
+  }
+
   Future<void> _saveSession(Map<String, dynamic> data) async {
     _accessToken = data['access_token'] as String?;
     _refreshToken = data['refresh_token'] as String?;

@@ -200,6 +200,7 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
   String? _shiftVehicleLabel;
   final _odoStartCtrl = TextEditingController();
   final _odoEndCtrl = TextEditingController();
+  int _unreadNotifCount = 0;
   StreamSubscription<Map<String, dynamic>>? _wsSub;
 
   @override
@@ -229,15 +230,68 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
             };
           });
         }
+      } else if (kind == 'NOTIFICATION_CREATED') {
+        if (!mounted) return;
+        final hit = handleRealtimeNotificationEvent(
+          context: context,
+          event: evt,
+          api: widget.api,
+          i18n: widget.i18n,
+          onOpenInbox: _openNotificationCenter,
+        );
+        if (hit && mounted) {
+          setState(() => _unreadNotifCount += 1);
+          _scheduleWsRefresh();
+        }
       } else if (kind == 'DISPATCH_UPDATED' ||
           kind == 'ALERT_TRIGGERED' ||
           kind == 'WS_RECONNECTED') {
         if (kind == 'WS_RECONNECTED') {
           unawaited(widget.api.flushOfflineTelemetryQueue());
+          unawaited(_syncUnreadNotifications());
         }
         _scheduleWsRefresh();
       }
     });
+  }
+
+  Future<void> _syncUnreadNotifications() async {
+    try {
+      final res = await widget.api.fetchNotifications(limit: 1);
+      final uc = (res['unread_count'] as num?)?.toInt() ?? 0;
+      if (mounted) setState(() => _unreadNotifCount = uc);
+    } catch (_) {}
+  }
+
+  void _openNotificationCenter() {
+    showNotificationInboxSheet(
+      context: context,
+      api: widget.api,
+      i18n: widget.i18n,
+      isDriverApp: true,
+      activeTripId: _trackedTripId ?? _activeTrip?['id']?.toString(),
+      onUnreadChanged: (c) {
+        if (mounted) setState(() => _unreadNotifCount = c);
+      },
+      onNotificationTap: (n) {
+        final cat = (n['category'] ?? '').toString();
+        final meta = n['meta_json'];
+        final tid = (meta is Map ? meta['trip_id'] : null)?.toString();
+        if (cat == 'CHAT') {
+          setState(() {
+            if (tid != null) _preferredChatTripId = tid;
+            _tabIndex = 3;
+          });
+        } else if (cat == 'PROXIMITY' || cat == 'DISPATCH') {
+          setState(() {
+            if (tid != null) _trackedTripId = tid;
+            _tabIndex = 0;
+          });
+        } else if (cat == 'APPROVAL') {
+          setState(() => _tabIndex = 2);
+        }
+      },
+    );
   }
 
   void _scheduleWsRefresh() {
@@ -305,6 +359,7 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
         widget.api.dio.get('/attendance/active-shift'),
       ]);
       await profileFuture;
+      unawaited(_syncUnreadNotifications());
       final trips = results[0].data['data'] as List<dynamic>;
       final fleet = results[1].data['data'] as List<dynamic>;
       final att = results[2].data['data'] as List<dynamic>;
@@ -1467,6 +1522,15 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
                             ),
                           ],
                         ),
+                      ),
+                    ),
+                    NotificationBellButton(
+                      unreadCount: _unreadNotifCount,
+                      onPressed: _openNotificationCenter,
+                      tooltip: widget.i18n.tr(
+                        'Trung tâm thông báo',
+                        'Notifications',
+                        '通知センター',
                       ),
                     ),
                     IconButton(

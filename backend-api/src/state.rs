@@ -15,6 +15,8 @@ pub enum RealtimeEvent {
     AlertTriggered(serde_json::Value),
     #[serde(rename = "DISPATCH_UPDATED")]
     DispatchUpdated(serde_json::Value),
+    #[serde(rename = "NOTIFICATION_CREATED")]
+    NotificationCreated(serde_json::Value),
 }
 
 #[derive(Clone)]

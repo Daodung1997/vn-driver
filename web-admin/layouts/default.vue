@@ -47,6 +47,21 @@
           <span class="hidden 2xl:inline font-mono text-[10px] text-cyan-100">Ctrl+K</span>
         </button>
 
+        <button
+          type="button"
+          @click="openNotifDrawer"
+          class="relative inline-flex items-center justify-center w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white transition"
+          :title="locale === 'ja' ? '通知センター' : locale === 'en' ? 'Notifications' : 'Trung tâm thông báo'"
+        >
+          <Bell class="w-4 h-4 text-cyan-100" />
+          <span
+            v-if="unreadNotificationsCount > 0"
+            class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9.5px] font-extrabold flex items-center justify-center shadow ring-2 ring-blue-800"
+          >
+            {{ unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount }}
+          </span>
+        </button>
+
         <NuxtLink
           to="/welcome"
           class="hidden lg:inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] font-bold text-cyan-100 transition"
@@ -124,6 +139,111 @@
 
     <ToastContainer />
     <GlobalQuickCommandModal v-model="showQuickSearch" />
+
+    <!-- Slide-Over Notification Inbox Drawer -->
+    <div
+      v-if="showNotifDrawer"
+      @click.self="showNotifDrawer = false"
+      class="fixed inset-0 bg-slate-950/30 backdrop-blur-[2px] z-50 flex justify-end"
+    >
+      <div class="w-full max-w-md h-screen bg-slate-50 border-l border-slate-200 shadow-2xl flex flex-col text-xs">
+        <div class="px-4 py-3 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 text-white flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2">
+            <Bell class="w-4 h-4 text-cyan-200" />
+            <div>
+              <h3 class="font-extrabold text-sm leading-tight">
+                {{ locale === 'ja' ? '通知センター' : locale === 'en' ? 'Notification Center' : 'Trung tâm thông báo' }}
+              </h3>
+              <p class="text-[10.5px] text-blue-100">
+                {{ unreadNotificationsCount }}
+                {{ locale === 'ja' ? '件の未読' : locale === 'en' ? 'unread' : 'thông báo chưa đọc' }}
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              v-if="unreadNotificationsCount > 0"
+              type="button"
+              @click="markAllNotificationsRead"
+              class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] font-bold inline-flex items-center gap-1 transition"
+            >
+              <CheckCheck class="w-3.5 h-3.5" />
+              <span>{{ locale === 'ja' ? 'すべて既読' : locale === 'en' ? 'Mark all' : 'Đọc tất cả' }}</span>
+            </button>
+            <button
+              type="button"
+              @click="showNotifDrawer = false"
+              class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold flex items-center justify-center"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <!-- Category Filter Bar -->
+        <div class="px-3 py-2 bg-white border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+          <button
+            v-for="tab in notifFilterTabs"
+            :key="tab.id"
+            type="button"
+            @click="notifFilter = tab.id"
+            :class="[
+              'px-2.5 py-1 rounded-lg font-bold text-[11px] whitespace-nowrap transition border',
+              notifFilter === tab.id
+                ? 'bg-blue-600 text-white border-blue-600'
+                : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200'
+            ]"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+
+        <!-- Notification List -->
+        <div class="flex-1 overflow-y-auto p-3 space-y-2">
+          <div v-if="filteredNotifications.length === 0" class="py-12 text-center text-slate-400 font-medium">
+            {{ locale === 'ja' ? '通知はありません' : locale === 'en' ? 'No notifications yet' : 'Chưa có thông báo nào' }}
+          </div>
+          <button
+            v-for="n in filteredNotifications"
+            :key="n.id"
+            type="button"
+            @click="onClickNotificationItem(n)"
+            :class="[
+              'w-full text-left p-3 rounded-xl border transition space-y-1',
+              n.is_read
+                ? 'bg-white border-slate-200/80 hover:border-slate-300'
+                : 'bg-blue-50/60 border-blue-200 hover:border-blue-400 shadow-2xs'
+            ]"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <span
+                :class="[
+                  'font-extrabold text-[12px] leading-snug',
+                  n.severity === 'CRITICAL'
+                    ? 'text-rose-700'
+                    : n.severity === 'WARNING'
+                    ? 'text-amber-800'
+                    : n.severity === 'SUCCESS'
+                    ? 'text-emerald-800'
+                    : 'text-slate-900'
+                ]"
+              >
+                {{ notifTitle(n) }}
+              </span>
+              <span
+                v-if="!n.is_read"
+                class="w-2 h-2 rounded-full bg-blue-600 shrink-0 mt-1"
+              ></span>
+            </div>
+            <p class="text-[11px] text-slate-600 leading-relaxed">{{ notifBody(n) }}</p>
+            <div class="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
+              <span class="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-semibold">{{ n.category }}</span>
+              <span class="font-mono">{{ fmtNotifTime(n.created_at) }}</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- Self-Service Profile & S3 Avatar + Phone History Modal -->
     <UiModal
@@ -247,6 +367,8 @@ import {
   MessageSquareText,
   Globe,
   Search,
+  Bell,
+  CheckCheck,
   LogOut,
   Save,
   X,
@@ -269,11 +391,69 @@ const {
   apiFetch,
   resolveMediaUrl,
   uploadToS3,
-  wsConnected
+  wsConnected,
+  notifications,
+  unreadNotificationsCount,
+  fetchNotifications,
+  markNotificationRead,
+  markAllNotificationsRead
 } = useAppState()
 
 const showProfileModal = ref(false)
 const showQuickSearch = ref(false)
+const showNotifDrawer = ref(false)
+const notifFilter = ref<'ALL' | 'UNREAD' | 'REQUESTS' | 'PROXIMITY' | 'ALERTS'>('ALL')
+
+const notifFilterTabs = computed(() => [
+  { id: 'ALL' as const, label: locale.value === 'ja' ? 'すべて' : locale.value === 'en' ? 'All' : 'Tất cả' },
+  { id: 'UNREAD' as const, label: locale.value === 'ja' ? '未読' : locale.value === 'en' ? 'Unread' : 'Chưa đọc' },
+  { id: 'REQUESTS' as const, label: locale.value === 'ja' ? '申請・顧客' : locale.value === 'en' ? 'Requests' : 'Yêu cầu / Duyệt' },
+  { id: 'PROXIMITY' as const, label: locale.value === 'ja' ? '接近通知' : locale.value === 'en' ? 'Proximity' : 'Xe gần đến' },
+  { id: 'ALERTS' as const, label: locale.value === 'ja' ? '警告' : locale.value === 'en' ? 'Alerts' : 'Cảnh báo' }
+])
+
+const filteredNotifications = computed(() => {
+  return notifications.value.filter(n => {
+    if (notifFilter.value === 'UNREAD') return !n.is_read
+    if (notifFilter.value === 'REQUESTS') return ['CUSTOMER_REQUEST', 'APPROVAL', 'DRIVER_STATUS'].includes(n.category)
+    if (notifFilter.value === 'PROXIMITY') return n.category === 'PROXIMITY'
+    if (notifFilter.value === 'ALERTS') return n.category === 'SAFETY_ALERT' || n.severity === 'CRITICAL'
+    return true
+  })
+})
+
+const notifTitle = (n: any) =>
+  (locale.value === 'ja' ? n.title_ja : locale.value === 'en' ? n.title_en : n.title_vi) || n.title_vi
+
+const notifBody = (n: any) =>
+  (locale.value === 'ja' ? n.body_ja : locale.value === 'en' ? n.body_en : n.body_vi) || n.body_vi
+
+const fmtNotifTime = (iso?: string) => {
+  if (!iso) return ''
+  try {
+    return new Date(iso).toLocaleString(locale.value === 'ja' ? 'ja-JP' : locale.value === 'en' ? 'en-US' : 'vi-VN', {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  } catch {
+    return ''
+  }
+}
+
+const openNotifDrawer = async () => {
+  showNotifDrawer.value = true
+  await fetchNotifications()
+}
+
+const onClickNotificationItem = async (n: any) => {
+  await markNotificationRead(n.id)
+  if (n.action_url) {
+    showNotifDrawer.value = false
+    navigateTo(n.action_url)
+  }
+}
 const uploadingAvatar = ref(false)
 const savingProfile = ref(false)
 const profileOriginalPhone = ref('')
@@ -404,6 +584,7 @@ const onGlobalKeydown = (e: KeyboardEvent) => {
 onMounted(() => {
   initFromStorage()
   connectRealtime()
+  fetchNotifications()
   window.addEventListener('keydown', onGlobalKeydown)
 })
 

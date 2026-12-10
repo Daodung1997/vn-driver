@@ -10,7 +10,10 @@ use uuid::Uuid;
 use crate::{
     error::{AppError, AppResult},
     middleware::auth::AuthUser,
-    services::translator::auto_translate,
+    services::{
+        notifier::{self, NotificationPayload},
+        translator::auto_translate,
+    },
     state::{AppState, RealtimeEvent},
 };
 
@@ -423,6 +426,82 @@ pub async fn send_message(
     state.broadcast(RealtimeEvent::ChatMessageCreated(
         serde_json::to_value(&msg_dto).unwrap_or_else(|_| json!({})),
     ));
+
+    // Push persistent & live notifications to other chat participants + managers (when Driver/Customer sends)
+    if let Ok(Some((room_name, room_comp, trip_id))) = sqlx::query_as::<_, (String, Option<Uuid>, Option<Uuid>)>(
+        "SELECT name, company_id, trip_id FROM chat_rooms WHERE id = $1",
+    )
+    .bind(room_id)
+    .fetch_optional(&state.db)
+    .await
+    {
+        let mut members: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT user_id FROM chat_room_members WHERE room_id = $1",
+        )
+        .bind(room_id)
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default();
+
+        if let Some(tid) = trip_id {
+            if let Ok(Some((drv, pax))) = sqlx::query_as::<_, (Option<Uuid>, Option<Uuid>)>(
+                "SELECT driver_id, primary_passenger_id FROM dispatch_trips WHERE id = $1",
+            )
+            .bind(tid)
+            .fetch_optional(&state.db)
+            .await
+            {
+                if let Some(d) = drv {
+                    members.push(d);
+                }
+                if let Some(p) = pax {
+                    members.push(p);
+                }
+            }
+        }
+
+        let preview_vi = if msg_dto.text_vi.trim().is_empty() {
+            format!("[{}]", msg_dto.message_type)
+        } else {
+            msg_dto.text_vi.clone()
+        };
+        let preview_en = if msg_dto.text_en.trim().is_empty() {
+            format!("[{}]", msg_dto.message_type)
+        } else {
+            msg_dto.text_en.clone()
+        };
+        let preview_ja = if msg_dto.text_ja.trim().is_empty() {
+            format!("[{}]", msg_dto.message_type)
+        } else {
+            msg_dto.text_ja.clone()
+        };
+
+        let payload = NotificationPayload {
+            company_id: room_comp.or(auth.company_id),
+            sender_user_id: Some(auth.user_id),
+            sender_role: Some(auth.role.clone()),
+            category: "CHAT".to_string(),
+            severity: "INFO".to_string(),
+            title_vi: format!("💬 Tin nhắn từ {} ({})", msg_dto.sender_name, room_name),
+            title_en: format!("💬 Message from {} ({})", msg_dto.sender_name, room_name),
+            title_ja: format!("💬 {} からのメッセージ ({})", msg_dto.sender_name, room_name),
+            body_vi: preview_vi,
+            body_en: preview_en,
+            body_ja: preview_ja,
+            entity_type: Some("chat_room".to_string()),
+            entity_id: Some(room_id),
+            action_url: Some("/chat".to_string()),
+            meta_json: json!({ "room_id": room_id, "trip_id": trip_id }),
+            exclude_sender: true,
+        };
+
+        let sender_is_field = matches!(auth.role.as_str(), "DRIVER" | "CUSTOMER" | "PASSENGER");
+        if sender_is_field {
+            notifier::notify_users_and_managers(&state, members, room_comp.or(auth.company_id), payload).await;
+        } else {
+            notifier::notify_users(&state, members, payload).await;
+        }
+    }
 
     Ok(Json(json!({ "success": true, "data": msg_dto })))
 }

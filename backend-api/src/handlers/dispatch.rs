@@ -10,6 +10,7 @@ use uuid::Uuid;
 use crate::{
     error::{AppError, AppResult},
     middleware::auth::AuthUser,
+    services::notifier::{self, NotificationPayload},
     state::{AppState, RealtimeEvent},
 };
 
@@ -1224,6 +1225,77 @@ pub async fn create_trip(
         "color_status": color_status
     })));
 
+    if let Some(&first_trip_id) = created_ids.first() {
+        let is_cust_req = matches!(auth.role.as_str(), "CUSTOMER" | "PASSENGER");
+        let start_lbl = req.scheduled_start.format("%d/%m %H:%M").to_string();
+        let trip_title = req.title.trim().to_string();
+        let comp_id = req.company_id.or(auth.company_id);
+
+        if is_cust_req {
+            let mut explicit = Vec::new();
+            if let Some(d) = resolved_driver_id {
+                explicit.push(d);
+            }
+            notifier::notify_users_and_managers(
+                &state,
+                explicit,
+                comp_id,
+                NotificationPayload {
+                    company_id: comp_id,
+                    sender_user_id: Some(auth.user_id),
+                    sender_role: Some(auth.role.clone()),
+                    category: "CUSTOMER_REQUEST".to_string(),
+                    severity: "INFO".to_string(),
+                    title_vi: format!("📩 Yêu cầu đặt xe mới: {}", trip_title),
+                    title_en: format!("📩 New Ride Request: {}", trip_title),
+                    title_ja: format!("📩 新規配車リクエスト: {}", trip_title),
+                    body_vi: format!("Khách vừa đặt '{}' lúc {} ({} → {}).", trip_title, start_lbl, req.pickup_address.trim(), req.dropoff_address.trim()),
+                    body_en: format!("Customer requested '{}' at {} ({} → {}).", trip_title, start_lbl, req.pickup_address.trim(), req.dropoff_address.trim()),
+                    body_ja: format!("顧客が「{}」（{}）を予約しました（{} → {}）。", trip_title, start_lbl, req.pickup_address.trim(), req.dropoff_address.trim()),
+                    entity_type: Some("dispatch_trip".to_string()),
+                    entity_id: Some(first_trip_id),
+                    action_url: Some("/dispatch".to_string()),
+                    meta_json: json!({ "trip_id": first_trip_id, "count": created_ids.len() }),
+                    exclude_sender: true,
+                },
+            )
+            .await;
+        } else {
+            let mut recips = Vec::new();
+            if let Some(d) = resolved_driver_id {
+                recips.push(d);
+            }
+            if !is_hold || color_status == "CONFIRMED_BLUE" {
+                if let Some(p) = passenger_id {
+                    recips.push(p);
+                }
+            }
+            notifier::notify_users(
+                &state,
+                recips,
+                NotificationPayload {
+                    company_id: comp_id,
+                    sender_user_id: Some(auth.user_id),
+                    sender_role: Some(auth.role.clone()),
+                    category: "DISPATCH".to_string(),
+                    severity: "INFO".to_string(),
+                    title_vi: format!("🆕 Lịch chuyến mới: {}", trip_title),
+                    title_en: format!("🆕 New Trip Scheduled: {}", trip_title),
+                    title_ja: format!("🆕 新規配車通知: {}", trip_title),
+                    body_vi: format!("Chuyến '{}' khởi hành lúc {} ({} → {}).", trip_title, start_lbl, req.pickup_address.trim(), req.dropoff_address.trim()),
+                    body_en: format!("Trip '{}' departs at {} ({} → {}).", trip_title, start_lbl, req.pickup_address.trim(), req.dropoff_address.trim()),
+                    body_ja: format!("「{}」{} 出発予定（{} → {}）。", trip_title, start_lbl, req.pickup_address.trim(), req.dropoff_address.trim()),
+                    entity_type: Some("dispatch_trip".to_string()),
+                    entity_id: Some(first_trip_id),
+                    action_url: Some("/dispatch".to_string()),
+                    meta_json: json!({ "trip_id": first_trip_id, "count": created_ids.len(), "is_backup_driver": is_backup_driver }),
+                    exclude_sender: true,
+                },
+            )
+            .await;
+        }
+    }
+
     Ok(Json(json!({
         "success": true,
         "data": {
@@ -1297,7 +1369,7 @@ struct CurrentTripUpdateRow {
 
 pub async fn update_trip(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateTripReq>,
 ) -> AppResult<Json<serde_json::Value>> {
@@ -1608,6 +1680,104 @@ pub async fn update_trip(
         "status": req.status,
         "dispatch_color_status": final_color_status
     })));
+
+    let final_title = req.title.as_deref().unwrap_or(&current.title);
+    let mut recips = Vec::new();
+    if let Some(d) = new_did {
+        recips.push(d);
+    }
+    if let Some(p) = new_pid {
+        recips.push(p);
+    }
+    let notify_mgrs = matches!(auth.role.as_str(), "DRIVER" | "CUSTOMER" | "PASSENGER")
+        || matches!(req.status.as_deref(), Some("DEPARTED" | "ARRIVED_PICKUP" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED"));
+
+    let (cat, sev, t_vi, t_en, t_ja, b_vi, b_en, b_ja) = match req.status.as_deref() {
+        Some("DEPARTED") => (
+            "DRIVER_STATUS",
+            "INFO",
+            format!("🚘 Tài xế đã xuất phát: {}", final_title),
+            format!("🚘 Driver departed: {}", final_title),
+            format!("🚘 運転手が出発しました: {}", final_title),
+            format!("Xe đang trên đường tới điểm đón '{}'.", new_pickup),
+            format!("Driver is en route to pickup '{}'.", new_pickup),
+            format!("乗車地点「{}」へ向かっています。", new_pickup),
+        ),
+        Some("ARRIVED_PICKUP") => (
+            "DRIVER_STATUS",
+            "SUCCESS",
+            format!("📍 Xe đã đến điểm đón: {}", final_title),
+            format!("📍 Driver arrived at pickup: {}", final_title),
+            format!("📍 乗車地点に到着しました: {}", final_title),
+            format!("Tài xế đã có mặt tại điểm đón '{}'.", new_pickup),
+            format!("Your driver has arrived at '{}'.", new_pickup),
+            format!("運転手が「{}」に到着しました。", new_pickup),
+        ),
+        Some("IN_PROGRESS") => (
+            "DRIVER_STATUS",
+            "INFO",
+            format!("🛣️ Bắt đầu hành trình: {}", final_title),
+            format!("🛣️ Trip started: {}", final_title),
+            format!("🛣️ 運行開始: {}", final_title),
+            format!("Chuyến '{}' đang di chuyển tới '{}'.", final_title, req.dropoff_address.as_deref().unwrap_or(&current.dropoff_address)),
+            format!("Trip '{}' is now en route to '{}'.", final_title, req.dropoff_address.as_deref().unwrap_or(&current.dropoff_address)),
+            format!("「{}」は目的地へ向けて走行中です。", final_title),
+        ),
+        Some("COMPLETED") => (
+            "DRIVER_STATUS",
+            "SUCCESS",
+            format!("🏁 Hoàn thành chuyến: {}", final_title),
+            format!("🏁 Trip completed: {}", final_title),
+            format!("🏁 運行完了: {}", final_title),
+            format!("Chuyến '{}' đã hoàn tất an toàn.", final_title),
+            format!("Trip '{}' has been completed safely.", final_title),
+            format!("「{}」は無事に完了しました。", final_title),
+        ),
+        Some("CANCELLED") => (
+            "DISPATCH",
+            "WARNING",
+            format!("❌ Chuyến đã hủy: {}", final_title),
+            format!("❌ Trip cancelled: {}", final_title),
+            format!("❌ 配車キャンセル: {}", final_title),
+            format!("Chuyến '{}' đã bị hủy.", final_title),
+            format!("Trip '{}' has been cancelled.", final_title),
+            format!("「{}」はキャンセルされました。", final_title),
+        ),
+        _ => (
+            "DISPATCH",
+            if next_is_backup_driver { "WARNING" } else { "INFO" },
+            format!("✏️ Cập nhật điều phối: {}", final_title),
+            format!("✏️ Dispatch updated: {}", final_title),
+            format!("✏️ 配車更新: {}", final_title),
+            format!("Thông tin chuyến '{}' lúc {} đã được cập nhật.", final_title, new_start.format("%d/%m %H:%M")),
+            format!("Details for '{}' at {} have been updated.", final_title, new_start.format("%d/%m %H:%M")),
+            format!("「{}」（{}）の内容が更新されました。", final_title, new_start.format("%d/%m %H:%M")),
+        ),
+    };
+
+    let payload = NotificationPayload {
+        company_id: auth.company_id,
+        sender_user_id: Some(auth.user_id),
+        sender_role: Some(auth.role.clone()),
+        category: cat.to_string(),
+        severity: sev.to_string(),
+        title_vi: t_vi,
+        title_en: t_en,
+        title_ja: t_ja,
+        body_vi: b_vi,
+        body_en: b_en,
+        body_ja: b_ja,
+        entity_type: Some("dispatch_trip".to_string()),
+        entity_id: Some(id),
+        action_url: Some("/dispatch".to_string()),
+        meta_json: json!({ "trip_id": id, "status": req.status }),
+        exclude_sender: true,
+    };
+    if notify_mgrs {
+        notifier::notify_users_and_managers(&state, recips, auth.company_id, payload).await;
+    } else {
+        notifier::notify_users(&state, recips, payload).await;
+    }
 
     Ok(Json(json!({ "success": true, "dispatch_color_status": final_color_status })))
 }
@@ -2099,6 +2269,40 @@ pub async fn swap_backup(
         "trip_id": trip_id
     })));
 
+    let mut recips = Vec::new();
+    if let Some(d) = backup_drv {
+        recips.push(d);
+    }
+    if let Some(old_d) = trip.1 {
+        recips.push(old_d);
+    }
+    if let Some(p) = trip.8 {
+        recips.push(p);
+    }
+    notifier::notify_users(
+        &state,
+        recips,
+        NotificationPayload {
+            company_id: trip.2,
+            sender_user_id: Some(auth.user_id),
+            sender_role: Some(auth.role.clone()),
+            category: "DISPATCH".to_string(),
+            severity: "WARNING".to_string(),
+            title_vi: format!("🔄 Đổi xe dự phòng {} (BU)", new_plate),
+            title_en: format!("🔄 Swapped to Backup Vehicle {} (BU)", new_plate),
+            title_ja: format!("🔄 予備車両 {}（BU）に変更", new_plate),
+            body_vi: format!("Chuyến '{}' chuyển sang xe {}. Lý do: {}", trip.5, new_plate, req.reason),
+            body_en: format!("Trip '{}' moved to vehicle {}. Reason: {}", trip.5, new_plate, req.reason),
+            body_ja: format!("「{}」は車両 {} に変更されました。理由：{}", trip.5, new_plate, req.reason),
+            entity_type: Some("dispatch_trip".to_string()),
+            entity_id: Some(trip_id),
+            action_url: Some("/dispatch".to_string()),
+            meta_json: json!({ "trip_id": trip_id, "plate": new_plate }),
+            exclude_sender: true,
+        },
+    )
+    .await;
+
     Ok(Json(json!({
         "success": true,
         "backup_plate": new_plate,
@@ -2130,6 +2334,66 @@ pub async fn notify_customer_m(
         "action": "CUSTOMER_NOTIFIED_M",
         "trip_id": trip_id
     })));
+
+    if let Ok(Some((cid, drv_id, pax_id, title, sched_start, plate, drv_name))) = sqlx::query_as::<
+        _,
+        (
+            Option<Uuid>,
+            Option<Uuid>,
+            Option<Uuid>,
+            String,
+            DateTime<Utc>,
+            Option<String>,
+            Option<String>,
+        ),
+    >(
+        r#"
+        SELECT t.company_id, t.driver_id, t.primary_passenger_id, t.title, t.scheduled_start,
+               v.plate_number, u.full_name
+        FROM dispatch_trips t
+        LEFT JOIN vehicles v ON v.id = t.vehicle_id
+        LEFT JOIN users u ON u.id = t.driver_id
+        WHERE t.id = $1
+        "#,
+    )
+    .bind(trip_id)
+    .fetch_optional(&state.db)
+    .await
+    {
+        let mut recips = Vec::new();
+        if let Some(p) = pax_id {
+            recips.push(p);
+        }
+        if let Some(d) = drv_id {
+            recips.push(d);
+        }
+        let start_lbl = sched_start.format("%d/%m %H:%M").to_string();
+        let plate_lbl = plate.as_deref().unwrap_or("—");
+        let drv_lbl = drv_name.as_deref().unwrap_or("—");
+        notifier::notify_users(
+            &state,
+            recips,
+            NotificationPayload {
+                company_id: cid,
+                sender_user_id: Some(auth.user_id),
+                sender_role: Some(auth.role.clone()),
+                category: "DISPATCH".to_string(),
+                severity: "SUCCESS".to_string(),
+                title_vi: format!("✉️ Xác nhận lịch xe: {}", title),
+                title_en: format!("✉️ Trip Confirmed: {}", title),
+                title_ja: format!("✉️ 配車確定通知: {}", title),
+                body_vi: format!("Điều phối báo khách chuyến '{}' lúc {} • Xe {} • TX {}.", title, start_lbl, plate_lbl, drv_lbl),
+                body_en: format!("Dispatch confirmed '{}' at {} • Vehicle {} • Driver {}.", title, start_lbl, plate_lbl, drv_lbl),
+                body_ja: format!("配車確定：「{}」{} 出発 • 車両 {} • 運転手 {}。", title, start_lbl, plate_lbl, drv_lbl),
+                entity_type: Some("dispatch_trip".to_string()),
+                entity_id: Some(trip_id),
+                action_url: Some("/dispatch".to_string()),
+                meta_json: json!({ "trip_id": trip_id, "notified_m": true }),
+                exclude_sender: true,
+            },
+        )
+        .await;
+    }
 
     Ok(Json(json!({
         "success": true,
@@ -2307,6 +2571,71 @@ pub async fn create_resource_block(
         "block_type": btype,
         "affected_trips_count": affected_trip_codes.len()
     })));
+
+    if btype == "CUSTOMER_NOT_USING" {
+        let mut explicit = Vec::new();
+        if let Some(vid) = req.vehicle_id {
+            if let Ok(Some(drv)) = sqlx::query_scalar::<_, Option<Uuid>>(
+                "SELECT fixed_driver_id FROM vehicles WHERE id = $1",
+            )
+            .bind(vid)
+            .fetch_optional(&state.db)
+            .await
+            {
+                if let Some(d) = drv {
+                    explicit.push(d);
+                }
+            }
+        }
+        notifier::notify_users_and_managers(
+            &state,
+            explicit,
+            auth.company_id,
+            NotificationPayload {
+                company_id: auth.company_id,
+                sender_user_id: Some(auth.user_id),
+                sender_role: Some(auth.role.clone()),
+                category: "CUSTOMER_REQUEST".to_string(),
+                severity: "INFO".to_string(),
+                title_vi: format!("🔓 Khách báo không dùng xe: {}", req.title.trim()),
+                title_en: format!("🔓 Vehicle Released by Customer: {}", req.title.trim()),
+                title_ja: format!("🔓 顧客の車両不使用通知: {}", req.title.trim()),
+                body_vi: format!("Khung giờ {} → {} đã mở trống để điều phối dùng ghép chuyến.", req.start_time.format("%d/%m %H:%M"), req.end_time.format("%H:%M")),
+                body_en: format!("Slot {} → {} is now released for dispatch.", req.start_time.format("%d/%m %H:%M"), req.end_time.format("%H:%M")),
+                body_ja: format!("時間帯 {} → {} が解放され、共用配車が可能になりました。", req.start_time.format("%d/%m %H:%M"), req.end_time.format("%H:%M")),
+                entity_type: Some("resource_block".to_string()),
+                entity_id: Some(id),
+                action_url: Some("/dispatch".to_string()),
+                meta_json: json!({ "block_id": id, "block_type": btype }),
+                exclude_sender: true,
+            },
+        )
+        .await;
+    } else if !affected_trip_codes.is_empty() {
+        notifier::notify_managers(
+            &state,
+            auth.company_id,
+            NotificationPayload {
+                company_id: auth.company_id,
+                sender_user_id: Some(auth.user_id),
+                sender_role: Some(auth.role.clone()),
+                category: "DISPATCH".to_string(),
+                severity: "WARNING".to_string(),
+                title_vi: format!("⚠️ Lịch khóa '{}' trùng {} chuyến!", req.title.trim(), affected_trip_codes.len()),
+                title_en: format!("⚠️ Block '{}' overlaps {} trips!", req.title.trim(), affected_trip_codes.len()),
+                title_ja: format!("⚠️ 「{}」が {} 件の配車と重複！", req.title.trim(), affected_trip_codes.len()),
+                body_vi: format!("Các mã chuyến cần đổi BU: {}", affected_trip_codes.join(", ")),
+                body_en: format!("Affected trips needing backup swap: {}", affected_trip_codes.join(", ")),
+                body_ja: format!("予備車調整が必要な配車: {}", affected_trip_codes.join(", ")),
+                entity_type: Some("resource_block".to_string()),
+                entity_id: Some(id),
+                action_url: Some("/dispatch".to_string()),
+                meta_json: json!({ "block_id": id, "affected": affected_trip_codes }),
+                exclude_sender: false,
+            },
+        )
+        .await;
+    }
 
     Ok(Json(json!({
         "success": true,
@@ -2844,7 +3173,7 @@ pub struct UpdateStopProgressReq {
 /// Stop `#k` cannot be marked completed before Stop `#(k-1)` is completed.
 pub async fn update_trip_stop_progress(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateStopProgressReq>,
 ) -> AppResult<Json<serde_json::Value>> {
@@ -2918,6 +3247,45 @@ pub async fn update_trip_stop_progress(
         "seq": req.seq,
         "completed": req.completed
     })));
+
+    if req.completed {
+        if let Ok(Some((cid, pax_id, title))) = sqlx::query_as::<_, (Option<Uuid>, Option<Uuid>, String)>(
+            "SELECT company_id, primary_passenger_id, title FROM dispatch_trips WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await
+        {
+            let mut explicit = Vec::new();
+            if let Some(p) = pax_id {
+                explicit.push(p);
+            }
+            notifier::notify_users_and_managers(
+                &state,
+                explicit,
+                cid,
+                NotificationPayload {
+                    company_id: cid,
+                    sender_user_id: Some(auth.user_id),
+                    sender_role: Some(auth.role.clone()),
+                    category: "DRIVER_STATUS".to_string(),
+                    severity: "SUCCESS".to_string(),
+                    title_vi: format!("📍 Hoàn thành chặng #{}: {}", req.seq, title),
+                    title_en: format!("📍 Waypoint #{} completed: {}", req.seq, title),
+                    title_ja: format!("📍 経由地 #{} 完了: {}", req.seq, title),
+                    body_vi: format!("Tài xế đã hoàn thành điểm dừng #{} của chuyến '{}'.", req.seq, title),
+                    body_en: format!("Driver reached waypoint #{} for '{}'.", req.seq, title),
+                    body_ja: format!("「{}」の経由地 #{} を通過しました。", title, req.seq),
+                    entity_type: Some("dispatch_trip".to_string()),
+                    entity_id: Some(id),
+                    action_url: Some("/dispatch".to_string()),
+                    meta_json: json!({ "trip_id": id, "seq": req.seq }),
+                    exclude_sender: true,
+                },
+            )
+            .await;
+        }
+    }
 
     Ok(Json(json!({
         "success": true,

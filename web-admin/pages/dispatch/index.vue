@@ -1785,6 +1785,51 @@
               <span>{{ t('notifyCustomerBtn') }}</span>
             </button>
 
+            <!-- Direct Custom Notification to Driver / Customer -->
+            <div class="p-3.5 rounded-2xl bg-blue-50/75 border border-blue-200 space-y-2.5">
+              <div class="font-bold text-blue-950 flex items-center justify-between gap-2">
+                <span>📣 {{ locale === 'ja' ? '運転手・顧客へ直接通知送信' : locale === 'en' ? 'Send Direct Alert (Driver / Customer)' : 'Gửi thông báo trực tiếp tới Tài xế / Khách' }}</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button
+                  v-for="m in [
+                    { id: 'TRIP_BOTH', label: locale === 'ja' ? '両方' : locale === 'en' ? 'Both' : 'Cả hai' },
+                    { id: 'TRIP_DRIVER', label: locale === 'ja' ? '運転手' : locale === 'en' ? 'Driver' : 'Tài xế' },
+                    { id: 'TRIP_CUSTOMER', label: locale === 'ja' ? '顧客' : locale === 'en' ? 'Customer' : 'Khách' }
+                  ]"
+                  :key="m.id"
+                  type="button"
+                  @click="directNotifTarget = m.id as any"
+                  :class="[
+                    'py-1.5 px-2 rounded-lg text-[11px] font-bold border transition',
+                    directNotifTarget === m.id
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-white text-slate-700 border-blue-200 hover:bg-blue-50'
+                  ]"
+                >
+                  {{ m.label }}
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <input
+                  v-model="directNotifMessage"
+                  @keydown.enter.prevent="sendDirectTripNotification"
+                  :placeholder="locale === 'ja' ? '例：B2ゲートでお迎えください...' : locale === 'en' ? 'E.g. Pick up at Gate B2 / Wait 10m...' : 'VD: Đón khách tại Cổng B2 / Chờ 10 phút...'"
+                  class="ui-input-sm flex-1"
+                />
+                <button
+                  type="button"
+                  :disabled="!directNotifMessage.trim() || sendingDirectNotif"
+                  @click="sendDirectTripNotification"
+                  class="px-3 h-8 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs inline-flex items-center gap-1 shrink-0 transition"
+                >
+                  <Loader2 v-if="sendingDirectNotif" class="w-3.5 h-3.5 animate-spin" />
+                  <BellRing v-else class="w-3.5 h-3.5" />
+                  <span>{{ locale === 'ja' ? '送信' : locale === 'en' ? 'Send' : 'Gửi' }}</span>
+                </button>
+              </div>
+            </div>
+
             <div class="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-3">
               <div class="font-bold text-amber-900">{{ t('buBoxTitle') }}</div>
               <div class="space-y-2.5">
@@ -4038,6 +4083,35 @@ const markCustomerNotified = async (tripId: string) => {
     await loadSchedule()
   } finally {
     notifyingCustomer.value = false
+  }
+}
+
+const directNotifTarget = ref<'TRIP_BOTH' | 'TRIP_DRIVER' | 'TRIP_CUSTOMER'>('TRIP_BOTH')
+const directNotifMessage = ref('')
+const sendingDirectNotif = ref(false)
+
+const sendDirectTripNotification = async () => {
+  if (!selectedTrip.value || !directNotifMessage.value.trim() || sendingDirectNotif.value) return
+  sendingDirectNotif.value = true
+  try {
+    await apiFetch('/notifications/send', {
+      method: 'POST',
+      body: JSON.stringify({
+        target_mode: directNotifTarget.value,
+        trip_id: selectedTrip.value.id,
+        title: selectedTrip.value.title,
+        message: directNotifMessage.value.trim(),
+        severity: 'INFO'
+      })
+    })
+    directNotifMessage.value = ''
+    toast.success(
+      locale.value === 'ja' ? '通知を送信しました' : locale.value === 'en' ? 'Notification sent!' : 'Đã gửi thông báo trực tiếp!'
+    )
+  } catch (e: any) {
+    toast.error(t('toastErrorTitle'), e.message)
+  } finally {
+    sendingDirectNotif.value = false
   }
 }
 
