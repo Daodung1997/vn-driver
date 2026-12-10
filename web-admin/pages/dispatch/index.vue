@@ -1366,6 +1366,23 @@
                         :class="['ui-input-sm font-mono', tripFv.hasError('guest_phone') ? 'ui-input-error' : '']"
                       />
                     </UiField>
+                    <UiField compact :label="locale === 'ja' ? '確認メール宛先 [M]' : locale === 'en' ? 'Confirm Email [M]' : 'Email gửi xác nhận [M]'" :error="tripFv.errorOf('guest_email')">
+                      <input
+                        v-model="form.guest_email"
+                        type="email"
+                        @focusout="tripFv.touch('guest_email')"
+                        placeholder="guest@company.com"
+                        :class="['ui-input-sm', tripFv.hasError('guest_email') ? 'ui-input-error' : '']"
+                      />
+                    </UiField>
+                    <UiField compact :label="locale === 'ja' ? 'メール言語 [M]' : locale === 'en' ? 'Email Language' : 'Ngôn ngữ Email [M]'">
+                      <select v-model="form.guest_lang" class="ui-input-sm">
+                        <option value="">{{ locale === 'ja' ? '自動 (VI)' : locale === 'en' ? 'Auto (VI)' : 'Mặc định (VI)' }}</option>
+                        <option value="vi">🇻🇳 Tiếng Việt (VI)</option>
+                        <option value="ja">🇯🇵 日本語 (JA)</option>
+                        <option value="en">🇺🇸 English (EN)</option>
+                      </select>
+                    </UiField>
                     <UiField compact :label="locale === 'ja' ? '車両設備要望' : locale === 'en' ? 'Vehicle Equipment' : 'Trang bị trên xe'">
                       <input v-model="form.required_equipment" placeholder="VD: Loa mic, Ghế VIP..." class="ui-input-sm" />
                     </UiField>
@@ -2374,11 +2391,7 @@ const filterBranch = ref('')
 const filterVehicleCat = ref('')
 const searchKeyword = ref((route.query.q as string) || '')
 
-const branchOptions = computed(() => [
-  { value: '', label: t('branchAll') },
-  { value: 'HANOI', label: t('branchHanoi'), dotColor: '#2563EB' },
-  { value: 'HAIPHONG', label: t('branchHaiphong'), dotColor: '#0891B2' }
-])
+const { branchFilterOptions: branchOptions, branchShortCode, branchLabel } = useBranches()
 
 const vehicleCatOptions = computed(() => [
   { value: '', label: t('catAll') },
@@ -2876,6 +2889,8 @@ const form = reactive({
   guest_name: '',
   guest_company: '',
   guest_phone: '',
+  guest_email: '',
+  guest_lang: '',
   required_equipment: '',
   flight_code: '',
   welcome_sign_text: '',
@@ -3164,7 +3179,7 @@ const formatVehicleOption = (v: any): FormattedAsyncOption => {
     ? findOverlappingTripForEntity(form.startLocal, form.endLocal, editingTripId.value, tr => tr.vehicle_id === v.id)
     : null
   return {
-    badge: `${v.branch_code === 'HAIPHONG' ? 'HP' : 'HN'} • ${te(v.vehicle_category)}`,
+    badge: `${branchShortCode(v.branch_code)} • ${te(v.vehicle_category)}`,
     badgeClass:
       v.vehicle_category === 'FIXED'
         ? 'bg-blue-100 text-blue-800'
@@ -3186,7 +3201,7 @@ const formatDriverOption = (d: any): FormattedAsyncOption => {
     badge: `${t('licensePrefix')} ${d.license_class}`,
     badgeClass: d.driver_type === 'SPARE_DRIVER' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800',
     label: `${d.full_name} (${d.employee_code})`,
-    sub: `${te(d.branch_code)} • ${d.fixed_vehicle_plate || t('spareDriverLabel')} • ${(d.spoken_languages || []).join('/').toUpperCase()}`,
+    sub: `${branchLabel(d.branch_code)} • ${d.fixed_vehicle_plate || t('spareDriverLabel')} • ${(d.spoken_languages || []).join('/').toUpperCase()}`,
     statusBadge: ov ? t('busyBadgeSlot', { time: `${fmtTime(ov.scheduled_start)}–${fmtTime(ov.scheduled_end)}` }) : undefined,
     statusBadgeClass: 'bg-rose-100 text-rose-700 border border-rose-200'
   }
@@ -3226,7 +3241,7 @@ const entityRows = computed(() => {
       primaryTitle: `${v.plate_number} (${v.seat_capacity} ${t('seatsUnit')})`,
       subTitle: `${v.brand} ${v.model} • 👨‍✈️ ${v.fixed_driver_name || t('flexibleLabel')}`,
       metaNote: (v.equipments || []).length ? `✨ ${v.equipments.join(', ')}` : '',
-      badge: `${v.branch_code === 'HAIPHONG' ? 'HP' : 'HN'} • ${te(v.vehicle_category)}`,
+      badge: `${branchShortCode(v.branch_code)} • ${te(v.vehicle_category)}`,
       badgeClass:
         v.vehicle_category === 'FIXED'
           ? 'bg-blue-100 text-blue-800'
@@ -3243,7 +3258,7 @@ const entityRows = computed(() => {
       primaryTitle: `${d.full_name} (${d.license_class})`,
       subTitle: `🚘 ${d.fixed_vehicle_plate || t('spareDriverLabel')} • 🌐 ${(d.spoken_languages || []).join('/').toUpperCase()}`,
       metaNote: d.restricted_client_note || d.personal_constraint_note || '',
-      badge: d.driver_type === 'SPARE_DRIVER' ? te('SPARE_DRIVER') : te(d.branch_code),
+      badge: d.driver_type === 'SPARE_DRIVER' ? te('SPARE_DRIVER') : branchLabel(d.branch_code),
       badgeClass: d.driver_type === 'SPARE_DRIVER' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800',
       raw: d
     }))
@@ -3638,6 +3653,8 @@ const resetTripFormForCreate = (baseDateStr: string) => {
   form.guest_name = ''
   form.guest_company = ''
   form.guest_phone = ''
+  form.guest_email = ''
+  form.guest_lang = ''
   form.required_equipment = ''
   form.flight_code = ''
   form.welcome_sign_text = ''
@@ -3734,6 +3751,8 @@ const populateFormFromTrip = (tr: any) => {
   form.guest_name = tr.guest_name || ''
   form.guest_company = tr.guest_company || ''
   form.guest_phone = tr.guest_phone || ''
+  form.guest_email = tr.guest_email || ''
+  form.guest_lang = tr.guest_lang || ''
   form.required_equipment = tr.required_equipment || ''
   form.flight_code = tr.flight_code || ''
   form.welcome_sign_text = tr.welcome_sign_text || ''
@@ -3912,7 +3931,7 @@ const executeDeleteTrip = async () => {
   }
 }
 
-const { reqText: reqDispText, reqSelect: reqDispSelect, phoneRule: dispPhoneRule, endAfterStartRule: dispEndAfterStartRule } = useFieldValidators()
+const { reqText: reqDispText, reqSelect: reqDispSelect, phoneRule: dispPhoneRule, emailRule: dispEmailRule, endAfterStartRule: dispEndAfterStartRule } = useFieldValidators()
 
 const tripFv = useFormValidation(() => ({
   trip_category: reqDispSelect(form.trip_category, t('fieldCustomerGroup')),
@@ -3921,6 +3940,7 @@ const tripFv = useFormValidation(() => ({
   pickup_address: reqDispText(form.pickup_address, t('fieldPickupAddr')),
   dropoff_address: reqDispText(form.dropoff_address, t('fieldDropoffAddr')),
   guest_phone: dispPhoneRule(form.guest_phone, t('fieldPhone'), false),
+  guest_email: dispEmailRule(form.guest_email, 'Email [M]', false),
   time_window: dispEndAfterStartRule(form.startLocal, form.endLocal)
 }))
 
@@ -3977,6 +3997,8 @@ const submitTripForm = async () => {
       guest_name: form.guest_name || null,
       guest_company: form.guest_company || null,
       guest_phone: form.guest_phone || null,
+      guest_email: form.guest_email.trim() || null,
+      guest_lang: form.guest_lang || null,
       required_equipment: form.required_equipment || null,
       flight_code: form.flight_code || null,
       welcome_sign_text: form.welcome_sign_text || null,

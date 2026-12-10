@@ -48,6 +48,45 @@
         </NuxtLink>
       </div>
 
+      <!-- SCR_WEB_007: Driver View Switcher (Driver List vs Monthly Leave Schedule) -->
+      <div v-if="resource === 'drivers'" class="px-3.5 sm:px-5 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div class="inline-flex p-1 rounded-xl bg-slate-200/70 border border-slate-200">
+          <button
+            type="button"
+            @click="driverTab = 'LIST'"
+            :class="[
+              'px-3 py-1.5 rounded-lg font-bold transition inline-flex items-center gap-1.5',
+              driverTab === 'LIST' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+            ]"
+          >
+            <span>{{ locale === 'ja' ? '運転手一覧' : locale === 'en' ? 'Driver List' : 'Danh sách Tài xế' }}</span>
+          </button>
+          <button
+            type="button"
+            @click="switchDriverTab('LEAVE')"
+            :class="[
+              'px-3 py-1.5 rounded-lg font-bold transition inline-flex items-center gap-1.5',
+              driverTab === 'LEAVE' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+            ]"
+          >
+            <CalendarOff class="w-3.5 h-3.5" />
+            <span>{{ locale === 'ja' ? '月間休暇スケジュール' : locale === 'en' ? 'Monthly Leave Schedule' : 'Lịch nghỉ trong tháng' }}</span>
+          </button>
+        </div>
+
+        <div v-if="driverTab === 'LEAVE'" class="flex flex-wrap items-center gap-2">
+          <label class="text-[11px] font-bold text-slate-600">
+            {{ locale === 'ja' ? '対象月:' : locale === 'en' ? 'Month:' : 'Tháng:' }}
+          </label>
+          <input
+            v-model="leaveMonth"
+            type="month"
+            @change="fetchMonthlyLeaves"
+            class="ui-filter-input w-40 font-mono"
+          />
+        </div>
+      </div>
+
       <!-- ================================================================= -->
       <!-- LABELED MULTI-FIELD FILTER & LIVE SEARCH PANEL                    -->
       <!-- ================================================================= -->
@@ -79,7 +118,7 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
           <!-- Keyword Search Input (2 cols on 4-select tabs, 3 cols on 3-select/2-select tabs) -->
-          <div :class="['accounts', 'vehicles', 'drivers'].includes(resource) ? 'lg:col-span-2' : 'lg:col-span-3'">
+          <div :class="resource === 'drivers' ? 'lg:col-span-1' : ['accounts', 'vehicles'].includes(resource) ? 'lg:col-span-2' : 'lg:col-span-3'">
             <label class="ui-filter-label">
               <Search class="w-3 h-3 text-blue-600" />
               <span>{{ FL.searchLabel }}</span>
@@ -157,11 +196,15 @@
             </div>
           </template>
 
-          <!-- 3) DRIVERS FILTERS: Branch + License + Shift Status + Driver Type -->
+          <!-- 3) DRIVERS FILTERS: Branch + Spoken Language + License + Shift Status + Driver Type -->
           <template v-else-if="resource === 'drivers'">
             <div>
               <label class="ui-filter-label">{{ FL.branch }}</label>
               <UiSelect v-model="filters.branch" :options="branchFilterOptions" compact />
+            </div>
+            <div>
+              <label class="ui-filter-label">{{ FL.spokenLang }}</label>
+              <UiSelect v-model="filters.spoken_lang" :options="langFilterOptions" compact />
             </div>
             <div>
               <label class="ui-filter-label">{{ FL.license }}</label>
@@ -352,7 +395,7 @@
                   <div>
                     <div class="font-bold text-slate-900 flex items-center gap-1.5">
                       <span>{{ v.plate_number }}</span>
-                      <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-semibold">{{ te(v.branch_code) }}</span>
+                      <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-semibold">{{ branchLabel(v.branch_code) }}</span>
                       <span v-if="(v.attachments || []).length" class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-mono">📎 {{ v.attachments.length }}</span>
                     </div>
                     <div class="text-slate-400 font-mono text-[11px] mt-0.5">{{ v.code }}</div>
@@ -394,8 +437,50 @@
           </tbody>
         </table>
 
+        <!-- 3B. DRIVERS MONTHLY LEAVE SCHEDULE TAB (SCR_WEB_007 Tab 2) -->
+        <table v-else-if="resource === 'drivers' && driverTab === 'LEAVE'" class="w-full min-w-[760px] text-xs text-left">
+          <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold sticky top-0 z-10">
+            <tr>
+              <th class="p-3.5">{{ t('colNameTitle') }}</th>
+              <th class="p-3.5">{{ FL.branch }}</th>
+              <th class="p-3.5">{{ locale === 'ja' ? '休暇期間' : locale === 'en' ? 'Leave Range' : 'Thời gian nghỉ phép' }}</th>
+              <th class="p-3.5">{{ locale === 'ja' ? '理由・メモ' : locale === 'en' ? 'Reason / Note' : 'Lý do / Ghi chú' }}</th>
+              <th class="p-3.5 text-right">{{ t('colActions') }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr v-if="filteredLeaveRows.length === 0">
+              <td colspan="5" class="p-10 text-center text-slate-400">{{ t('noMatchingData') }}</td>
+            </tr>
+            <tr v-for="lv in filteredLeaveRows" :key="lv.id" class="hover:bg-slate-50/80 transition">
+              <td class="p-3.5 font-bold text-slate-900">👨‍✈️ {{ lv.driver_name || '—' }}</td>
+              <td class="p-3.5">
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px]">
+                  {{ branchLabel(lv.driver_branch || 'HANOI') }}
+                </span>
+              </td>
+              <td class="p-3.5 font-mono font-bold text-rose-700">
+                {{ String(lv.start_time || '').slice(0, 10) }} → {{ String(lv.end_time || '').slice(0, 10) }}
+              </td>
+              <td class="p-3.5 text-slate-600">{{ lv.title || lv.note || '—' }}</td>
+              <td class="p-3.5 text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  :disabled="deletingLeaveId === lv.id"
+                  @click="removeLeaveBlock(lv.id)"
+                  class="ui-btn-table-delete"
+                >
+                  <Loader2 v-if="deletingLeaveId === lv.id" class="w-3.5 h-3.5 animate-spin" />
+                  <Trash2 v-else class="w-3.5 h-3.5 shrink-0" />
+                  <span>{{ t('btnDeleteRecord') }}</span>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
         <!-- 3. DRIVERS TABLE -->
-        <table v-else-if="resource === 'drivers'" class="w-full text-xs text-left">
+        <table v-else-if="resource === 'drivers'" class="w-full min-w-[820px] text-xs text-left">
           <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold sticky top-0 z-10">
             <tr>
               <th class="p-3.5">{{ t('colEmpCode') }}</th>
@@ -416,7 +501,7 @@
                   <div>
                     <div class="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
                       <span>{{ d.full_name }}</span>
-                      <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600">{{ te(d.branch_code) }}</span>
+                      <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600">{{ branchLabel(d.branch_code) }}</span>
                       <span
                         :class="[
                           'px-1.5 py-0.5 rounded border text-[10px] font-bold',
@@ -452,6 +537,10 @@
               <td class="p-3.5 font-bold text-slate-700">{{ te(d.shift_status) }}</td>
               <td class="p-3.5 text-right whitespace-nowrap">
                 <div class="inline-flex items-center gap-1.5">
+                  <button type="button" @click="openDriverLeaveModal(d)" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-bold inline-flex items-center gap-1 transition">
+                    <CalendarOff class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ locale === 'ja' ? '休暇' : locale === 'en' ? 'Leave' : 'Nghỉ' }}</span>
+                  </button>
                   <NuxtLink :to="`/masters/drivers/${d.user_id}`" class="ui-btn-table-view">
                     <Eye class="w-3.5 h-3.5 shrink-0" />
                     <span>{{ t('btnViewDetail') }}</span>
@@ -767,16 +856,81 @@
         </div>
       </div>
     </div>
+
+    <!-- SCR_WEB_007: Driver Date-Range Leave Registration Modal -->
+    <UiModal
+      v-model="showLeaveModal"
+      size="md"
+      :title="locale === 'ja' ? '運転手 休暇スケジュール登録' : locale === 'en' ? 'Driver Leave Registration' : 'Đăng ký Lịch nghỉ phép Tài xế'"
+      :badge="leaveTargetDriver?.employee_code || ''"
+    >
+      <div v-if="leaveTargetDriver" class="space-y-4 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-extrabold text-slate-900">👨‍✈️ {{ leaveTargetDriver.full_name }}</div>
+            <div class="text-[11px] text-slate-500">{{ branchLabel(leaveTargetDriver.branch_code) }} • {{ leaveTargetDriver.fixed_vehicle_plate || t('spareDriverLabel') }}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">{{ t('licensePrefix') }} {{ leaveTargetDriver.license_class }}</span>
+        </div>
+
+        <form @submit.prevent="submitDriverLeave" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                {{ locale === 'ja' ? '開始日' : locale === 'en' ? 'From Date' : 'Từ ngày' }} *
+              </label>
+              <input v-model="leaveForm.from_date" type="date" class="ui-input font-mono" required />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                {{ locale === 'ja' ? '終了日' : locale === 'en' ? 'To Date' : 'Đến ngày' }} *
+              </label>
+              <input v-model="leaveForm.to_date" type="date" :min="leaveForm.from_date" class="ui-input font-mono" required />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">
+              {{ locale === 'ja' ? '休暇理由' : locale === 'en' ? 'Reason' : 'Lý do nghỉ phép' }} *
+            </label>
+            <input v-model="leaveForm.reason" class="ui-input" :placeholder="locale === 'ja' ? '例：有給休暇・私用' : locale === 'en' ? 'Annual leave / Personal' : 'VD: Nghỉ phép năm / Việc gia đình'" required />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" @click="showLeaveModal = false" class="ui-btn-secondary">{{ t('cancelBtn') }}</button>
+            <button type="submit" :disabled="savingLeave" class="ui-btn-primary">
+              <Loader2 v-if="savingLeave" class="w-3.5 h-3.5 animate-spin" />
+              <span>{{ locale === 'ja' ? '休暇を登録' : locale === 'en' ? 'Register Leave' : 'Lưu lịch nghỉ' }}</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="pt-3 border-t border-slate-200 space-y-2">
+          <div class="font-bold text-slate-700">
+            {{ locale === 'ja' ? '登録済みの休暇一覧' : locale === 'en' ? 'Existing Leaves' : 'Các kỳ nghỉ đã đăng ký' }}
+          </div>
+          <div v-if="targetDriverLeaves.length === 0" class="text-slate-400 py-2">{{ t('noMatchingData') }}</div>
+          <div v-for="lv in targetDriverLeaves" :key="lv.id" class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-mono font-bold text-rose-800">{{ String(lv.start_time || '').slice(0, 10) }} → {{ String(lv.end_time || '').slice(0, 10) }}</div>
+              <div class="text-[11px] text-slate-600">{{ lv.title }}</div>
+            </div>
+            <button type="button" :disabled="deletingLeaveId === lv.id" @click="removeLeaveBlock(lv.id)" class="px-2 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 font-bold text-[11px]">
+              {{ t('btnDeleteRecord') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </UiModal>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Search, Plus, Loader2, RotateCcw, Eye, Pencil, Trash2, X, SlidersHorizontal, ShieldCheck } from 'lucide-vue-next'
+import { Search, Plus, Loader2, RotateCcw, Eye, Pencil, Trash2, X, SlidersHorizontal, ShieldCheck, CalendarOff } from 'lucide-vue-next'
 import type { MasterResourceSlug } from '~/components/MasterModuleBar.vue'
 import type { FormattedAsyncOption } from '~/components/AsyncSelect.vue'
 
 const route = useRoute()
 const { apiFetch, resolveMediaUrl, t, te, locale } = useAppState()
+const { branchFilterOptions, branchLabel } = useBranches()
 const toast = useToast()
 
 const validSlugs: MasterResourceSlug[] = ['accounts', 'vehicles', 'drivers', 'customers', 'companies', 'locations']
@@ -827,6 +981,7 @@ const filters = reactive({
   is_active: '',
   company_id: '',
   lang: '',
+  spoken_lang: '',
   category: '',
   branch: '',
   status: '',
@@ -836,6 +991,19 @@ const filters = reactive({
   tier: '',
   company_type: '',
   location_type: ''
+})
+
+const driverTab = ref<'LIST' | 'LEAVE'>('LIST')
+const leaveMonth = ref(new Date().toISOString().slice(0, 7))
+const leaveBlocks = ref<any[]>([])
+const showLeaveModal = ref(false)
+const leaveTargetDriver = ref<any>(null)
+const savingLeave = ref(false)
+const deletingLeaveId = ref<string | null>(null)
+const leaveForm = reactive({
+  from_date: new Date().toISOString().slice(0, 10),
+  to_date: new Date().toISOString().slice(0, 10),
+  reason: ''
 })
 
 const activeFilterCount = computed(() =>
@@ -856,6 +1024,7 @@ const FL = computed(() => {
       lang: '優先言語',
       vehCategory: '車両区分',
       branch: '拠点・エリア',
+      spokenLang: '対応言語スキル',
       vehStatus: '稼働状態',
       license: '免許区分',
       shiftStatus: 'シフト状態',
@@ -876,6 +1045,7 @@ const FL = computed(() => {
       lang: 'Language',
       vehCategory: 'Vehicle Category',
       branch: 'Branch / Region',
+      spokenLang: 'Spoken Languages',
       vehStatus: 'Operating Status',
       license: 'License Class',
       shiftStatus: 'Shift Status',
@@ -895,6 +1065,7 @@ const FL = computed(() => {
     lang: 'Ngôn ngữ',
     vehCategory: 'Phân loại xe',
     branch: 'Chi nhánh / Vùng',
+    spokenLang: 'Ngoại ngữ tài xế',
     vehStatus: 'Trạng thái vận hành',
     license: 'Hạng bằng lái',
     shiftStatus: 'Trạng thái ca trực',
@@ -931,12 +1102,6 @@ const vehCatFilterOptions = computed(() => [
   { value: 'POOL', label: t('catPool'), dotColor: '#7C3AED' },
   { value: 'BACKUP', label: t('catBackup'), dotColor: '#D97706' },
   { value: 'OUTSOURCED', label: t('catOutsourced'), dotColor: '#64748B' }
-])
-
-const branchFilterOptions = computed(() => [
-  { value: '', label: t('branchAll') },
-  { value: 'HANOI', label: t('branchHanoi'), dotColor: '#2563EB' },
-  { value: 'HAIPHONG', label: t('branchHaiphong'), dotColor: '#0891B2' }
 ])
 
 const vehStatusFilterOptions = computed(() => [
@@ -1165,12 +1330,97 @@ const removeHoliday = async (id: string) => {
   }
 }
 
+const fetchMonthlyLeaves = async () => {
+  try {
+    const [yr, mo] = leaveMonth.value.split('-').map(Number)
+    const fromIso = new Date(Date.UTC(yr, mo - 1, 1, 0, 0, 0)).toISOString()
+    const toIso = new Date(Date.UTC(yr, mo, 1, 0, 0, 0)).toISOString()
+    const res = await apiFetch<any>(`/dispatch/blocks?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`)
+    const list = Array.isArray(res?.data) ? res.data : []
+    leaveBlocks.value = list.filter((b: any) => b.block_type === 'DRIVER_LEAVE')
+  } catch {}
+}
+
+const switchDriverTab = async (tab: 'LIST' | 'LEAVE') => {
+  driverTab.value = tab
+  if (tab === 'LEAVE') {
+    await fetchMonthlyLeaves()
+  }
+}
+
+const filteredLeaveRows = computed(() => {
+  const kw = filters.q.trim().toLowerCase()
+  return leaveBlocks.value.filter((lv: any) => {
+    if (filters.branch && lv.driver_branch && lv.driver_branch !== filters.branch) return false
+    if (kw && !`${lv.driver_name || ''} ${lv.title || ''} ${lv.note || ''}`.toLowerCase().includes(kw)) return false
+    return true
+  })
+})
+
+const targetDriverLeaves = computed(() => {
+  if (!leaveTargetDriver.value) return []
+  return leaveBlocks.value.filter((b: any) => b.driver_id === leaveTargetDriver.value.user_id)
+})
+
+const openDriverLeaveModal = async (drv: any) => {
+  leaveTargetDriver.value = drv
+  leaveForm.from_date = new Date().toISOString().slice(0, 10)
+  leaveForm.to_date = leaveForm.from_date
+  leaveForm.reason = ''
+  showLeaveModal.value = true
+  await fetchMonthlyLeaves()
+}
+
+const submitDriverLeave = async () => {
+  if (!leaveTargetDriver.value || savingLeave.value) return
+  if (leaveForm.to_date < leaveForm.from_date) {
+    toast.error(t('toastErrorTitle'), locale.value === 'en' ? 'End date must be >= Start date' : 'Đến ngày phải >= Từ ngày')
+    return
+  }
+  savingLeave.value = true
+  try {
+    await apiFetch('/dispatch/blocks', {
+      method: 'POST',
+      body: JSON.stringify({
+        driver_id: leaveTargetDriver.value.user_id,
+        block_type: 'DRIVER_LEAVE',
+        start_time: new Date(`${leaveForm.from_date}T00:00:00+07:00`).toISOString(),
+        end_time: new Date(`${leaveForm.to_date}T23:59:59+07:00`).toISOString(),
+        title: leaveForm.reason.trim() || 'Nghỉ phép',
+        note: 'SCR_WEB_007 Leave Schedule'
+      })
+    })
+    leaveForm.reason = ''
+    toast.success(t('toastSavedSuccess'))
+    await fetchMonthlyLeaves()
+  } catch (e: any) {
+    toast.error(t('toastErrorTitle'), e.message)
+  } finally {
+    savingLeave.value = false
+  }
+}
+
+const removeLeaveBlock = async (blockId: string) => {
+  if (deletingLeaveId.value) return
+  deletingLeaveId.value = blockId
+  try {
+    await apiFetch(`/dispatch/blocks/${blockId}`, { method: 'DELETE' })
+    toast.info(t('toastDeletedSuccess'))
+    await fetchMonthlyLeaves()
+  } catch (e: any) {
+    toast.error(t('toastErrorTitle'), e.message)
+  } finally {
+    deletingLeaveId.value = null
+  }
+}
+
 watch(
   () => [
     filters.role,
     filters.is_active,
     filters.company_id,
     filters.lang,
+    filters.spoken_lang,
     filters.category,
     filters.branch,
     filters.status,

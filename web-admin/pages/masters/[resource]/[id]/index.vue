@@ -183,7 +183,7 @@
             <div class="py-3.5 grid grid-cols-3 gap-4"><span class="text-slate-500 font-medium">{{ t('fieldPlateNumber') }}</span><b class="col-span-2 text-slate-900 font-mono text-sm">{{ record.plate_number }}</b></div>
             <div class="py-3.5 grid grid-cols-3 gap-4"><span class="text-slate-500 font-medium">{{ t('fieldCode') }}</span><b class="col-span-2 font-mono">{{ record.code }}</b></div>
             <div class="py-3.5 grid grid-cols-3 gap-4"><span class="text-slate-500 font-medium">{{ t('colModelSeats') }}</span><b class="col-span-2">{{ record.brand }} {{ record.model }} ({{ record.seat_capacity }} {{ t('seatsUnit') }} • {{ record.manufacture_year }})</b></div>
-            <div class="py-3.5 grid grid-cols-3 gap-4"><span class="text-slate-500 font-medium">{{ t('fieldBranch') }} / {{ t('colCategory') }}</span><b class="col-span-2">{{ te(record.branch_code) }} • {{ te(record.vehicle_category) }}</b></div>
+            <div class="py-3.5 grid grid-cols-3 gap-4"><span class="text-slate-500 font-medium">{{ t('fieldBranch') }} / {{ t('colCategory') }}</span><b class="col-span-2">{{ branchLabel(record.branch_code) }} • {{ te(record.vehicle_category) }}</b></div>
             <div class="py-3.5 grid grid-cols-3 gap-4"><span class="text-slate-500 font-medium">{{ t('fieldColor') }}</span><b class="col-span-2">{{ record.color }} {{ record.old_plate_number ? `(${t('oldPlatePrefix')} ${record.old_plate_number})` : '' }}</b></div>
             <div v-if="(record.equipments || []).length" class="py-3.5 grid grid-cols-3 gap-4">
               <span class="text-slate-500 font-medium">{{ t('fieldEquipments') }}</span>
@@ -508,6 +508,7 @@ import type { MasterResourceSlug } from '~/components/MasterModuleBar.vue'
 const route = useRoute()
 const { apiFetch, resolveMediaUrl, t, te, locale } = useAppState()
 const toast = useToast()
+const { branchLabel } = useBranches()
 const lightboxUrl = ref('')
 
 const resource = computed(() => String(route.params.resource || 'accounts') as MasterResourceSlug)

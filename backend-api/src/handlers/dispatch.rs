@@ -10,9 +10,178 @@ use uuid::Uuid;
 use crate::{
     error::{AppError, AppResult},
     middleware::auth::AuthUser,
-    services::notifier::{self, NotificationPayload},
+    services::{
+        mailer::{self, BackupMailBuInfo, DispatchMailMInfo},
+        notifier::{self, NotificationPayload},
+    },
     state::{AppState, RealtimeEvent},
 };
+
+fn fmt_vn_datetime(dt: DateTime<Utc>) -> String {
+    (dt + Duration::hours(7)).format("%d/%m/%Y %H:%M").to_string()
+}
+
+fn spawn_dispatch_m_email(state: &AppState, trip_id: Uuid) {
+    let db = state.db.clone();
+    let cfg = state.config.clone();
+    tokio::spawn(async move {
+        let row: Option<(
+            Option<String>,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            DateTime<Utc>,
+            String,
+            String,
+            Option<String>,
+            Option<String>,
+        )> = sqlx::query_as(
+            r#"
+            SELECT
+                t.booking_code, t.trip_code,
+                COALESCE(NULLIF(TRIM(t.guest_email), ''), NULLIF(TRIM(pu.email), '')) AS recip_email,
+                COALESCE(NULLIF(TRIM(t.guest_lang), ''), NULLIF(TRIM(pu.preferred_lang), ''), 'vi') AS recip_lang,
+                COALESCE(NULLIF(TRIM(t.guest_name), ''), NULLIF(TRIM(pu.full_name), ''), t.title) AS cus_name,
+                t.flight_code, v.plate_number,
+                NULLIF(TRIM(COALESCE(v.brand, '') || ' ' || COALESCE(v.model, '')), '') AS veh_model,
+                t.scheduled_start, t.pickup_address, t.dropoff_address,
+                du.full_name AS drv_name, du.phone AS drv_phone
+            FROM dispatch_trips t
+            LEFT JOIN users pu ON pu.id = t.primary_passenger_id
+            LEFT JOIN vehicles v ON v.id = t.vehicle_id
+            LEFT JOIN users du ON du.id = t.driver_id
+            WHERE t.id = $1
+            "#,
+        )
+        .bind(trip_id)
+        .fetch_optional(&db)
+        .await
+        .ok()
+        .flatten();
+
+        let Some((
+            booking_code,
+            trip_code,
+            Some(recip_email),
+            recip_lang,
+            cus_name,
+            flight_code,
+            plate,
+            veh_model,
+            sched_start,
+            pickup,
+            dropoff,
+            drv_name,
+            drv_phone,
+        )) = row
+        else {
+            return;
+        };
+
+        mailer::send_dispatch_m_confirmation_email(
+            Some(&db),
+            &cfg,
+            DispatchMailMInfo {
+                trip_id,
+                booking_code: booking_code.unwrap_or(trip_code),
+                recipient_email: recip_email,
+                recipient_lang: recip_lang.unwrap_or_else(|| "vi".to_string()),
+                customer_name: cus_name.unwrap_or_else(|| "Quý khách".to_string()),
+                pickup_datetime: fmt_vn_datetime(sched_start),
+                pickup_location: pickup,
+                dropoff_location: dropoff,
+                flight_info: flight_code.unwrap_or_default(),
+                vehicle_plate: plate.unwrap_or_else(|| "—".to_string()),
+                vehicle_model: veh_model.unwrap_or_else(|| "Xe hợp đồng".to_string()),
+                driver_name: drv_name.unwrap_or_else(|| "—".to_string()),
+                driver_phone: drv_phone.unwrap_or_else(|| "—".to_string()),
+            },
+        )
+        .await;
+    });
+}
+
+fn spawn_backup_bu_email(
+    state: &AppState,
+    trip_id: Uuid,
+    old_driver_name: String,
+    old_plate: String,
+    reason: String,
+) {
+    let db = state.db.clone();
+    let cfg = state.config.clone();
+    tokio::spawn(async move {
+        let row: Option<(
+            Option<String>,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            DateTime<Utc>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        )> = sqlx::query_as(
+            r#"
+            SELECT
+                t.booking_code, t.trip_code,
+                COALESCE(NULLIF(TRIM(t.guest_email), ''), NULLIF(TRIM(pu.email), '')) AS recip_email,
+                COALESCE(NULLIF(TRIM(t.guest_lang), ''), NULLIF(TRIM(pu.preferred_lang), ''), 'vi') AS recip_lang,
+                COALESCE(NULLIF(TRIM(t.guest_name), ''), NULLIF(TRIM(pu.full_name), ''), t.title) AS cus_name,
+                t.scheduled_start, v.plate_number, du.full_name, du.phone
+            FROM dispatch_trips t
+            LEFT JOIN users pu ON pu.id = t.primary_passenger_id
+            LEFT JOIN vehicles v ON v.id = t.vehicle_id
+            LEFT JOIN users du ON du.id = t.driver_id
+            WHERE t.id = $1
+            "#,
+        )
+        .bind(trip_id)
+        .fetch_optional(&db)
+        .await
+        .ok()
+        .flatten();
+
+        let Some((
+            booking_code,
+            trip_code,
+            Some(recip_email),
+            recip_lang,
+            cus_name,
+            sched_start,
+            new_plate,
+            new_drv,
+            new_phone,
+        )) = row
+        else {
+            return;
+        };
+
+        mailer::send_backup_bu_swap_email(
+            Some(&db),
+            &cfg,
+            BackupMailBuInfo {
+                trip_id,
+                booking_code: booking_code.unwrap_or(trip_code),
+                recipient_email: recip_email,
+                recipient_lang: recip_lang.unwrap_or_else(|| "vi".to_string()),
+                customer_name: cus_name.unwrap_or_else(|| "Quý khách".to_string()),
+                service_date: fmt_vn_datetime(sched_start),
+                old_driver_name,
+                old_plate,
+                new_driver_name: new_drv.unwrap_or_else(|| "—".to_string()),
+                new_driver_phone: new_phone.unwrap_or_else(|| "—".to_string()),
+                new_plate: new_plate.unwrap_or_else(|| "—".to_string()),
+                reason,
+            },
+        )
+        .await;
+    });
+}
 
 #[derive(sqlx::FromRow, Serialize, Clone)]
 pub struct DispatchTripDto {
@@ -59,6 +228,8 @@ pub struct DispatchTripDto {
     pub guest_name: Option<String>,
     pub guest_company: Option<String>,
     pub guest_phone: Option<String>,
+    pub guest_email: Option<String>,
+    pub guest_lang: Option<String>,
     pub flight_code: Option<String>,
     pub welcome_sign_text: Option<String>,
     pub status: String,
@@ -111,7 +282,7 @@ const TRIP_SELECT_SQL: &str = r#"
         t.pickup_address, t.pickup_lat, t.pickup_lng,
         t.dropoff_address, t.dropoff_lat, t.dropoff_lng,
         t.estimated_km, t.actual_km,
-        t.guest_name, t.guest_company, t.guest_phone, t.flight_code, t.welcome_sign_text,
+        t.guest_name, t.guest_company, t.guest_phone, t.guest_email, t.guest_lang, t.flight_code, t.welcome_sign_text,
         t.status, t.dispatch_color_status,
         t.customer_notified, t.customer_notified_at,
         t.payment_mode, t.cash_collect_vnd,
@@ -215,6 +386,8 @@ pub struct CreateTripReq {
     pub guest_name: Option<String>,
     pub guest_company: Option<String>,
     pub guest_phone: Option<String>,
+    pub guest_email: Option<String>,
+    pub guest_lang: Option<String>,
     pub flight_code: Option<String>,
     pub welcome_sign_text: Option<String>,
     pub backup_reason: Option<String>,
@@ -1128,7 +1301,7 @@ pub async fn create_trip(
                 is_backup_vehicle, is_backup_driver, replaced_driver_id, backup_reason,
                 trip_category, title, scheduled_start, scheduled_end,
                 pickup_address, pickup_lat, pickup_lng, dropoff_address, dropoff_lat, dropoff_lng,
-                estimated_km, guest_name, guest_company, guest_phone, flight_code, welcome_sign_text,
+                estimated_km, guest_name, guest_company, guest_phone, guest_email, guest_lang, flight_code, welcome_sign_text,
                 status, dispatch_color_status, customer_notified, customer_notified_at,
                 payment_mode, cash_collect_vnd, required_language, required_equipment, itinerary_stops,
                 color_tag, notes, created_by
@@ -1139,7 +1312,7 @@ pub async fn create_trip(
                 $9, $36, $37, $38,
                 $10, $11, $12, $13,
                 $14, $15, $16, $17, $18, $19,
-                COALESCE($20, 15.0), $21, $22, $23, $24, $25,
+                COALESCE($20, 15.0), $21, $22, $23, $39, $40, $24, $25,
                 'SCHEDULED', $26, $27, CASE WHEN $27 THEN NOW() ELSE NULL END,
                 $28, $29, $30, $31, $32,
                 $33, $34, $35
@@ -1185,6 +1358,8 @@ pub async fn create_trip(
         .bind(is_backup_driver)
         .bind(replaced_driver_id)
         .bind(&resolved_backup_reason)
+        .bind(req.guest_email.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+        .bind(req.guest_lang.as_deref().map(str::trim).filter(|s| !s.is_empty()))
         .fetch_one(&state.db)
         .await?;
 
@@ -1294,6 +1469,9 @@ pub async fn create_trip(
             )
             .await;
         }
+        if notified {
+            spawn_dispatch_m_email(&state, first_trip_id);
+        }
     }
 
     Ok(Json(json!({
@@ -1334,6 +1512,8 @@ pub struct UpdateTripReq {
     pub guest_name: Option<String>,
     pub guest_company: Option<String>,
     pub guest_phone: Option<String>,
+    pub guest_email: Option<String>,
+    pub guest_lang: Option<String>,
     pub flight_code: Option<String>,
     pub welcome_sign_text: Option<String>,
     pub required_language: Option<String>,
@@ -1621,6 +1801,8 @@ pub async fn update_trip(
             guest_name = COALESCE($21, guest_name),
             guest_company = COALESCE($22, guest_company),
             guest_phone = COALESCE($23, guest_phone),
+            guest_email = COALESCE($35, guest_email),
+            guest_lang = COALESCE($36, guest_lang),
             flight_code = COALESCE($24, flight_code),
             welcome_sign_text = COALESCE($25, welcome_sign_text),
             required_language = COALESCE($26, required_language),
@@ -1671,6 +1853,8 @@ pub async fn update_trip(
     .bind(next_is_backup_driver)
     .bind(next_replaced_driver_id)
     .bind(&next_backup_reason)
+    .bind(req.guest_email.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+    .bind(req.guest_lang.as_deref().map(str::trim).filter(|s| !s.is_empty()))
     .execute(&state.db)
     .await?;
 
@@ -1777,6 +1961,15 @@ pub async fn update_trip(
         notifier::notify_users_and_managers(&state, recips, auth.company_id, payload).await;
     } else {
         notifier::notify_users(&state, recips, payload).await;
+    }
+    if next_is_backup_driver && req.driver_id.is_some() && req.driver_id != current.driver_id {
+        spawn_backup_bu_email(
+            &state,
+            id,
+            "—".to_string(),
+            "—".to_string(),
+            next_backup_reason.unwrap_or_else(|| "Điều chỉnh tài xế thay thế (BU)".to_string()),
+        );
     }
 
     Ok(Json(json!({ "success": true, "dispatch_color_status": final_color_status })))
@@ -2303,6 +2496,39 @@ pub async fn swap_backup(
     )
     .await;
 
+    let old_driver_name: String = if let Some(od) = trip.1 {
+        sqlx::query_scalar::<_, String>("SELECT full_name FROM users WHERE id = $1")
+            .bind(od)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "—".to_string())
+    } else {
+        "—".to_string()
+    };
+    let old_plate: String = if let Some(ov) = trip.0 {
+        sqlx::query_scalar::<_, String>("SELECT plate_number FROM vehicles WHERE id = $1")
+            .bind(ov)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "—".to_string())
+    } else {
+        "—".to_string()
+    };
+
+    if notify_now {
+        spawn_backup_bu_email(
+            &state,
+            trip_id,
+            old_driver_name,
+            old_plate,
+            req.reason.trim().to_string(),
+        );
+    }
+
     Ok(Json(json!({
         "success": true,
         "backup_plate": new_plate,
@@ -2394,6 +2620,8 @@ pub async fn notify_customer_m(
         )
         .await;
     }
+
+    spawn_dispatch_m_email(&state, trip_id);
 
     Ok(Json(json!({
         "success": true,

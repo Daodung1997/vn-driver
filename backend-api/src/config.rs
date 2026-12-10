@@ -16,6 +16,9 @@ pub struct AppConfig {
     pub smtp_host: String,
     pub smtp_port: u16,
     pub smtp_from: String,
+    pub resend_api_key: Option<String>,
+    pub otp_expire_minutes: i64,
+    pub otp_resend_cooldown_secs: i64,
     pub s3_endpoint: String,
     pub s3_region: String,
     pub s3_bucket: String,
@@ -90,6 +93,17 @@ impl AppConfig {
                 .unwrap_or(1028),
             smtp_from: env::var("SMTP_FROM")
                 .unwrap_or_else(|_| "no-reply@vndrivez.com".to_string()),
+            resend_api_key: non_empty("RESEND_API_KEY"),
+            otp_expire_minutes: env::var("OTP_EXPIRE_MINUTES")
+                .ok()
+                .and_then(|v| v.parse::<i64>().ok())
+                .filter(|&m| m >= 1 && m <= 60)
+                .unwrap_or(5),
+            otp_resend_cooldown_secs: env::var("OTP_RESEND_COOLDOWN_SECS")
+                .ok()
+                .and_then(|v| v.parse::<i64>().ok())
+                .filter(|&s| s >= 10 && s <= 300)
+                .unwrap_or(60),
             // Prefer Neon Object Storage / AWS-standard S3 variables (`AWS_*`), falling back to `S3_*`
             s3_endpoint: non_empty("AWS_ENDPOINT_URL_S3")
                 .or_else(|| non_empty("S3_ENDPOINT"))

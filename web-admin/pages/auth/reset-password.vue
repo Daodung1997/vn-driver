@@ -71,7 +71,7 @@ import { Loader2 } from 'lucide-vue-next'
 definePageMeta({ layout: 'auth' })
 const route = useRoute()
 const { t, apiFetch } = useAppState()
-const { emailRule, otp6Rule, minLenRule } = useFieldValidators()
+const { emailRule, otp6Rule, passwordPolicyRule } = useFieldValidators()
 const email = ref((route.query.email as string) || '')
 const resetCode = ref('')
 const newPassword = ref('')
@@ -82,7 +82,7 @@ const done = ref(false)
 const resetFv = useFormValidation(() => ({
   email: emailRule(email.value, t('fieldEmailLogin'), true),
   resetCode: otp6Rule(resetCode.value, t('otp6DigitsLabel')),
-  newPassword: minLenRule(newPassword.value, t('newPasswordLabel'), 6, true)
+  newPassword: passwordPolicyRule(newPassword.value, t('newPasswordLabel'), true)
 }))
 
 const submitReset = async () => {

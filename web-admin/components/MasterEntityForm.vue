@@ -1274,10 +1274,7 @@ const vehicleCatOptions = computed(() => [
   { value: 'OUTSOURCED', label: t('catOutsourced'), dotColor: '#64748B' }
 ])
 
-const branchOptions = computed(() => [
-  { value: 'HANOI', label: t('branchHanoi'), dotColor: '#2563EB' },
-  { value: 'HAIPHONG', label: t('branchHaiphong'), dotColor: '#0891B2' }
-])
+const { branchSelectOptions: branchOptions, branchLabel } = useBranches()
 
 const vehicleStatusOptions = computed(() => [
   { value: 'AVAILABLE', label: t('vehStatusAvailable'), dotColor: '#059669' },
@@ -1490,7 +1487,7 @@ const requiredProgressPct = computed(() =>
   requiredChecklist.value.length ? Math.round((filledRequiredCount.value / requiredChecklist.value.length) * 100) : 100
 )
 
-const { reqText, reqSelect, emailRule, phoneRule, minLenRule, numberRangeRule, minNumberRule } = useFieldValidators()
+const { reqText, reqSelect, emailRule, phoneRule, minLenRule, passwordPolicyRule, numberRangeRule, minNumberRule } = useFieldValidators()
 
 const fv = useFormValidation(() => {
   if (props.resource === 'accounts') {
@@ -1501,7 +1498,7 @@ const fv = useFormValidation(() => {
       previous_phone: phoneRule(acc.previous_phone, t('fieldPhone'), false),
       preferred_lang: reqSelect(acc.preferred_lang, t('colLang')),
       role: reqSelect(acc.role, t('fieldRole')),
-      password: minLenRule(acc.password, t('password'), 6, false)
+      password: passwordPolicyRule(acc.password, t('password'), false)
     }
   }
   if (props.resource === 'vehicles') {
@@ -1533,7 +1530,7 @@ const fv = useFormValidation(() => {
       branch_code: reqSelect(drv.branch_code, t('fieldBranch')),
       shift_status: reqSelect(drv.shift_status, t('colShiftStatus')),
       safety_score: numberRangeRule(drv.safety_score, t('fieldSafetyScore'), 0, 100, false),
-      password: minLenRule(drv.password, t('password'), 6, false)
+      password: passwordPolicyRule(drv.password, t('password'), false)
     }
   }
   if (props.resource === 'customers') {
@@ -1545,7 +1542,7 @@ const fv = useFormValidation(() => {
       previous_phone: phoneRule(cus.previous_phone, t('fieldPhone'), false),
       customer_tier: reqSelect(cus.customer_tier, t('colUsageTier')),
       preferred_lang: reqSelect(cus.preferred_lang, t('colLang')),
-      password: minLenRule(cus.password, t('password'), 6, false)
+      password: passwordPolicyRule(cus.password, t('password'), false)
     }
   }
   if (props.resource === 'companies') {
@@ -1612,7 +1609,7 @@ const previewBadge = computed(() => {
     case 'accounts':
       return te(acc.role)
     case 'vehicles':
-      return `${te(veh.branch_code)} • ${te(veh.vehicle_category)}`
+      return `${branchLabel(veh.branch_code)} • ${te(veh.vehicle_category)}`
     case 'drivers':
       return `${drv.employee_code} • ${drv.license_class}`
     case 'customers':

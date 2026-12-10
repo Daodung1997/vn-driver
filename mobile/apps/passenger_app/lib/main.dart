@@ -717,34 +717,288 @@ class _CustomerHomeShellState extends State<CustomerHomeShell>
     await _loadEverything();
   }
 
-  Future<void> _reportTomorrowNotInUse() async {
-    if (_selectedVehicle == null) return;
-    final tmr = DateTime.now().add(const Duration(days: 1));
-    final start = DateTime(tmr.year, tmr.month, tmr.day, 7, 0);
-    final end = DateTime(tmr.year, tmr.month, tmr.day, 19, 0);
-    await widget.api.dio.post('/dispatch/blocks', data: {
-      'vehicle_id': _selectedVehicle!['id'],
-      'block_type': 'CUSTOMER_NOT_USING',
-      'start_time': start.toUtc().toIso8601String(),
-      'end_time': end.toUtc().toIso8601String(),
-      'title': widget.i18n.tr(
-        'Khách báo không dùng xe ngày mai (Not in use)',
-        'Client reported vehicle not in use tomorrow',
-        '明日車両運休連絡（スポット開放可）',
-      ),
-      'note': 'VnDriveZ Customer App',
-    });
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text(
-          widget.i18n.tr(
-            '✓ Đã gửi thông báo không dùng xe ngày mai tới Bộ phận Điều phối!',
-            '✓ Notified Dispatch Team that vehicle is free tomorrow!',
-            '✓ 配車センターへ明日の運休連絡を送信しました！',
+  Future<void> _contactDispatchForBackup() async {
+    if (_activeTrip == null) return;
+    final tr = _activeTrip!;
+    final titleText = (tr['title'] ?? tr['trip_code'] ?? 'Trip').toString();
+    try {
+      await widget.api.dio.post('/notifications', data: {
+        'target_mode': 'MANAGERS',
+        'category': 'CUSTOMER_REQUEST',
+        'severity': 'WARNING',
+        'title': widget.i18n.tr(
+          '📞 Khách nhắc Điều phối sắp xếp Xe / Tài xế ($titleText)',
+          '📞 Customer Requests Urgent Vehicle/Driver Dispatch ($titleText)',
+          '📞 顧客からの配車確認・代替手配リクエスト ($titleText)',
+        ),
+        'body': widget.i18n.tr(
+          'Khách hàng đang chờ thông tin xe/tài xế hoặc xe thay thế (BU) cho chuyến "$titleText". Vui lòng kiểm tra và gán xe trên Điều phối.',
+          'Customer is awaiting vehicle/driver or BU substitute assignment for "$titleText".',
+          '「$titleText」の車両・代替運転手（BU）の確定をお待ちです。',
+        ),
+        'trip_id': tr['id'],
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFFD97706),
+          content: Text(
+            widget.i18n.tr(
+              '✓ Đã gửi nhắc trực tiếp tới chuông Điều phối Web!',
+              '✓ Sent urgent reminder directly to Dispatch Web Bell!',
+              '✓ 配車センターへ直接リマインド通知を送信しました！',
+            ),
           ),
         ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _openMonthlyOffScheduleModal() async {
+    if (_selectedVehicle == null && _fleet.isEmpty) return;
+    final targetVehicle = _selectedVehicle ?? Map<String, dynamic>.from(_fleet.first as Map);
+    final vid = targetVehicle['id']?.toString();
+    if (vid == null) return;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final selectedDates = <String>{
+      _fmtYmd(today.add(const Duration(days: 1))),
+    };
+    var viewMonth = DateTime(now.year, now.month, 1);
+    var saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final firstWeekday = viewMonth.weekday; // 1=Mon..7=Sun
+          final daysInMonth = DateTime(viewMonth.year, viewMonth.month + 1, 0).day;
+          final cells = <DateTime?>[
+            ...List<DateTime?>.filled(firstWeekday - 1, null),
+            ...List.generate(daysInMonth, (i) => DateTime(viewMonth.year, viewMonth.month, i + 1)),
+          ];
+          final sortedDates = selectedDates.toList()..sort();
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              14,
+              16,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.beach_access_rounded, color: Color(0xFF059669)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          widget.i18n.tr(
+                            'Báo lịch nghỉ dùng xe (Monthly Off Pool)',
+                            'Monthly Off Days Schedule',
+                            '月間運休日設定 (Monthly Off)',
+                          ),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '🚘 ${targetVehicle['plate_number'] ?? ''} • ${widget.i18n.tr("Chọn các ngày không dùng xe để Điều phối mở cho khách Spot.", "Tap off-dates to release vehicle into Monthly Off Pool.", "不使用日をタップしてスポット開放に登録します。")}',
+                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.chevron_left_rounded),
+                        onPressed: () => setModalState(() {
+                          viewMonth = DateTime(viewMonth.year, viewMonth.month - 1, 1);
+                        }),
+                      ),
+                      Text(
+                        '${viewMonth.year}-${viewMonth.month.toString().padLeft(2, '0')}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.chevron_right_rounded),
+                        onPressed: () => setModalState(() {
+                          viewMonth = DateTime(viewMonth.year, viewMonth.month + 1, 1);
+                        }),
+                      ),
+                    ],
+                  ),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 7,
+                      mainAxisSpacing: 4,
+                      crossAxisSpacing: 4,
+                      childAspectRatio: 1.2,
+                    ),
+                    itemCount: cells.length,
+                    itemBuilder: (_, idx) {
+                      final d = cells[idx];
+                      if (d == null) return const SizedBox.shrink();
+                      final ymd = _fmtYmd(d);
+                      final isPast = d.isBefore(today);
+                      final isPicked = selectedDates.contains(ymd);
+                      return InkWell(
+                        onTap: isPast
+                            ? null
+                            : () => setModalState(() {
+                                  if (isPicked) {
+                                    selectedDates.remove(ymd);
+                                  } else {
+                                    selectedDates.add(ymd);
+                                  }
+                                }),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isPast
+                                ? const Color(0xFFF1F5F9)
+                                : isPicked
+                                    ? const Color(0xFF059669)
+                                    : Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isPicked
+                                  ? const Color(0xFF059669)
+                                  : const Color(0xFFE2E8F0),
+                            ),
+                          ),
+                          child: Text(
+                            '${d.day}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: isPast
+                                  ? const Color(0xFF94A3B8)
+                                  : isPicked
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  if (sortedDates.isNotEmpty)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: sortedDates
+                          .map((ymd) => InputChip(
+                                label: Text(ymd, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                onDeleted: saving
+                                    ? null
+                                    : () => setModalState(() => selectedDates.remove(ymd)),
+                              ))
+                          .toList(),
+                    ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                final picked = await showDatePicker(
+                                  context: ctx,
+                                  initialDate: today.add(const Duration(days: 1)),
+                                  firstDate: today,
+                                  lastDate: today.add(const Duration(days: 180)),
+                                );
+                                if (picked != null) {
+                                  setModalState(() => selectedDates.add(_fmtYmd(picked)));
+                                }
+                              },
+                        icon: const Icon(Icons.date_range_rounded, size: 16),
+                        label: Text(widget.i18n.tr('+ Chọn ngày', '+ Pick Date', '+ 日付追加')),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669)),
+                          onPressed: (saving || selectedDates.isEmpty)
+                              ? null
+                              : () async {
+                                  setModalState(() => saving = true);
+                                  try {
+                                    for (final ymd in sortedDates) {
+                                      final parts = ymd.split('-').map(int.parse).toList();
+                                      final start = DateTime(parts[0], parts[1], parts[2], 7, 0);
+                                      final end = DateTime(parts[0], parts[1], parts[2], 19, 0);
+                                      await widget.api.dio.post('/dispatch/blocks', data: {
+                                        'vehicle_id': vid,
+                                        'block_type': 'CUSTOMER_NOT_USING',
+                                        'start_time': start.toUtc().toIso8601String(),
+                                        'end_time': end.toUtc().toIso8601String(),
+                                        'title': widget.i18n.tr(
+                                          'Khách báo không dùng xe ($ymd)',
+                                          'Monthly Off ($ymd)',
+                                          '月極運休連絡 ($ymd)',
+                                        ),
+                                        'note': 'SCR_CUS_005 Monthly Off Pool',
+                                      });
+                                    }
+                                    if (!ctx.mounted) return;
+                                    Navigator.of(ctx).pop();
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        behavior: SnackBarBehavior.floating,
+                                        backgroundColor: const Color(0xFF059669),
+                                        content: Text(
+                                          widget.i18n.tr(
+                                            '✓ Đã đồng bộ ${sortedDates.length} ngày nghỉ dùng xe lên Điều phối Web!',
+                                            '✓ Synced ${sortedDates.length} Monthly Off date(s) to Dispatch!',
+                                            '✓ ${sortedDates.length}件の運休日を配車システムへ同期しました！',
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  } catch (_) {
+                                    if (ctx.mounted) setModalState(() => saving = false);
+                                  }
+                                },
+                          icon: saving
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Icon(Icons.check_rounded, size: 16),
+                          label: Text(widget.i18n.tr('Lưu (${selectedDates.length})', 'Save (${selectedDates.length})', '保存 (${selectedDates.length})')),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -1460,13 +1714,13 @@ class _CustomerHomeShellState extends State<CustomerHomeShell>
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
-                onPressed: _reportTomorrowNotInUse,
-                icon: const Icon(Icons.event_available_outlined, size: 15),
+                onPressed: _openMonthlyOffScheduleModal,
+                icon: const Icon(Icons.beach_access_rounded, size: 15),
                 label: Text(
                   widget.i18n.tr(
-                    'Báo không dùng xe ngày mai (Mở cho điều phối)',
-                    'Release Vehicle Tomorrow to Dispatch',
-                    '明日の専属車運休を連絡',
+                    'Báo lịch nghỉ dùng xe (Monthly Off)',
+                    'Schedule Off Days (Monthly Off Pool)',
+                    '月間運休日を設定 (Monthly Off)',
                   ),
                   style: const TextStyle(fontSize: 11),
                 ),
@@ -2243,6 +2497,86 @@ class _CustomerHomeShellState extends State<CustomerHomeShell>
                             ],
                           ),
                   ),
+
+                  // SCR_CUS_005: Substitute / BU Driver Notice or Contact Dispatch Urgent Reminder
+                  if (_activeTrip != null &&
+                      (_activeTrip!['is_backup_vehicle'] == true ||
+                          _activeTrip!['is_backup_driver'] == true)) ...[
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFF6EE7B7)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.swap_horiz_rounded, size: 15, color: Color(0xFF047857)),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              widget.i18n.tr(
+                                '🔄 Đã đổi xe/tài xế thay thế (BU): ${_activeTrip!['vehicle_plate'] ?? '—'} • ${_activeTrip!['driver_name'] ?? '—'}',
+                                '🔄 Substitute BU assigned: ${_activeTrip!['vehicle_plate'] ?? '—'} • ${_activeTrip!['driver_name'] ?? '—'}',
+                                '🔄 代替車両・運転手（BU）手配済：${_activeTrip!['vehicle_plate'] ?? '—'} • ${_activeTrip!['driver_name'] ?? '—'}',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF065F46)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (_activeTrip != null &&
+                      (_activeTrip!['vehicle_id'] == null ||
+                          _activeTrip!['driver_id'] == null ||
+                          _activeTrip!['dispatch_color_status'] == 'ALERT_RED')) ...[
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF7ED),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFDBA74)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.warning_amber_rounded, size: 15, color: Color(0xFFD97706)),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              widget.i18n.tr(
+                                'Điều phối đang sắp xếp xe / tài xế thay thế',
+                                'Dispatch is arranging your vehicle / substitute driver',
+                                '代替車両・運転手を手配中です',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF9A3412)),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          InkWell(
+                            onTap: _contactDispatchForBackup,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEA580C),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                widget.i18n.tr('📞 Nhắc Điều phối', '📞 Contact Dispatch', '📞 配車へ連絡'),
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -2474,6 +2808,22 @@ class _CustomerHomeShellState extends State<CustomerHomeShell>
                               ),
                             ),
                           ],
+                          const SizedBox(width: 5),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF059669),
+                              side: const BorderSide(color: Color(0xFF10B981)),
+                              minimumSize: const Size(0, 31),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(horizontal: 7),
+                            ),
+                            onPressed: _openMonthlyOffScheduleModal,
+                            icon: const Icon(Icons.beach_access_rounded, size: 14),
+                            label: Text(
+                              widget.i18n.tr('Báo nghỉ xe', 'Off Days', '運休'),
+                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
+                            ),
+                          ),
                           const SizedBox(width: 5),
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(

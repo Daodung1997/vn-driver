@@ -13,6 +13,7 @@ use crate::{
     error::{AppError, AppResult},
     handlers::auth::hash_password_for_master,
     middleware::auth::AuthUser,
+    services::mailer,
     state::AppState,
 };
 
@@ -417,6 +418,28 @@ pub async fn create_user(
     .await?;
 
     tx.commit().await?;
+
+    let db = state.db.clone();
+    let cfg = state.config.clone();
+    let recip_email = req.email.trim().to_lowercase();
+    let recip_name = req.full_name.trim().to_string();
+    let pw_plain = pw.to_string();
+    let lang_clone = lang.clone();
+    tokio::spawn(async move {
+        mailer::send_welcome_credentials_email(
+            Some(&db),
+            &cfg,
+            user_id,
+            &recip_email,
+            &recip_name,
+            "Web Admin Console",
+            &recip_email,
+            &pw_plain,
+            &lang_clone,
+        )
+        .await;
+    });
+
     Ok(Json(json!({ "success": true, "data": { "id": user_id } })))
 }
 
@@ -915,7 +938,7 @@ pub async fn list_vehicles(
                 v.plate_number || ' ' || v.code || ' ' || v.brand || ' ' || v.model || ' ' ||
                 COALESCE(u.full_name, '') || ' ' || COALESCE(c.name, '')
               ) LIKE $6)
-        ORDER BY CASE WHEN v.branch_code = 'HANOI' THEN 0 ELSE 1 END ASC, v.code ASC
+        ORDER BY v.branch_code ASC, v.code ASC
         LIMIT $7 OFFSET $8
         "#,
     )
@@ -1211,6 +1234,7 @@ pub struct DriverFilter {
     pub license_class: Option<String>,
     pub driver_type: Option<String>,
     pub shift_status: Option<String>,
+    pub spoken_lang: Option<String>,
     pub page: Option<i64>,
     pub limit: Option<i64>,
 }
@@ -1226,6 +1250,7 @@ pub async fn list_drivers(
     let lic = clean_opt_str(&filter.license_class);
     let dtype = clean_opt_str(&filter.driver_type);
     let sstatus = clean_opt_str(&filter.shift_status);
+    let slang = clean_opt_str(&filter.spoken_lang).map(|s| s.to_lowercase());
 
     let total: i64 = sqlx::query_scalar(
         r#"
@@ -1238,6 +1263,7 @@ pub async fn list_drivers(
           AND ($3::text IS NULL OR dp.license_class = $3)
           AND ($4::text IS NULL OR dp.driver_type = $4)
           AND ($5::text IS NULL OR dp.shift_status = $5)
+          AND ($7::text IS NULL OR $7 = ANY(dp.spoken_languages))
           AND ($6::text IS NULL OR LOWER(
                 u.full_name || ' ' || dp.employee_code || ' ' || COALESCE(u.phone, '') || ' ' ||
                 COALESCE(u.previous_phone, '') || ' ' || COALESCE(u.phone_note, '') || ' ' ||
@@ -1251,6 +1277,7 @@ pub async fn list_drivers(
     .bind(&dtype)
     .bind(&sstatus)
     .bind(&pat)
+    .bind(&slang)
     .fetch_one(&state.db)
     .await?;
 
@@ -1273,6 +1300,7 @@ pub async fn list_drivers(
           AND ($3::text IS NULL OR dp.license_class = $3)
           AND ($4::text IS NULL OR dp.driver_type = $4)
           AND ($5::text IS NULL OR dp.shift_status = $5)
+          AND ($9::text IS NULL OR $9 = ANY(dp.spoken_languages))
           AND ($6::text IS NULL OR LOWER(
                 u.full_name || ' ' || dp.employee_code || ' ' || COALESCE(u.phone, '') || ' ' ||
                 COALESCE(u.previous_phone, '') || ' ' || COALESCE(u.phone_note, '') || ' ' ||
@@ -1290,6 +1318,7 @@ pub async fn list_drivers(
     .bind(&pat)
     .bind(limit)
     .bind(offset)
+    .bind(&slang)
     .fetch_all(&state.db)
     .await?;
 
@@ -1440,6 +1469,28 @@ pub async fn create_driver(
     .await?;
 
     tx.commit().await?;
+
+    let db = state.db.clone();
+    let cfg = state.config.clone();
+    let recip_email = req.email.trim().to_lowercase();
+    let recip_name = req.full_name.trim().to_string();
+    let login_id = req.phone.as_deref().filter(|s| !s.trim().is_empty()).unwrap_or(&recip_email).to_string();
+    let pw_plain = pw.to_string();
+    tokio::spawn(async move {
+        mailer::send_welcome_credentials_email(
+            Some(&db),
+            &cfg,
+            user_id,
+            &recip_email,
+            &recip_name,
+            "Driver App",
+            &login_id,
+            &pw_plain,
+            "vi",
+        )
+        .await;
+    });
+
     Ok(Json(json!({ "success": true, "data": { "user_id": user_id } })))
 }
 
@@ -1815,6 +1866,29 @@ pub async fn create_customer(
     .await?;
 
     tx.commit().await?;
+
+    let db = state.db.clone();
+    let cfg = state.config.clone();
+    let recip_email = req.email.trim().to_lowercase();
+    let recip_name = req.full_name.trim().to_string();
+    let login_id = req.phone.as_deref().filter(|s| !s.trim().is_empty()).unwrap_or(&recip_email).to_string();
+    let pw_plain = pw.to_string();
+    let lang_clone = lang.clone();
+    tokio::spawn(async move {
+        mailer::send_welcome_credentials_email(
+            Some(&db),
+            &cfg,
+            user_id,
+            &recip_email,
+            &recip_name,
+            "Customer App",
+            &login_id,
+            &pw_plain,
+            &lang_clone,
+        )
+        .await;
+    });
+
     Ok(Json(json!({ "success": true, "data": { "user_id": user_id } })))
 }
 
@@ -3230,4 +3304,401 @@ pub async fn download_ios_ota_manifest(
         HeaderValue::from_static("application/xml; charset=utf-8"),
     );
     Ok(res)
+}
+
+// ============================================================================
+// 9. Dynamic Branch / Fleet Team Master (SCR_WEB_014) & Email Delivery Audit Log
+// ============================================================================
+#[derive(sqlx::FromRow, Serialize, Clone)]
+pub struct BranchMasterDto {
+    pub id: Uuid,
+    pub code: String,
+    pub name_vi: String,
+    pub name_ja: Option<String>,
+    pub name_en: Option<String>,
+    pub operating_region: Option<String>,
+    pub manager_name: Option<String>,
+    pub phone: Option<String>,
+    pub address: Option<String>,
+    pub dot_color: String,
+    pub lat: Option<f64>,
+    pub lng: Option<f64>,
+    pub is_active: bool,
+    pub vehicle_count: i64,
+    pub driver_count: i64,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Deserialize, Default)]
+pub struct BranchFilter {
+    pub q: Option<String>,
+    pub status: Option<String>, // ALL | ACTIVE | INACTIVE
+    pub page: Option<i64>,
+    pub limit: Option<i64>,
+}
+
+#[derive(Deserialize)]
+pub struct UpsertBranchReq {
+    pub code: Option<String>,
+    pub name_vi: String,
+    pub name_ja: Option<String>,
+    pub name_en: Option<String>,
+    pub operating_region: Option<String>,
+    pub manager_name: Option<String>,
+    pub phone: Option<String>,
+    pub address: Option<String>,
+    pub dot_color: Option<String>,
+    pub lat: Option<f64>,
+    pub lng: Option<f64>,
+    pub is_active: Option<bool>,
+}
+
+pub async fn list_branches(
+    State(state): State<AppState>,
+    _auth: AuthUser,
+    Query(filter): Query<BranchFilter>,
+) -> AppResult<Json<serde_json::Value>> {
+    let (page, limit, offset) = normalize_page_limit(filter.page, filter.limit);
+    let pat = like_pattern(&filter.q);
+    let status_filter = clean_opt_str(&filter.status).map(|s| s.to_uppercase());
+    let active_opt: Option<bool> = match status_filter.as_deref() {
+        Some("ACTIVE") | Some("TRUE") => Some(true),
+        Some("INACTIVE") | Some("PAUSED") | Some("FALSE") => Some(false),
+        _ => None,
+    };
+
+    let (total_branches, active_branches, assigned_vehicles, assigned_drivers): (i64, i64, i64, i64) =
+        sqlx::query_as(
+            r#"
+            SELECT
+                (SELECT COUNT(*) FROM branches),
+                (SELECT COUNT(*) FROM branches WHERE is_active = TRUE),
+                (SELECT COUNT(*) FROM vehicles),
+                (SELECT COUNT(*) FROM driver_profiles)
+            "#,
+        )
+        .fetch_one(&state.db)
+        .await?;
+
+    let total: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COUNT(*)
+        FROM branches b
+        WHERE ($1::bool IS NULL OR b.is_active = $1)
+          AND ($2::text IS NULL OR LOWER(
+                b.code || ' ' || b.name_vi || ' ' || COALESCE(b.name_ja, '') || ' ' ||
+                COALESCE(b.name_en, '') || ' ' || COALESCE(b.operating_region, '') || ' ' ||
+                COALESCE(b.manager_name, '') || ' ' || COALESCE(b.phone, '') || ' ' || COALESCE(b.address, '')
+              ) LIKE $2)
+        "#,
+    )
+    .bind(active_opt)
+    .bind(&pat)
+    .fetch_one(&state.db)
+    .await?;
+
+    let rows = sqlx::query_as::<_, BranchMasterDto>(
+        r#"
+        SELECT
+            b.id, b.code, b.name_vi, b.name_ja, b.name_en,
+            b.operating_region, b.manager_name, b.phone, b.address,
+            b.dot_color, b.lat, b.lng, b.is_active,
+            COALESCE(vc.cnt, 0) AS vehicle_count,
+            COALESCE(dc.cnt, 0) AS driver_count,
+            b.created_at, b.updated_at
+        FROM branches b
+        LEFT JOIN (SELECT branch_code, COUNT(*) AS cnt FROM vehicles GROUP BY branch_code) vc ON vc.branch_code = b.code
+        LEFT JOIN (SELECT branch_code, COUNT(*) AS cnt FROM driver_profiles GROUP BY branch_code) dc ON dc.branch_code = b.code
+        WHERE ($1::bool IS NULL OR b.is_active = $1)
+          AND ($2::text IS NULL OR LOWER(
+                b.code || ' ' || b.name_vi || ' ' || COALESCE(b.name_ja, '') || ' ' ||
+                COALESCE(b.name_en, '') || ' ' || COALESCE(b.operating_region, '') || ' ' ||
+                COALESCE(b.manager_name, '') || ' ' || COALESCE(b.phone, '') || ' ' || COALESCE(b.address, '')
+              ) LIKE $2)
+        ORDER BY b.is_active DESC, b.created_at ASC, b.code ASC
+        LIMIT $3 OFFSET $4
+        "#,
+    )
+    .bind(active_opt)
+    .bind(&pat)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(&state.db)
+    .await?;
+
+    let count = rows.len() as i64;
+    Ok(Json(json!({
+        "success": true,
+        "data": rows,
+        "meta": {
+            "page": page,
+            "limit": limit,
+            "total": total,
+            "has_more": (offset + count) < total,
+            "total_branches": total_branches,
+            "active_branches": active_branches,
+            "assigned_vehicles": assigned_vehicles,
+            "assigned_drivers": assigned_drivers
+        }
+    })))
+}
+
+pub async fn get_branch(
+    State(state): State<AppState>,
+    _auth: AuthUser,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<serde_json::Value>> {
+    let row = sqlx::query_as::<_, BranchMasterDto>(
+        r#"
+        SELECT
+            b.id, b.code, b.name_vi, b.name_ja, b.name_en,
+            b.operating_region, b.manager_name, b.phone, b.address,
+            b.dot_color, b.lat, b.lng, b.is_active,
+            COALESCE((SELECT COUNT(*) FROM vehicles v WHERE v.branch_code = b.code), 0) AS vehicle_count,
+            COALESCE((SELECT COUNT(*) FROM driver_profiles dp WHERE dp.branch_code = b.code), 0) AS driver_count,
+            b.created_at, b.updated_at
+        FROM branches b
+        WHERE b.id = $1
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("Branch not found".to_string()))?;
+
+    Ok(Json(json!({ "success": true, "data": row })))
+}
+
+pub async fn create_branch(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<UpsertBranchReq>,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_manager()?;
+    let raw_code = req.code.as_deref().unwrap_or("").trim().to_uppercase();
+    let code: String = raw_code.chars().filter(|c| !c.is_whitespace()).collect();
+    if code.len() < 2 || code.len() > 15 {
+        return Err(AppError::bad_request_i18n(
+            "Mã chi nhánh phải từ 2–15 ký tự chữ in hoa không khoảng trắng.",
+            "Branch code must be 2–15 uppercase characters without spaces.",
+            "拠点コードは空白なしの英数字2〜15文字で入力してください。",
+        ));
+    }
+    let name_vi = req.name_vi.trim();
+    if name_vi.is_empty() {
+        return Err(AppError::bad_request_i18n(
+            "Vui lòng nhập Tên chi nhánh (Tiếng Việt).",
+            "Branch Name (VI) is required.",
+            "拠点名（ベトナム語）を入力してください。",
+        ));
+    }
+    let exists: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM branches WHERE UPPER(code) = $1)",
+    )
+    .bind(&code)
+    .fetch_one(&state.db)
+    .await?;
+    if exists {
+        return Err(AppError::conflict_i18n(
+            format!("Mã chi nhánh '{}' đã tồn tại trên hệ thống.", code),
+            format!("Branch code '{}' already exists.", code),
+            format!("拠点コード「{}」は既に登録されています。", code),
+        ));
+    }
+
+    let id: Uuid = sqlx::query_scalar(
+        r#"
+        INSERT INTO branches (
+            code, name_vi, name_ja, name_en, operating_region,
+            manager_name, phone, address, dot_color, lat, lng, is_active
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, '#2563EB'), $10, $11, COALESCE($12, TRUE))
+        RETURNING id
+        "#,
+    )
+    .bind(&code)
+    .bind(name_vi)
+    .bind(clean_opt_str(&req.name_ja))
+    .bind(clean_opt_str(&req.name_en))
+    .bind(clean_opt_str(&req.operating_region))
+    .bind(clean_opt_str(&req.manager_name))
+    .bind(clean_opt_str(&req.phone))
+    .bind(clean_opt_str(&req.address))
+    .bind(clean_opt_str(&req.dot_color))
+    .bind(req.lat)
+    .bind(req.lng)
+    .bind(req.is_active)
+    .fetch_one(&state.db)
+    .await?;
+
+    Ok(Json(json!({ "success": true, "data": { "id": id, "code": code } })))
+}
+
+pub async fn update_branch(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpsertBranchReq>,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_manager()?;
+    let name_vi = req.name_vi.trim();
+    if name_vi.is_empty() {
+        return Err(AppError::bad_request_i18n(
+            "Vui lòng nhập Tên chi nhánh (Tiếng Việt).",
+            "Branch Name (VI) is required.",
+            "拠点名（ベトナム語）を入力してください。",
+        ));
+    }
+    let rows_affected = sqlx::query(
+        r#"
+        UPDATE branches
+        SET name_vi = $1,
+            name_ja = $2,
+            name_en = $3,
+            operating_region = $4,
+            manager_name = $5,
+            phone = $6,
+            address = $7,
+            dot_color = COALESCE($8, dot_color),
+            lat = COALESCE($9, lat),
+            lng = COALESCE($10, lng),
+            is_active = COALESCE($11, is_active),
+            updated_at = NOW()
+        WHERE id = $12
+        "#,
+    )
+    .bind(name_vi)
+    .bind(clean_opt_str(&req.name_ja))
+    .bind(clean_opt_str(&req.name_en))
+    .bind(clean_opt_str(&req.operating_region))
+    .bind(clean_opt_str(&req.manager_name))
+    .bind(clean_opt_str(&req.phone))
+    .bind(clean_opt_str(&req.address))
+    .bind(clean_opt_str(&req.dot_color))
+    .bind(req.lat)
+    .bind(req.lng)
+    .bind(req.is_active)
+    .bind(id)
+    .execute(&state.db)
+    .await?
+    .rows_affected();
+
+    if rows_affected == 0 {
+        return Err(AppError::NotFound("Branch not found".to_string()));
+    }
+
+    Ok(Json(json!({ "success": true })))
+}
+
+#[derive(Deserialize)]
+pub struct ToggleBranchStatusReq {
+    pub is_active: bool,
+}
+
+pub async fn toggle_branch_status(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<Uuid>,
+    Json(req): Json<ToggleBranchStatusReq>,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_manager()?;
+    let affected = sqlx::query(
+        "UPDATE branches SET is_active = $1, updated_at = NOW() WHERE id = $2",
+    )
+    .bind(req.is_active)
+    .bind(id)
+    .execute(&state.db)
+    .await?
+    .rows_affected();
+
+    if affected == 0 {
+        return Err(AppError::NotFound("Branch not found".to_string()));
+    }
+    Ok(Json(json!({ "success": true, "is_active": req.is_active })))
+}
+
+pub async fn delete_branch(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_manager()?;
+    let code: Option<String> = sqlx::query_scalar("SELECT code FROM branches WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?;
+    let Some(branch_code) = code else {
+        return Err(AppError::NotFound("Branch not found".to_string()));
+    };
+
+    let (veh_cnt, drv_cnt): (i64, i64) = sqlx::query_as(
+        r#"
+        SELECT
+            (SELECT COUNT(*) FROM vehicles WHERE branch_code = $1),
+            (SELECT COUNT(*) FROM driver_profiles WHERE branch_code = $1)
+        "#,
+    )
+    .bind(&branch_code)
+    .fetch_one(&state.db)
+    .await?;
+
+    if veh_cnt > 0 || drv_cnt > 0 {
+        return Err(AppError::conflict_i18n(
+            format!(
+                "Chi nhánh '{}' đang có {} xe và {} tài xế phân bổ. Vui lòng chuyển sang 'Tạm ngưng' thay vì xóa.",
+                branch_code, veh_cnt, drv_cnt
+            ),
+            format!(
+                "Branch '{}' still has {} vehicles and {} drivers assigned. Please Pause it instead of deleting.",
+                branch_code, veh_cnt, drv_cnt
+            ),
+            format!(
+                "拠点「{}」には{}台の車両・{}名の運転手が配属中のため削除できません。停止中へ変更してください。",
+                branch_code, veh_cnt, drv_cnt
+            ),
+        ));
+    }
+
+    sqlx::query("DELETE FROM branches WHERE id = $1")
+        .bind(id)
+        .execute(&state.db)
+        .await?;
+    Ok(Json(json!({ "success": true })))
+}
+
+#[derive(sqlx::FromRow, Serialize)]
+pub struct EmailLogDto {
+    pub id: Uuid,
+    pub template_id: String,
+    pub recipient_email: String,
+    pub recipient_lang: String,
+    pub subject: String,
+    pub body_preview: String,
+    pub status: String,
+    pub provider: String,
+    pub error_message: Option<String>,
+    pub entity_type: Option<String>,
+    pub entity_id: Option<Uuid>,
+    pub created_at: DateTime<Utc>,
+}
+
+pub async fn list_email_logs(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> AppResult<Json<serde_json::Value>> {
+    auth.require_manager()?;
+    let rows = sqlx::query_as::<_, EmailLogDto>(
+        r#"
+        SELECT
+            id, template_id, recipient_email, recipient_lang, subject,
+            body_preview, status, provider, error_message, entity_type, entity_id, created_at
+        FROM email_logs
+        ORDER BY created_at DESC
+        LIMIT 80
+        "#,
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(json!({ "success": true, "data": rows })))
 }

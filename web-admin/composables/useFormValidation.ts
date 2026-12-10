@@ -153,6 +153,26 @@ export const useFieldValidators = () => {
     return ''
   }
 
+  /**
+   * BR-AUTH-01 / MSG-AUTH-E05:
+   * 8–64 characters, no whitespace, must include at least 1 letter and 1 digit.
+   */
+  const passwordPolicyRule = (val: unknown, label: string, required = true): string => {
+    const s = String(val ?? '')
+    if (!s.trim()) return required ? reqText('', label) : ''
+    const hasWhitespace = /\s/.test(s)
+    const hasLetter = /[A-Za-zÀ-ỹ]/.test(s)
+    const hasDigit = /\d/.test(s)
+    if (s.length < 8 || s.length > 64 || hasWhitespace || !hasLetter || !hasDigit) {
+      return msg(
+        `${label} phải dài 8–64 ký tự (chữ + số, không khoảng trắng)`,
+        `${label} must be 8–64 chars (letters + numbers, no spaces)`,
+        `${label}は空白なしの英数字8〜64文字で入力してください`
+      )
+    }
+    return ''
+  }
+
   const otp6Rule = (val: unknown, label: string): string => {
     const s = String(val ?? '').trim()
     if (!s) return reqText(s, label)
@@ -246,6 +266,7 @@ export const useFieldValidators = () => {
     phoneRule,
     contactRule,
     minLenRule,
+    passwordPolicyRule,
     otp6Rule,
     numberRangeRule,
     minNumberRule,

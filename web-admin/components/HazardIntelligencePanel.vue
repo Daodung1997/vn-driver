@@ -28,11 +28,9 @@
             class="ui-filter-select"
           >
             <option value="ALL">{{ L.allRegions }}</option>
-            <option value="HANOI">Hà Nội</option>
-            <option value="HAIPHONG">Hải Phòng</option>
-            <option value="BACNINH">Bắc Ninh</option>
-            <option value="HCMC">TP. Hồ Chí Minh</option>
-            <option value="DANANG">Đà Nẵng</option>
+            <option v-for="b in activeBranches" :key="b.code" :value="b.code">
+              {{ localizedName(b) }}
+            </option>
           </select>
         </div>
 
@@ -540,6 +538,7 @@ const emit = defineEmits<{
 }>()
 
 const { locale, apiFetch, t } = useAppState()
+const { activeBranches, localizedName } = useBranches()
 const toast = useToast()
 
 const selectedRegion = ref('ALL')

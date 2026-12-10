@@ -46,6 +46,7 @@ import {
   Users,
   Building2,
   MapPin,
+  GitBranch,
   Smartphone
 } from 'lucide-vue-next'
 
@@ -56,6 +57,7 @@ export type MasterResourceSlug =
   | 'customers'
   | 'companies'
   | 'locations'
+  | 'branches'
   | 'app-versions'
 
 const props = withDefaults(
@@ -80,6 +82,16 @@ const modulesList = computed(() => [
   { slug: 'customers' as const, icon: Users, shortLabel: stripLeadingEmoji(t('tabMasterCustomers')) },
   { slug: 'companies' as const, icon: Building2, shortLabel: stripLeadingEmoji(t('masterCompTitle')) },
   { slug: 'locations' as const, icon: MapPin, shortLabel: stripLeadingEmoji(t('tabMasterCompanies')) },
+  {
+    slug: 'branches' as const,
+    icon: GitBranch,
+    shortLabel:
+      locale.value === 'ja'
+        ? '拠点・チーム'
+        : locale.value === 'en'
+        ? 'Branches'
+        : 'Chi nhánh'
+  },
   {
     slug: 'app-versions' as const,
     icon: Smartphone,

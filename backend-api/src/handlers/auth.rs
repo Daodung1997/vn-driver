@@ -13,9 +13,26 @@ use uuid::Uuid;
 use crate::{
     error::{AppError, AppResult},
     middleware::auth::{create_access_token, AuthUser},
-    services::mailer::send_password_reset_email,
+    services::mailer,
     state::AppState,
 };
+
+/// Enforces SPEC BR-AUTH-01 / MSG-AUTH-E05:
+/// 8–64 characters, no whitespace, at least 1 letter and at least 1 digit.
+pub fn validate_password_policy(raw: &str) -> AppResult<()> {
+    let char_count = raw.chars().count();
+    let has_whitespace = raw.chars().any(|c| c.is_whitespace());
+    let has_letter = raw.chars().any(|c| c.is_ascii_alphabetic() || c.is_alphabetic());
+    let has_digit = raw.chars().any(|c| c.is_ascii_digit());
+    if char_count < 8 || char_count > 64 || has_whitespace || !has_letter || !has_digit {
+        return Err(AppError::bad_request_i18n(
+            "Mật khẩu phải từ 8–64 ký tự, gồm chữ cái và chữ số, không chứa khoảng trắng.",
+            "Password must be 8–64 characters with letters and numbers, and no spaces.",
+            "パスワードは空白なし・英数字を含む8〜64文字で入力してください。",
+        ));
+    }
+    Ok(())
+}
 
 fn hash_password_argon2(raw: &str) -> AppResult<String> {
     let salt = SaltString::generate(&mut OsRng);
@@ -402,11 +419,7 @@ pub async fn register(
     State(state): State<AppState>,
     Json(req): Json<RegisterRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
-    if req.password.len() < 6 {
-        return Err(AppError::BadRequest(
-            "Password must be at least 6 characters".to_string(),
-        ));
-    }
+    validate_password_policy(&req.password)?;
     let pw_hash = hash_password_argon2(&req.password)?;
     let lang = req.preferred_lang.unwrap_or_else(|| "vi".to_string());
     let email = req.email.trim().to_lowercase();
@@ -548,6 +561,154 @@ pub async fn logout(
 #[derive(Deserialize)]
 pub struct ForgotPasswordRequest {
     pub email: String,
+    pub lang: Option<String>,
+}
+
+async fn issue_email_otp(
+    state: &AppState,
+    user_id: Uuid,
+    email: &str,
+    full_name: &str,
+    lang: &str,
+    template_id: &str,
+) -> AppResult<()> {
+    let cd_secs = state.config.otp_resend_cooldown_secs.max(10) as u64;
+    if !state.check_rate_limit(&format!("otp_cd:{}", email), 1, cd_secs).await {
+        return Err(AppError::forbidden_i18n(
+            format!("Vui lòng chờ {} giây trước khi gửi lại mã OTP.", cd_secs),
+            format!("Please wait {} seconds before requesting another OTP.", cd_secs),
+            format!("OTPを再送信するまで{}秒お待ちください。", cd_secs),
+        ));
+    }
+
+    let code: String = {
+        let mut rng = rand::thread_rng();
+        format!("{:06}", rng.gen_range(100000..=999999))
+    };
+    let expire_min = state.config.otp_expire_minutes.max(1);
+    let expires_at = Utc::now() + Duration::minutes(expire_min);
+
+    sqlx::query(
+        r#"
+        INSERT INTO password_resets (user_id, email, reset_code, expires_at)
+        VALUES ($1, $2, $3, $4)
+        "#,
+    )
+    .bind(user_id)
+    .bind(email)
+    .bind(&code)
+    .bind(expires_at)
+    .execute(&state.db)
+    .await?;
+
+    let db = state.db.clone();
+    let cfg = state.config.clone();
+    let email_clone = email.to_string();
+    let name_clone = full_name.to_string();
+    let code_clone = code.clone();
+    let lang_clone = lang.to_string();
+    let tmpl = template_id.to_string();
+    tokio::spawn(async move {
+        mailer::send_otp_email(
+            Some(&db),
+            &cfg,
+            &tmpl,
+            &email_clone,
+            &name_clone,
+            &code_clone,
+            &lang_clone,
+            expire_min,
+        )
+        .await;
+    });
+    Ok(())
+}
+
+async fn verify_otp_and_update_password(
+    state: &AppState,
+    email: &str,
+    otp_code: &str,
+    new_password: &str,
+    expected_user_id: Option<Uuid>,
+) -> AppResult<Uuid> {
+    validate_password_policy(new_password)?;
+    let trimmed_code = otp_code.trim();
+    if trimmed_code.len() != 6 || !trimmed_code.chars().all(|c| c.is_ascii_digit()) {
+        return Err(AppError::bad_request_i18n(
+            "Mã OTP phải gồm đúng 6 chữ số.",
+            "OTP verification code must be 6 digits.",
+            "OTP認証コードは6桁の数字で入力してください。",
+        ));
+    }
+
+    let otp_fail_key = format!("otp_fail:{}", email);
+    let reset_row: Option<(Uuid, Uuid)> = sqlx::query_as(
+        r#"
+        SELECT id, user_id
+        FROM password_resets
+        WHERE LOWER(email) = $1
+          AND reset_code = $2
+          AND used_at IS NULL
+          AND expires_at > NOW()
+        ORDER BY created_at DESC
+        LIMIT 1
+        "#,
+    )
+    .bind(email)
+    .bind(trimmed_code)
+    .fetch_optional(&state.db)
+    .await?;
+
+    let Some((reset_id, user_id)) = reset_row else {
+        if !state.check_rate_limit(&otp_fail_key, 5, 900).await {
+            let _ = sqlx::query(
+                "UPDATE password_resets SET used_at = NOW() WHERE LOWER(email) = $1 AND used_at IS NULL",
+            )
+            .bind(email)
+            .execute(&state.db)
+            .await;
+            return Err(AppError::forbidden_i18n(
+                "Nhập sai mã OTP quá nhiều lần. Mã khôi phục đã bị vô hiệu hóa, vui lòng yêu cầu mã mới.",
+                "Too many invalid OTP attempts. Reset code invalidated; please request a new one.",
+                "OTPの誤入力が上限に達したためコードは無効化されました。再発行してください。",
+            ));
+        }
+        return Err(AppError::bad_request_i18n(
+            "Mã OTP không đúng hoặc đã hết hiệu lực (5 phút).",
+            "Invalid or expired OTP code (5-minute validity).",
+            "認証コード（OTP）が正しくないか、有効期限（5分）が切れています。",
+        ));
+    };
+
+    if let Some(exp_uid) = expected_user_id {
+        if exp_uid != user_id {
+            return Err(AppError::Forbidden("OTP does not match authenticated user".to_string()));
+        }
+    }
+    state.reset_rate_limit(&otp_fail_key).await;
+
+    let new_hash = hash_password_argon2(new_password)?;
+    let mut tx = state.db.begin().await?;
+    sqlx::query("UPDATE users SET password_hash = $1, force_password_change = FALSE WHERE id = $2")
+        .bind(&new_hash)
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+
+    sqlx::query("UPDATE password_resets SET used_at = NOW() WHERE id = $1")
+        .bind(reset_id)
+        .execute(&mut *tx)
+        .await?;
+
+    sqlx::query(
+        "UPDATE auth_sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL",
+    )
+    .bind(user_id)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(user_id)
 }
 
 pub async fn forgot_password(
@@ -573,46 +734,21 @@ pub async fn forgot_password(
     .fetch_optional(&state.db)
     .await?;
 
-    if let Some((user_id, full_name, lang)) = user_opt {
-        let code: String = {
-            let mut rng = rand::thread_rng();
-            format!("{:06}", rng.gen_range(100000..999999))
-        };
-        let expires_at = Utc::now() + Duration::minutes(15);
-
-        sqlx::query(
-            r#"
-            INSERT INTO password_resets (user_id, email, reset_code, expires_at)
-            VALUES ($1, $2, $3, $4)
-            "#,
-        )
-        .bind(user_id)
-        .bind(&email)
-        .bind(&code)
-        .bind(expires_at)
-        .execute(&state.db)
-        .await?;
-
-        let cfg = state.config.clone();
-        let email_clone = email.clone();
-        let code_clone = code.clone();
-        tokio::spawn(async move {
-            send_password_reset_email(
-                &cfg.smtp_host,
-                cfg.smtp_port,
-                &cfg.smtp_from,
-                &email_clone,
-                &full_name,
-                &code_clone,
-                &lang,
-            )
-            .await;
-        });
+    if let Some((user_id, full_name, pref_lang)) = user_opt {
+        let chosen_lang = req
+            .lang
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(&pref_lang);
+        issue_email_otp(&state, user_id, &email, &full_name, chosen_lang, "EML_AUTH_001").await?;
     }
 
     Ok(Json(json!({
         "success": true,
-        "message": "If the email exists, a verification code has been sent"
+        "expire_minutes": state.config.otp_expire_minutes,
+        "cooldown_seconds": state.config.otp_resend_cooldown_secs,
+        "message": "If the email exists, a 6-digit OTP verification code has been sent (valid 5 min)"
     })))
 }
 
@@ -627,75 +763,84 @@ pub async fn reset_password(
     State(state): State<AppState>,
     Json(req): Json<ResetPasswordRequest>,
 ) -> AppResult<Json<serde_json::Value>> {
-    if req.new_password.len() < 6 {
-        return Err(AppError::BadRequest(
-            "New password must be at least 6 characters".to_string(),
-        ));
-    }
-
     let email = req.email.trim().to_lowercase();
-    let otp_fail_key = format!("otp_fail:{}", email);
-    let reset_row: Option<(Uuid, Uuid)> = sqlx::query_as(
-        r#"
-        SELECT id, user_id
-        FROM password_resets
-        WHERE LOWER(email) = $1
-          AND reset_code = $2
-          AND used_at IS NULL
-          AND expires_at > NOW()
-        ORDER BY created_at DESC
-        LIMIT 1
-        "#,
-    )
-    .bind(&email)
-    .bind(req.reset_code.trim())
-    .fetch_optional(&state.db)
-    .await?;
-
-    let Some((reset_id, user_id)) = reset_row else {
-        if !state.check_rate_limit(&otp_fail_key, 5, 900).await {
-            let _ = sqlx::query(
-                "UPDATE password_resets SET used_at = NOW() WHERE LOWER(email) = $1 AND used_at IS NULL",
-            )
-            .bind(&email)
-            .execute(&state.db)
-            .await;
-            return Err(AppError::forbidden_i18n(
-                "Nhập sai mã OTP quá nhiều lần. Mã khôi phục đã bị vô hiệu hóa, vui lòng yêu cầu mã mới.",
-                "Too many invalid OTP attempts. Reset code invalidated; please request a new one.",
-                "OTPの誤入力が上限に達したためコードは無効化されました。再発行してください。",
-            ));
-        }
-        return Err(AppError::BadRequest("Invalid or expired reset code".to_string()));
-    };
-    state.reset_rate_limit(&otp_fail_key).await;
-
-    let new_hash = hash_password_argon2(&req.new_password)?;
-
-    let mut tx = state.db.begin().await?;
-    sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
-        .bind(&new_hash)
-        .bind(user_id)
-        .execute(&mut *tx)
-        .await?;
-
-    sqlx::query("UPDATE password_resets SET used_at = NOW() WHERE id = $1")
-        .bind(reset_id)
-        .execute(&mut *tx)
-        .await?;
-
-    sqlx::query(
-        "UPDATE auth_sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL",
-    )
-    .bind(user_id)
-    .execute(&mut *tx)
-    .await?;
-
-    tx.commit().await?;
+    verify_otp_and_update_password(&state, &email, &req.reset_code, &req.new_password, None).await?;
 
     Ok(Json(json!({
         "success": true,
         "message": "Password has been reset successfully"
+    })))
+}
+
+#[derive(Deserialize, Default)]
+pub struct SendChangePwOtpRequest {
+    pub lang: Option<String>,
+}
+
+/// Authenticated OTP trigger (EML_AUTH_002) for SCR_WEB_019 / SCR_CUS_010 / SCR_DRV_007.
+pub async fn send_change_password_otp(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    req_opt: Option<Json<SendChangePwOtpRequest>>,
+) -> AppResult<Json<serde_json::Value>> {
+    let user_row: (Uuid, String, String, String) = sqlx::query_as(
+        "SELECT id, LOWER(email), full_name, preferred_lang FROM users WHERE id = $1",
+    )
+    .bind(auth.user_id)
+    .fetch_one(&state.db)
+    .await?;
+
+    if !state.check_rate_limit(&format!("forgot:{}", user_row.1), 6, 600).await {
+        return Err(AppError::forbidden_i18n(
+            "Bạn đã yêu cầu mã OTP quá nhiều lần. Vui lòng thử lại sau 10 phút.",
+            "Too many OTP requests. Please try again in 10 minutes.",
+            "OTP送信回数が上限に達しました。10分後に再試行してください。",
+        ));
+    }
+
+    let lang_override = req_opt
+        .and_then(|j| j.0.lang)
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| user_row.3.clone());
+    issue_email_otp(&state, user_row.0, &user_row.1, &user_row.2, &lang_override, "EML_AUTH_002")
+        .await?;
+
+    Ok(Json(json!({
+        "success": true,
+        "email": user_row.1,
+        "expire_minutes": state.config.otp_expire_minutes,
+        "cooldown_seconds": state.config.otp_resend_cooldown_secs,
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct ChangePasswordOtpRequest {
+    pub otp_code: String,
+    pub new_password: String,
+}
+
+pub async fn change_password_with_otp(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(req): Json<ChangePasswordOtpRequest>,
+) -> AppResult<Json<serde_json::Value>> {
+    let email: String = sqlx::query_scalar("SELECT LOWER(email) FROM users WHERE id = $1")
+        .bind(auth.user_id)
+        .fetch_one(&state.db)
+        .await?;
+
+    verify_otp_and_update_password(
+        &state,
+        &email,
+        &req.otp_code,
+        &req.new_password,
+        Some(auth.user_id),
+    )
+    .await?;
+
+    Ok(Json(json!({
+        "success": true,
+        "message": "Password changed successfully"
     })))
 }
 
@@ -903,6 +1048,7 @@ pub async fn update_preferences(
 }
 
 pub fn hash_password_for_master(raw: &str) -> AppResult<String> {
+    validate_password_policy(raw)?;
     hash_password_argon2(raw)
 }
 

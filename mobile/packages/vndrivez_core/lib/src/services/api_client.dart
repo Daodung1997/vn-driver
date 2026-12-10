@@ -387,8 +387,15 @@ class VnDriveZApiClient {
     }
   }
 
-  Future<void> forgotPassword(String email) async {
-    await dio.post('/auth/forgot-password', data: {'email': email});
+  Future<Map<String, dynamic>> forgotPassword(
+    String email, {
+    String? lang,
+  }) async {
+    final res = await dio.post('/auth/forgot-password', data: {
+      'email': email,
+      if (lang != null && lang.isNotEmpty) 'lang': lang,
+    });
+    return Map<String, dynamic>.from(res.data as Map);
   }
 
   Future<void> resetPassword({
@@ -399,6 +406,23 @@ class VnDriveZApiClient {
     await dio.post('/auth/reset-password', data: {
       'email': email,
       'reset_code': resetCode,
+      'new_password': newPassword,
+    });
+  }
+
+  Future<Map<String, dynamic>> sendChangePasswordOtp({String? lang}) async {
+    final res = await dio.post('/auth/change-password/send-otp', data: {
+      if (lang != null && lang.isNotEmpty) 'lang': lang,
+    });
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<void> changePasswordWithOtp({
+    required String otpCode,
+    required String newPassword,
+  }) async {
+    await dio.post('/auth/change-password', data: {
+      'otp_code': otpCode,
       'new_password': newPassword,
     });
   }

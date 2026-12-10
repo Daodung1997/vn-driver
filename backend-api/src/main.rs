@@ -156,6 +156,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/auth/logout", post(handlers::auth::logout))
         .route("/auth/forgot-password", post(handlers::auth::forgot_password))
         .route("/auth/reset-password", post(handlers::auth::reset_password))
+        .route(
+            "/auth/change-password/send-otp",
+            post(handlers::auth::send_change_password_otp),
+        )
+        .route(
+            "/auth/change-password",
+            post(handlers::auth::change_password_with_otp),
+        )
         .route("/auth/biometric/enroll", post(handlers::auth::biometric_enroll))
         .route("/auth/biometric/login", post(handlers::auth::biometric_login))
         .route("/auth/me", get(handlers::auth::me))
@@ -270,6 +278,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/masters/holidays/:id",
             delete(handlers::masters::delete_holiday),
         )
+        .route(
+            "/masters/branches",
+            get(handlers::masters::list_branches).post(handlers::masters::create_branch),
+        )
+        .route(
+            "/masters/branches/:id",
+            get(handlers::masters::get_branch)
+                .put(handlers::masters::update_branch)
+                .delete(handlers::masters::delete_branch),
+        )
+        .route(
+            "/masters/branches/:id/status",
+            patch(handlers::masters::toggle_branch_status),
+        )
+        .route("/masters/email-logs", get(handlers::masters::list_email_logs))
         // Google-Calendar Dispatch, Recurrence, Backup Swap & Sequential Shared Pool Slots
         .route("/dispatch/calendar", get(handlers::dispatch::get_calendar))
         .route(

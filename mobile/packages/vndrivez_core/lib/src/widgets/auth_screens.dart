@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../config/app_api_config.dart';
 import '../i18n/app_i18n.dart';
@@ -685,6 +686,8 @@ class _ForgotAndResetSheetState extends State<_ForgotAndResetSheet> {
   final _newPwCtrl = TextEditingController();
   bool _otpSent = false;
   bool _submitting = false;
+  int _cooldownSecs = 0;
+  Timer? _cooldownTimer;
   String? _status;
   String? _err;
 
@@ -698,13 +701,46 @@ class _ForgotAndResetSheetState extends State<_ForgotAndResetSheet> {
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
     _emailCtrl.dispose();
     _otpCtrl.dispose();
     _newPwCtrl.dispose();
     super.dispose();
   }
 
+  void _startCooldown([int secs = 60]) {
+    _cooldownTimer?.cancel();
+    setState(() => _cooldownSecs = secs);
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || _cooldownSecs <= 1) {
+        t.cancel();
+        if (mounted) setState(() => _cooldownSecs = 0);
+      } else {
+        setState(() => _cooldownSecs -= 1);
+      }
+    });
+  }
+
+  String? _validatePasswordPolicy(String raw) {
+    final hasSpace = RegExp(r'\s').hasMatch(raw);
+    final hasLetter = RegExp(r'[A-Za-zÀ-ỹ]').hasMatch(raw);
+    final hasDigit = RegExp(r'\d').hasMatch(raw);
+    if (raw.length < 8 ||
+        raw.length > 64 ||
+        hasSpace ||
+        !hasLetter ||
+        !hasDigit) {
+      return widget.i18n.tr(
+        'Mật khẩu phải dài 8–64 ký tự (gồm chữ + số, không khoảng trắng).',
+        'Password must be 8–64 chars (letters + numbers, no spaces).',
+        'パスワードは空白なし・英数字8〜64文字で入力してください。',
+      );
+    }
+    return null;
+  }
+
   Future<void> _sendOtp() async {
+    if (_cooldownSecs > 0 || _submitting) return;
     if (_emailCtrl.text.trim().isEmpty) {
       setState(() {
         _err = widget.i18n.tr(
@@ -720,27 +756,48 @@ class _ForgotAndResetSheetState extends State<_ForgotAndResetSheet> {
       _err = null;
     });
     try {
-      await widget.api.forgotPassword(_emailCtrl.text.trim());
+      final res = await widget.api.forgotPassword(
+        _emailCtrl.text.trim(),
+        lang: widget.i18n.lang,
+      );
       if (!mounted) return;
+      final cd = (res['cooldown_seconds'] as num?)?.toInt() ?? 60;
+      _startCooldown(cd);
       setState(() {
         _otpSent = true;
         _submitting = false;
         _status = widget.i18n.tr(
-          'Đã gửi mã OTP 6 số tới email của bạn!',
-          '6-digit OTP sent to your email!',
-          '6桁の認証コード (OTP) を送信しました！',
+          'Đã gửi mã OTP 6 số tới email (hiệu lực 5 phút)!',
+          '6-digit OTP sent to your email (valid for 5 minutes)!',
+          '6桁の認証コード (OTP) を送信しました（有効期限5分）！',
         );
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _err = e.toString();
+        _err = e.toString().replaceFirst('Exception: ', '');
       });
     }
   }
 
   Future<void> _resetPw() async {
+    final otp = _otpCtrl.text.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(otp)) {
+      setState(() {
+        _err = widget.i18n.tr(
+          'Mã OTP phải gồm đúng 6 chữ số.',
+          'OTP code must be exactly 6 digits.',
+          'OTP認証コードは6桁の数字で入力してください。',
+        );
+      });
+      return;
+    }
+    final pwErr = _validatePasswordPolicy(_newPwCtrl.text);
+    if (pwErr != null) {
+      setState(() => _err = pwErr);
+      return;
+    }
     setState(() {
       _submitting = true;
       _err = null;
@@ -748,15 +805,29 @@ class _ForgotAndResetSheetState extends State<_ForgotAndResetSheet> {
     try {
       await widget.api.resetPassword(
         email: _emailCtrl.text.trim(),
-        resetCode: _otpCtrl.text.trim(),
+        resetCode: otp,
         newPassword: _newPwCtrl.text,
       );
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              widget.i18n.tr(
+                '✓ Cập nhật mật khẩu thành công!',
+                '✓ Password updated successfully!',
+                '✓ パスワードを更新しました！',
+              ),
+            ),
+          ),
+        );
+        Navigator.of(context).pop();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _err = e.toString();
+        _err = e.toString().replaceFirst('Exception: ', '');
       });
     }
   }
@@ -845,11 +916,14 @@ class _ForgotAndResetSheetState extends State<_ForgotAndResetSheet> {
           else ...[
             TextField(
               controller: _otpCtrl,
+              maxLength: 6,
+              keyboardType: TextInputType.number,
               decoration: InputDecoration(
+                counterText: '',
                 labelText: widget.i18n.tr(
-                  'Mã OTP (6 chữ số)',
-                  '6-Digit OTP Code',
-                  '6桁の認証コード (OTP)',
+                  'Mã OTP (6 chữ số • hiệu lực 5 phút)',
+                  '6-Digit OTP Code (valid 5 min)',
+                  '6桁の認証コード (有効5分)',
                 ),
               ),
             ),
@@ -857,18 +931,35 @@ class _ForgotAndResetSheetState extends State<_ForgotAndResetSheet> {
             TextField(
               controller: _newPwCtrl,
               obscureText: true,
+              maxLength: 64,
               decoration: InputDecoration(
+                counterText: '',
                 labelText: widget.i18n.tr(
-                  'Mật khẩu mới',
-                  'New Password',
-                  '新しいパスワード',
+                  'Mật khẩu mới (8–64 ký tự chữ + số)',
+                  'New Password (8–64 letters + numbers)',
+                  '新しいパスワード (英数字8〜64文字)',
                 ),
               ),
             ),
             const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: _submitting ? null : _resetPw,
-              child: Text(_submitting ? '...' : widget.i18n.t('resetPassword')),
+            Row(
+              children: [
+                TextButton(
+                  onPressed: (_submitting || _cooldownSecs > 0) ? null : _sendOtp,
+                  child: Text(
+                    _cooldownSecs > 0
+                        ? '${widget.i18n.tr("Gửi lại", "Resend", "再送")} (${_cooldownSecs}s)'
+                        : widget.i18n.tr('Gửi lại OTP', 'Resend OTP', 'OTP再送'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _submitting ? null : _resetPw,
+                    child: Text(_submitting ? '...' : widget.i18n.t('resetPassword')),
+                  ),
+                ),
+              ],
             ),
           ],
         ],

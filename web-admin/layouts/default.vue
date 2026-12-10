@@ -486,6 +486,72 @@
           </div>
         </div>
 
+        <!-- SCR_WEB_019: Password Change via 6-Digit Email OTP (60s Cooldown, 8-64 Chars Policy) -->
+        <div class="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 font-bold text-indigo-950">
+              <KeyRound class="w-4 h-4 text-indigo-600" />
+              <span>{{ locale === 'ja' ? 'パスワード変更 (メールOTP認証)' : locale === 'en' ? 'Change Password (Email OTP)' : 'Đổi mật khẩu tài khoản (OTP Email)' }}</span>
+            </div>
+            <button
+              type="button"
+              :disabled="sendingPwOtp || pwOtpCooldown > 0"
+              @click="requestChangePasswordOtp"
+              class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition"
+            >
+              <Loader2 v-if="sendingPwOtp" class="w-3 h-3 animate-spin" />
+              <span>
+                {{
+                  pwOtpCooldown > 0
+                    ? `${locale === 'ja' ? '再送信まで' : locale === 'en' ? 'Resend in' : 'Gửi lại sau'} ${pwOtpCooldown}s`
+                    : (locale === 'ja' ? '認証コード送信 (5分有効)' : locale === 'en' ? 'Send 6-Digit OTP' : 'Gửi mã OTP 6 số')
+                }}
+              </span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                {{ locale === 'ja' ? 'メールOTP (6桁)' : locale === 'en' ? 'Email OTP (6 digits)' : 'Mã OTP (6 chữ số)' }}
+              </label>
+              <input
+                v-model="pwForm.otp_code"
+                maxlength="6"
+                placeholder="123456"
+                class="ui-input font-mono tracking-widest bg-white"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                {{ locale === 'ja' ? '新しいパスワード (英数字8〜64文字)' : locale === 'en' ? 'New Password (8–64 letters+digits)' : 'Mật khẩu mới (8–64 chữ + số)' }}
+              </label>
+              <input
+                v-model="pwForm.new_password"
+                type="password"
+                maxlength="64"
+                placeholder="Min 8 chars, no spaces"
+                class="ui-input bg-white"
+              />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-[10.5px] text-slate-500">
+              {{ locale === 'ja' ? '空白なし・英字+数字を含む8〜64文字。' : locale === 'en' ? '8–64 chars, letters + numbers, no spaces.' : 'Chuẩn: 8–64 ký tự gồm chữ & số, không khoảng trắng.' }}
+            </span>
+            <button
+              type="button"
+              :disabled="changingPw || !pwForm.otp_code.trim() || !pwForm.new_password"
+              @click="submitChangePasswordOtp"
+              class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition"
+            >
+              <Loader2 v-if="changingPw" class="w-3 h-3 animate-spin" />
+              <span>{{ locale === 'ja' ? 'パスワード更新' : locale === 'en' ? 'Update Password' : 'Xác nhận đổi MK' }}</span>
+            </button>
+          </div>
+        </div>
+
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" :disabled="savingProfile || uploadingAvatar" @click="showProfileModal = false" class="ui-btn-secondary">
             <X class="w-3.5 h-3.5" />
@@ -518,7 +584,8 @@ import {
   Save,
   X,
   Loader2,
-  Menu
+  Menu,
+  KeyRound
 } from 'lucide-vue-next'
 import type { LocaleCode } from '~/utils/i18n'
 
@@ -635,6 +702,77 @@ const onClickNotificationItem = async (n: any) => {
 }
 const uploadingAvatar = ref(false)
 const savingProfile = ref(false)
+const sendingPwOtp = ref(false)
+const changingPw = ref(false)
+const pwOtpCooldown = ref(0)
+let pwOtpTimer: ReturnType<typeof setInterval> | null = null
+const pwForm = reactive({ otp_code: '', new_password: '' })
+const { otp6Rule, passwordPolicyRule } = useFieldValidators()
+
+const startPwCooldown = (secs = 60) => {
+  pwOtpCooldown.value = secs
+  if (pwOtpTimer) clearInterval(pwOtpTimer)
+  pwOtpTimer = setInterval(() => {
+    if (pwOtpCooldown.value <= 1) {
+      pwOtpCooldown.value = 0
+      if (pwOtpTimer) {
+        clearInterval(pwOtpTimer)
+        pwOtpTimer = null
+      }
+    } else {
+      pwOtpCooldown.value -= 1
+    }
+  }, 1000)
+}
+
+const requestChangePasswordOtp = async () => {
+  if (sendingPwOtp.value || pwOtpCooldown.value > 0) return
+  sendingPwOtp.value = true
+  try {
+    const res = await apiFetch<any>('/auth/change-password/send-otp', {
+      method: 'POST',
+      body: JSON.stringify({ lang: locale.value })
+    })
+    startPwCooldown(Number(res?.cooldown_seconds || 60))
+    toast.success(t('otpSentSuccess'))
+  } catch (e: any) {
+    toast.error(t('toastErrorTitle'), e.message)
+  } finally {
+    sendingPwOtp.value = false
+  }
+}
+
+const submitChangePasswordOtp = async () => {
+  if (changingPw.value) return
+  const otpErr = otp6Rule(pwForm.otp_code, 'OTP')
+  if (otpErr) {
+    toast.error(t('toastErrorTitle'), otpErr)
+    return
+  }
+  const pwErr = passwordPolicyRule(pwForm.new_password, t('newPasswordLabel'), true)
+  if (pwErr) {
+    toast.error(t('toastErrorTitle'), pwErr)
+    return
+  }
+  changingPw.value = true
+  try {
+    await apiFetch('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        otp_code: pwForm.otp_code.trim(),
+        new_password: pwForm.new_password
+      })
+    })
+    pwForm.otp_code = ''
+    pwForm.new_password = ''
+    toast.success(t('toastSavedSuccess'))
+  } catch (e: any) {
+    toast.error(t('toastErrorTitle'), e.message)
+  } finally {
+    changingPw.value = false
+  }
+}
+
 const profileOriginalPhone = ref('')
 const profileForm = reactive({
   full_name: '',
@@ -769,5 +907,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
+  if (pwOtpTimer) clearInterval(pwOtpTimer)
 })
 </script>
