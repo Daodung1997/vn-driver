@@ -13,7 +13,7 @@
         invalid
           ? 'border-rose-500 ring-4 ring-rose-500/12'
           : isOpen
-          ? 'border-blue-600 ring-4 ring-blue-500/12 shadow-xs cursor-text'
+          ? 'border-blue-800 ring-4 ring-blue-500/12 shadow-xs cursor-text'
           : compact && modelValue
           ? 'border-blue-400 bg-blue-50/25 hover:border-blue-500 shadow-2xs cursor-pointer select-none'
           : 'border-slate-200/95 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 shadow-2xs cursor-pointer select-none'
@@ -21,7 +21,7 @@
     >
       <!-- OPEN STATE: Direct Inline Search Input (0ms focus, zero lost keystrokes!) -->
       <div v-if="isOpen" class="flex items-center gap-2 min-w-0 flex-1">
-        <Search class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+        <Search class="w-3.5 h-3.5 text-blue-800 shrink-0" />
         <input
           ref="searchInputRef"
           v-model="searchQuery"
@@ -62,7 +62,7 @@
 
       <!-- Right Action Icons -->
       <div class="flex items-center gap-1 shrink-0">
-        <Loader2 v-if="loading && isOpen" class="w-3.5 h-3.5 text-blue-600 animate-spin" />
+        <Loader2 v-if="loading && isOpen" class="w-3.5 h-3.5 text-blue-800 animate-spin" />
         <button
           v-else-if="isOpen && searchQuery"
           type="button"
@@ -86,7 +86,7 @@
           @mousedown.prevent.stop="toggleDropdownButton"
           class="p-0.5 rounded-md text-slate-400 hover:text-slate-700 transition"
         >
-          <ChevronDown :class="['w-3.5 h-3.5 transition-transform duration-150', isOpen ? 'rotate-180 text-blue-600' : '']" />
+          <ChevronDown :class="['w-3.5 h-3.5 transition-transform duration-150', isOpen ? 'rotate-180 text-blue-800' : '']" />
         </button>
       </div>
     </div>
@@ -117,7 +117,7 @@
             ]"
           >
             <span class="truncate">{{ emptyOptionLabel }}</span>
-            <Check v-if="!modelValue" class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+            <Check v-if="!modelValue" class="w-3.5 h-3.5 text-blue-800 shrink-0" />
           </button>
 
           <!-- Scrollable Results List (Loads 30 items per batch on scroll bottom!) -->
@@ -185,11 +185,11 @@
                   {{ entry.opt.sub }}
                 </div>
               </div>
-              <Check v-if="entry.id === modelValue" class="w-4 h-4 text-blue-600 shrink-0" />
+              <Check v-if="entry.id === modelValue" class="w-4 h-4 text-blue-800 shrink-0" />
             </button>
 
             <!-- Infinite Scroll Loader Row (Next 30 records) -->
-            <div v-if="loadingMore" class="py-2 px-3 flex items-center justify-center gap-2 text-[11px] text-blue-600 font-semibold bg-blue-50/40">
+            <div v-if="loadingMore" class="py-2 px-3 flex items-center justify-center gap-2 text-[11px] text-blue-800 font-semibold bg-blue-50/40">
               <Loader2 class="w-3.5 h-3.5 animate-spin" />
               <span>{{ t('loadingMoreBatch', { limit }) }}</span>
             </div>
@@ -198,7 +198,7 @@
           <!-- Compact Pagination Status Footer -->
           <div class="px-3 py-1.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500 shrink-0">
             <span>{{ t('showingRecords', { shown: visibleEntries.length, total: Math.max(total, visibleEntries.length) }) }}</span>
-            <span v-if="hasMore" class="text-blue-600 font-semibold">{{ t('scrollToLoadMore', { limit }) }}</span>
+            <span v-if="hasMore" class="text-blue-800 font-semibold">{{ t('scrollToLoadMore', { limit }) }}</span>
             <span v-else-if="visibleEntries.length > 0" class="text-emerald-600 font-semibold">{{ t('allLoaded') }}</span>
           </div>
         </div>

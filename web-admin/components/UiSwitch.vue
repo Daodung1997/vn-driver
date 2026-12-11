@@ -20,7 +20,7 @@
     <span
       :class="[
         'relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors duration-200 ease-in-out',
-        modelValue ? 'bg-blue-600' : 'bg-slate-300'
+        modelValue ? 'bg-blue-800' : 'bg-slate-300'
       ]"
     >
       <span

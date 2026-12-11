@@ -11,7 +11,7 @@
           resolvedWidthClass
         ]"
       >
-        <div class="px-4 py-3 sm:px-6 sm:py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-center justify-between gap-3">
+        <div class="px-4 py-3 sm:px-6 sm:py-4 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-950 text-white flex items-center justify-between gap-3">
           <div class="min-w-0">
             <h3 class="text-sm sm:text-base font-extrabold text-white">{{ title }}</h3>
             <p v-if="subtitle" class="text-[11.5px] text-blue-100 mt-0.5 truncate">{{ subtitle }}</p>

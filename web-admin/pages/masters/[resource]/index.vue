@@ -99,7 +99,7 @@
             <span class="text-xs font-extrabold text-slate-800">{{ FL.panelTitle }}</span>
             <span
               v-if="activeFilterCount > 0"
-              class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-extrabold"
+              class="px-2 py-0.5 rounded-full bg-blue-800 text-white text-[10px] font-extrabold"
             >
               {{ FL.activeBadge(activeFilterCount) }}
             </span>
@@ -120,7 +120,7 @@
           <!-- Keyword Search Input (2 cols on 4-select tabs, 3 cols on 3-select/2-select tabs) -->
           <div :class="resource === 'drivers' ? 'lg:col-span-1' : ['accounts', 'vehicles'].includes(resource) ? 'lg:col-span-2' : 'lg:col-span-3'">
             <label class="ui-filter-label">
-              <Search class="w-3 h-3 text-blue-600" />
+              <Search class="w-3 h-3 text-blue-800" />
               <span>{{ FL.searchLabel }}</span>
             </label>
             <div class="relative">
@@ -404,7 +404,7 @@
               </td>
               <td class="p-3.5">
                 <div class="font-medium text-slate-800">{{ v.brand }} {{ v.model }} ({{ v.seat_capacity }} {{ t('seatsUnit') }} • {{ v.manufacture_year }})</div>
-                <div v-if="(v.equipments || []).length" class="text-[11px] text-blue-600 font-medium mt-0.5">✨ {{ v.equipments.join(', ') }}</div>
+                <div v-if="(v.equipments || []).length" class="text-[11px] text-blue-800 font-medium mt-0.5">✨ {{ v.equipments.join(', ') }}</div>
               </td>
               <td class="p-3.5">
                 <span :class="['px-2.5 py-0.5 rounded-md font-bold text-[10px]', v.vehicle_category === 'FIXED' ? 'bg-blue-100 text-blue-800' : v.vehicle_category === 'BACKUP' ? 'bg-amber-100 text-amber-800' : 'bg-violet-100 text-violet-800']">
@@ -756,7 +756,7 @@
           v-if="meta.hasMore"
           @click="loadNextPage"
           :disabled="loadingMore"
-          class="text-blue-600 hover:underline font-semibold flex items-center gap-1.5"
+          class="text-blue-800 hover:underline font-semibold flex items-center gap-1.5"
         >
           <Loader2 v-if="loadingMore" class="w-3.5 h-3.5 animate-spin" />
           <span>{{ t('scrollToLoadMore', { limit: 30 }) }}</span>
@@ -793,7 +793,7 @@
           <button
             type="submit"
             :disabled="addingHoliday"
-            class="inline-flex items-center justify-center gap-1.5 min-w-[120px] h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:pointer-events-none text-white font-bold transition"
+            class="inline-flex items-center justify-center gap-1.5 min-w-[120px] h-9 px-3.5 rounded-xl bg-blue-800 hover:bg-blue-900 disabled:opacity-60 disabled:pointer-events-none text-white font-bold transition"
           >
             <Loader2 v-if="addingHoliday" class="w-3.5 h-3.5 animate-spin" />
             <Plus v-else class="w-3.5 h-3.5" />

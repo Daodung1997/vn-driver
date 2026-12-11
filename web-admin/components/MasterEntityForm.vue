@@ -5,7 +5,7 @@
     <!-- =================================================================== -->
     <div class="ui-card p-5 flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-blue-600">
       <div class="flex items-start gap-3.5">
-        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20 shrink-0">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-800 to-indigo-900 text-white flex items-center justify-center shadow-md shadow-blue-600/20 shrink-0">
           <component :is="moduleIcon" class="w-5 h-5" />
         </div>
         <div>
@@ -46,7 +46,7 @@
         <template v-if="resource === 'accounts'">
           <div class="ui-card overflow-hidden">
             <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center gap-3">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
                 <User class="w-4 h-4" />
               </div>
               <div class="font-bold text-slate-800 text-xs">{{ t('secBasicInfo') }}</div>
@@ -179,7 +179,7 @@
         <template v-else-if="resource === 'vehicles'">
           <div class="ui-card overflow-hidden">
             <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center gap-3">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
                 <Car class="w-4 h-4" />
               </div>
               <div class="font-bold text-slate-800 text-xs">{{ t('secBasicInfo') }}</div>
@@ -447,7 +447,7 @@
 
           <div class="ui-card overflow-hidden">
             <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center gap-3">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
                 <Award class="w-4 h-4" />
               </div>
               <div class="font-bold text-slate-800 text-xs">{{ t('secOperationalSpecs') }}</div>
@@ -679,7 +679,7 @@
 
           <div class="ui-card overflow-hidden">
             <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center gap-3">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
                 <Settings2 class="w-4 h-4" />
               </div>
               <div class="font-bold text-slate-800 text-xs">{{ t('secOperationalSpecs') }}</div>
@@ -812,7 +812,7 @@
         <template v-else-if="resource === 'companies'">
           <div class="ui-card overflow-hidden">
             <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center gap-3">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
                 <Building2 class="w-4 h-4" />
               </div>
               <div class="font-bold text-slate-800 text-xs">{{ t('secBasicInfo') }}</div>
@@ -944,7 +944,7 @@
         <template v-else>
           <div class="ui-card overflow-hidden">
             <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center gap-3">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
                 <MapPin class="w-4 h-4" />
               </div>
               <div class="font-bold text-slate-800 text-xs">{{ t('secBasicInfo') }}</div>
@@ -1112,7 +1112,7 @@
       <aside class="lg:sticky lg:top-20 space-y-4">
         <!-- 1. Live Entity Preview Card -->
         <div class="ui-card overflow-hidden">
-          <div class="bg-gradient-to-br from-blue-700 via-indigo-700 to-sky-700 p-4 text-white">
+          <div class="bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-950 p-4 text-white">
             <div class="text-[10px] uppercase tracking-wider text-cyan-200 font-extrabold">{{ t('livePreviewTitle') }}</div>
             <div class="mt-3 flex items-center gap-3">
               <div class="w-11 h-11 rounded-2xl bg-white/20 border border-white/30 overflow-hidden flex items-center justify-center font-extrabold text-sm text-white shrink-0">
@@ -1142,14 +1142,14 @@
         <div class="ui-card p-4 space-y-3">
           <div class="flex items-center justify-between">
             <span class="font-bold text-slate-800">{{ t('reqChecklistTitle') }}</span>
-            <span :class="['font-mono font-bold text-[11px]', allRequiredFilled ? 'text-emerald-600' : 'text-blue-600']">
+            <span :class="['font-mono font-bold text-[11px]', allRequiredFilled ? 'text-emerald-600' : 'text-blue-800']">
               {{ filledRequiredCount }}/{{ requiredChecklist.length }}
             </span>
           </div>
 
           <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
             <div
-              :class="['h-full transition-all duration-300 rounded-full', allRequiredFilled ? 'bg-emerald-500' : 'bg-blue-600']"
+              :class="['h-full transition-all duration-300 rounded-full', allRequiredFilled ? 'bg-emerald-500' : 'bg-blue-800']"
               :style="{ width: `${requiredProgressPct}%` }"
             />
           </div>

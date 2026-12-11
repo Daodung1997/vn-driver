@@ -183,6 +183,77 @@ fn spawn_backup_bu_email(
     });
 }
 
+/// Ensures a trip has a 3-party chat room (Dispatcher • Driver • Customer) and all active members enrolled.
+async fn ensure_trip_chat_room_members(
+    pool: &sqlx::PgPool,
+    company_id: Option<Uuid>,
+    trip_id: Uuid,
+    vehicle_id: Option<Uuid>,
+    driver_id: Option<Uuid>,
+    passenger_id: Option<Uuid>,
+    title: &str,
+    code: &str,
+    actor_id: Uuid,
+) {
+    let existing_id: Option<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM chat_rooms WHERE trip_id = $1 ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(trip_id)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten();
+
+    let room_id = match existing_id {
+        Some(id) => {
+            if vehicle_id.is_some() {
+                let _ = sqlx::query("UPDATE chat_rooms SET vehicle_id = COALESCE($1, vehicle_id) WHERE id = $2")
+                    .bind(vehicle_id)
+                    .bind(id)
+                    .execute(pool)
+                    .await;
+            }
+            Some(id)
+        }
+        None if driver_id.is_some() && passenger_id.is_some() => {
+            let room_name: String = format!("{} ({})", title.trim(), code)
+                .chars()
+                .take(175)
+                .collect();
+            sqlx::query_scalar(
+                r#"
+                INSERT INTO chat_rooms (company_id, trip_id, vehicle_id, room_type, name)
+                VALUES ($1, $2, $3, 'DIRECT_DRIVER_PASSENGER', $4)
+                RETURNING id
+                "#,
+            )
+            .bind(company_id)
+            .bind(trip_id)
+            .bind(vehicle_id)
+            .bind(room_name)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten()
+        }
+        None => None,
+    };
+
+    if let Some(rid) = room_id {
+        for uid_opt in [driver_id, passenger_id, Some(actor_id)] {
+            if let Some(uid) = uid_opt {
+                let _ = sqlx::query(
+                    "INSERT INTO chat_room_members (room_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+                )
+                .bind(rid)
+                .bind(uid)
+                .execute(pool)
+                .await;
+            }
+        }
+    }
+}
+
 #[derive(sqlx::FromRow, Serialize, Clone)]
 pub struct DispatchTripDto {
     pub id: Uuid,
@@ -1364,31 +1435,18 @@ pub async fn create_trip(
         .await?;
 
         if idx == 0 {
-            if let (Some(drv_id), Some(pas_id)) = (resolved_driver_id, passenger_id) {
-                let room_id: Uuid = sqlx::query_scalar(
-                    r#"
-                    INSERT INTO chat_rooms (company_id, trip_id, vehicle_id, room_type, name)
-                    VALUES ($1, $2, $3, 'DIRECT_DRIVER_PASSENGER', $4)
-                    RETURNING id
-                    "#,
-                )
-                .bind(company_id)
-                .bind(trip_id)
-                .bind(resolved_vehicle_id)
-                .bind(format!("{} ({})", req.title.trim(), code))
-                .fetch_one(&state.db)
-                .await?;
-
-                for uid in [drv_id, pas_id, auth.user_id] {
-                    let _ = sqlx::query(
-                        "INSERT INTO chat_room_members (room_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
-                    )
-                    .bind(room_id)
-                    .bind(uid)
-                    .execute(&state.db)
-                    .await;
-                }
-            }
+            ensure_trip_chat_room_members(
+                &state.db,
+                company_id,
+                trip_id,
+                resolved_vehicle_id,
+                resolved_driver_id,
+                passenger_id,
+                &req.title,
+                &code,
+                auth.user_id,
+            )
+            .await;
         }
 
         created_ids.push(trip_id);
@@ -1857,6 +1915,19 @@ pub async fn update_trip(
     .bind(req.guest_lang.as_deref().map(str::trim).filter(|s| !s.is_empty()))
     .execute(&state.db)
     .await?;
+
+    ensure_trip_chat_room_members(
+        &state.db,
+        auth.company_id,
+        id,
+        new_vid,
+        new_did,
+        new_pid,
+        req.title.as_deref().unwrap_or(&current.title),
+        req.booking_code.as_deref().unwrap_or("TRIP"),
+        auth.user_id,
+    )
+    .await;
 
     state.broadcast(RealtimeEvent::DispatchUpdated(json!({
         "action": "UPDATED",
@@ -2427,6 +2498,19 @@ pub async fn swap_backup(
     .bind(next_color_hex)
     .execute(&state.db)
     .await?;
+
+    ensure_trip_chat_room_members(
+        &state.db,
+        trip.2,
+        trip_id,
+        Some(req.backup_vehicle_id),
+        backup_drv,
+        trip.8,
+        &trip.5,
+        "BU",
+        auth.user_id,
+    )
+    .await;
 
     let alert_id: Uuid = sqlx::query_scalar(
         r#"

@@ -12,7 +12,7 @@
         invalid
           ? 'border-rose-500 ring-4 ring-rose-500/12'
           : isOpen
-          ? 'border-blue-600 ring-4 ring-blue-500/12 shadow-xs'
+          ? 'border-blue-800 ring-4 ring-blue-500/12 shadow-xs'
           : compact && modelValue !== '' && modelValue !== null && modelValue !== undefined
           ? 'border-blue-400 bg-blue-50/25 hover:border-blue-500 shadow-2xs cursor-pointer select-none'
           : 'border-slate-200/95 hover:border-blue-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 shadow-2xs cursor-pointer select-none'
@@ -20,7 +20,7 @@
     >
       <!-- Inline quick search when open & searchable -->
       <div v-if="isOpen && isSearchEnabled" class="flex items-center gap-2 min-w-0 flex-1">
-        <Search class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+        <Search class="w-3.5 h-3.5 text-blue-800 shrink-0" />
         <input
           ref="searchInputRef"
           v-model="searchQuery"
@@ -59,7 +59,7 @@
           @mousedown.prevent.stop="toggleOpenBtn"
           class="p-0.5 rounded-md text-slate-400 hover:text-slate-700"
         >
-          <ChevronDown :class="['w-3.5 h-3.5 shrink-0 transition-transform duration-150', isOpen ? 'rotate-180 text-blue-600' : '']" />
+          <ChevronDown :class="['w-3.5 h-3.5 shrink-0 transition-transform duration-150', isOpen ? 'rotate-180 text-blue-800' : '']" />
         </button>
       </div>
     </div>
@@ -108,7 +108,7 @@
                 <div v-if="opt.sub" class="text-[10px] text-slate-400 font-normal truncate">{{ opt.sub }}</div>
               </div>
             </div>
-            <Check v-if="opt.value === modelValue" class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+            <Check v-if="opt.value === modelValue" class="w-3.5 h-3.5 text-blue-800 shrink-0" />
           </button>
         </div>
       </Transition>

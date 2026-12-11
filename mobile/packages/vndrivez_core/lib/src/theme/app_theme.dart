@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class VnDriveZTheme {
-  static const Color primaryBlue = Color(0xFF1D4ED8);
+  static const Color primaryBlue = Color(0xFF1E3A8A);
   static const Color darkSlate = Color(0xFF0F172A);
   static const Color sharedViolet = Color(0xFF7C3AED);
   static const Color activeEmerald = Color(0xFF059669);

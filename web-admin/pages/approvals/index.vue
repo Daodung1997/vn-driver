@@ -39,7 +39,7 @@
               @click="attFilter = f"
               :class="[
                 'flex-1 h-7 px-2.5 rounded-lg font-bold transition',
-                attFilter === f ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                attFilter === f ? 'bg-blue-800 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
               ]"
             >
               {{ f === 'ALL' ? t('allFilter') : f === 'PENDING' ? t('filterPending') : t('filterProcessed') }}
@@ -49,7 +49,7 @@
 
         <div>
           <label class="ui-filter-label">
-            <Search class="w-3 h-3 text-blue-600" />
+            <Search class="w-3 h-3 text-blue-800" />
             <span>{{ locale === 'ja' ? 'ドライバー・車両検索' : locale === 'en' ? 'Search Driver / Vehicle' : 'Tìm kiếm tài xế / biển số' }}</span>
           </label>
           <div class="relative">
@@ -231,7 +231,7 @@
               @click="expFilter = f"
               :class="[
                 'flex-1 h-7 px-2.5 rounded-lg font-bold transition',
-                expFilter === f ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                expFilter === f ? 'bg-blue-800 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
               ]"
             >
               {{ f === 'ALL' ? t('allFilter') : f === 'PENDING' ? t('filterPending') : t('filterProcessed') }}
@@ -241,7 +241,7 @@
 
         <div>
           <label class="ui-filter-label">
-            <Search class="w-3 h-3 text-blue-600" />
+            <Search class="w-3 h-3 text-blue-800" />
             <span>{{ locale === 'ja' ? '経費・車両検索' : locale === 'en' ? 'Search Expense / Plate' : 'Tìm kiếm khoản chi / biển số' }}</span>
           </label>
           <div class="relative">
@@ -322,7 +322,7 @@
               :href="resolveMediaUrl(ex.receipt_url)"
               target="_blank"
               rel="noopener"
-              class="text-[11px] font-bold text-blue-600 hover:underline"
+              class="text-[11px] font-bold text-blue-800 hover:underline"
             >
               ↗ Tab mới
             </a>
@@ -367,7 +367,7 @@
             type="button"
             :disabled="bulkAlertLoading"
             @click="bulkAckAllAlerts"
-            class="min-w-[132px] px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
+            class="min-w-[132px] px-3 py-1.5 rounded-xl bg-blue-800 hover:bg-blue-900 disabled:opacity-60 text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition"
           >
             <Loader2 v-if="bulkAlertLoading" class="w-3.5 h-3.5 animate-spin" />
             <CheckCheck v-else class="w-3.5 h-3.5" />
@@ -400,7 +400,7 @@
               @click="alertFilter = f"
               :class="[
                 'flex-1 h-7 px-2.5 rounded-lg font-bold transition',
-                alertFilter === f ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                alertFilter === f ? 'bg-blue-800 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
               ]"
             >
               {{ f === 'ALL' ? t('allFilter') : f === 'PENDING' ? t('filterPending') : t('filterProcessed') }}
@@ -410,7 +410,7 @@
 
         <div>
           <label class="ui-filter-label">
-            <Search class="w-3 h-3 text-blue-600" />
+            <Search class="w-3 h-3 text-blue-800" />
             <span>{{ locale === 'ja' ? 'アラート・車両検索' : locale === 'en' ? 'Search Alert / Plate' : 'Tìm kiếm cảnh báo / biển số' }}</span>
           </label>
           <div class="relative">
@@ -446,7 +446,7 @@
           ]"
         >
           <div class="flex items-center justify-between gap-2">
-            <span class="font-bold px-2 py-0.5 rounded-md bg-blue-600 text-white text-[10px]">
+            <span class="font-bold px-2 py-0.5 rounded-md bg-blue-800 text-white text-[10px]">
               {{ te(al.alert_type) }} • {{ al.vehicle_plate || te('SYSTEM') }}
             </span>
             <button
@@ -487,7 +487,7 @@
               :href="previewLightboxUrl"
               target="_blank"
               rel="noopener"
-              class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow"
+              class="px-4 py-2 rounded-xl bg-blue-800 hover:bg-blue-500 text-white text-xs font-bold shadow"
             >
               ↗ Mở ảnh gốc
             </a>

@@ -82,7 +82,7 @@
               <span class="text-xs font-extrabold text-blue-950">
                 ⚡ {{ L.iosInstantTitle }}
               </span>
-              <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-extrabold">
+              <span class="px-2 py-0.5 rounded-md bg-blue-800 text-white text-[10px] font-extrabold">
                 {{ L.recommendedBadge }}
               </span>
             </div>
@@ -92,7 +92,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
               <a
                 :href="mobileconfigUrl(focusedVersion)"
-                class="py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs text-center shadow-sm transition flex items-center justify-center gap-2"
+                class="py-3 px-4 rounded-xl bg-blue-800 hover:bg-blue-900 text-white font-extrabold text-xs text-center shadow-sm transition flex items-center justify-center gap-2"
               >
                 <span>📲</span>
                 <span>{{ L.btnInstallProfile }}</span>

@@ -11,7 +11,7 @@
           <button
             type="button"
             @click="showNewRoomModal = true"
-            class="min-w-[104px] h-8 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0 inline-flex items-center justify-center gap-1.5 transition"
+            class="min-w-[104px] h-8 px-3 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-[11px] font-bold shrink-0 inline-flex items-center justify-center gap-1.5 transition"
           >
             <Plus class="w-3.5 h-3.5" />
             <span>{{ t('newChatRoomBtn') }}</span>
@@ -19,7 +19,7 @@
         </div>
         <div class="pt-1">
           <label class="ui-filter-label">
-            <Search class="w-3 h-3 text-blue-600" />
+            <Search class="w-3 h-3 text-blue-800" />
             <span>{{ trChat('Tìm kiếm phòng chat / biển số', 'Search Room / Vehicle Plate', 'ルーム・車両番号検索') }}</span>
           </label>
           <div class="relative">
@@ -48,10 +48,10 @@
           @click="selectRoom(r)"
           :class="[
             'w-full text-left p-3.5 transition flex items-start gap-3',
-            activeRoom?.id === r.id ? 'bg-blue-50/70 border-l-4 border-blue-600' : 'hover:bg-slate-50'
+            activeRoom?.id === r.id ? 'bg-blue-50/70 border-l-4 border-blue-800' : 'hover:bg-slate-50'
           ]"
         >
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-800 to-indigo-900 text-white flex items-center justify-center font-bold text-xs shrink-0">
             {{ (r.vehicle_plate || r.name || 'CH').slice(0, 2).toUpperCase() }}
           </div>
           <div class="min-w-0 flex-1">
@@ -146,7 +146,7 @@
           <div
             :class="[
               'rounded-2xl px-4 py-2.5 shadow-2xs text-xs space-y-2',
-              m.sender_id === user?.id ? 'bg-blue-600 text-white rounded-br-sm' : 'bg-white border border-slate-200 text-slate-900 rounded-bl-sm'
+              m.sender_id === user?.id ? 'bg-blue-800 text-white rounded-br-sm' : 'bg-white border border-slate-200 text-slate-900 rounded-bl-sm'
             ]"
           >
             <!-- S3 Image Attachment -->
@@ -230,7 +230,7 @@
               class="w-9 h-9 rounded-lg object-cover border border-blue-200 bg-white shrink-0"
               alt="Pending"
             />
-            <div v-else class="w-9 h-9 rounded-lg bg-blue-600 text-white font-mono font-bold text-[10px] flex items-center justify-center shrink-0 uppercase">
+            <div v-else class="w-9 h-9 rounded-lg bg-blue-800 text-white font-mono font-bold text-[10px] flex items-center justify-center shrink-0 uppercase">
               {{ pendingAttachment.name.split('.').pop()?.slice(0, 4) || 'FILE' }}
             </div>
             <div class="min-w-0">
@@ -271,12 +271,12 @@
             v-model="draft"
             @paste="onPasteClipboard"
             :placeholder="pendingAttachment ? trChat('Nhập ghi chú kèm theo (hoặc bấm Gửi ngay)...', 'Add optional caption or press Send...', 'コメントを入力（またはそのまま送信）...') : t('chatInputPh')"
-            class="flex-1 min-w-0 px-3 sm:px-4 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/15"
+            class="flex-1 min-w-0 px-3 sm:px-4 py-2.5 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-800 focus:ring-2 focus:ring-blue-500/15"
           />
           <button
             type="submit"
             :disabled="sendingMsg || uploadingFile || (!draft.trim() && !pendingAttachment)"
-            class="min-w-[78px] sm:min-w-[108px] px-3 sm:px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:pointer-events-none text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition shrink-0"
+            class="min-w-[78px] sm:min-w-[108px] px-3 sm:px-4 py-2.5 rounded-xl bg-blue-800 hover:bg-blue-900 disabled:opacity-50 disabled:pointer-events-none text-white text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 transition shrink-0"
           >
             <Loader2 v-if="sendingMsg" class="w-3.5 h-3.5 animate-spin" />
             <Send v-else class="w-3.5 h-3.5" />

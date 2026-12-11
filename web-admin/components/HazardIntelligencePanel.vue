@@ -55,7 +55,7 @@
           type="button"
           :disabled="syncing"
           @click="runLiveSync(false)"
-          class="h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold shadow-2xs transition inline-flex items-center gap-1.5"
+          class="h-9 px-3.5 rounded-xl bg-blue-800 hover:bg-blue-900 disabled:opacity-60 text-white text-xs font-bold shadow-2xs transition inline-flex items-center gap-1.5"
         >
           <RefreshCw :class="['w-3.5 h-3.5', syncing ? 'animate-spin' : '']" />
           <span>{{ syncing ? L.syncingBtn : L.syncNowBtn }}</span>
@@ -295,7 +295,7 @@
               </div>
               <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
                 <div
-                  :class="['h-full rounded-full', src.source_provider === 'DRIVER_REPORT' ? 'bg-slate-400' : 'bg-blue-600']"
+                  :class="['h-full rounded-full', src.source_provider === 'DRIVER_REPORT' ? 'bg-slate-400' : 'bg-blue-800']"
                   :style="{ width: `${Math.max(4, sharePct(src.obs_count))}%` }"
                 ></div>
               </div>
@@ -436,7 +436,7 @@
                 type="button"
                 :disabled="savingProviderCode === p.provider_code"
                 @click="saveProviderKey(p.provider_code)"
-                class="min-w-[132px] px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:pointer-events-none text-white font-bold text-xs shrink-0 inline-flex items-center justify-center gap-1.5 transition"
+                class="min-w-[132px] px-3.5 py-2 rounded-xl bg-blue-800 hover:bg-blue-900 disabled:opacity-60 disabled:pointer-events-none text-white font-bold text-xs shrink-0 inline-flex items-center justify-center gap-1.5 transition"
               >
                 <Loader2 v-if="savingProviderCode === p.provider_code" class="w-3.5 h-3.5 animate-spin" />
                 <span>{{ L.saveAndSyncBtn }}</span>

@@ -81,7 +81,7 @@
         :class="[
           'p-3 rounded-2xl border text-left transition flex flex-col justify-between gap-1',
           filters.category === 'ALL'
-            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+            ? 'bg-blue-800 text-white border-blue-800 shadow-sm'
             : 'bg-white hover:border-blue-300 border-slate-200/90 text-slate-800'
         ]"
       >
@@ -268,7 +268,7 @@
     <!-- Notification History Table -->
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
       <div v-if="loading && items.length === 0" class="py-16 text-center text-slate-500 text-xs flex flex-col items-center gap-2">
-        <Loader2 class="w-6 h-6 animate-spin text-blue-600" />
+        <Loader2 class="w-6 h-6 animate-spin text-blue-800" />
         <span>{{ L('Đang tải lịch sử thông báo...', 'Loading notification history...', '通知履歴を読み込み中...') }}</span>
       </div>
 
@@ -319,7 +319,7 @@
               </td>
               <td class="px-3 py-3 max-w-md align-top">
                 <div class="font-extrabold text-slate-900 leading-snug flex items-center gap-1.5">
-                  <span v-if="!n.is_read" class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
+                  <span v-if="!n.is_read" class="w-2 h-2 rounded-full bg-blue-800 shrink-0"></span>
                   <span>{{ notifTitle(n) }}</span>
                 </div>
                 <p class="text-[11.5px] text-slate-600 mt-0.5 leading-relaxed">{{ notifBody(n) }}</p>

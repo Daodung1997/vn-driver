@@ -1,8 +1,8 @@
 <template>
-  <div class="min-h-screen bg-slate-50 text-slate-900 selection:bg-blue-600 selection:text-white overflow-x-hidden">
+  <div class="min-h-screen bg-slate-50 text-slate-900 selection:bg-blue-800 selection:text-white overflow-x-hidden">
     <!-- Sticky Vibrant Royal-Ocean Blue Header / Navbar -->
     <header
-      class="sticky top-0 z-50 bg-gradient-to-r from-blue-800/95 via-blue-700/95 to-indigo-800/95 backdrop-blur-xl border-b border-blue-500/40 text-white shadow-md shadow-blue-900/10 transition-all"
+      class="sticky top-0 z-50 bg-gradient-to-r from-slate-900/95 via-blue-950/95 to-indigo-950/95 backdrop-blur-xl border-b border-blue-800/40 text-white shadow-md shadow-blue-900/10 transition-all"
     >
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[68px] flex items-center justify-between gap-3">
         <!-- Brand Identity -->
@@ -89,7 +89,7 @@
       <!-- Collapsible Royal-Blue Mobile & Tablet Navigation Drawer -->
       <div
         v-if="mobileMenuOpen"
-        class="xl:hidden bg-blue-800 border-t border-blue-600/60 px-4 pt-3 pb-5 space-y-3 shadow-2xl"
+        class="xl:hidden bg-blue-950 border-t border-blue-900/60 px-4 pt-3 pb-5 space-y-3 shadow-2xl"
       >
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           <a
@@ -129,7 +129,7 @@
     <!-- 1. VIBRANT ROYAL-OCEAN BLUE HERO SECTION (Bright, Colorful, High-Contrast — Zero Black!) -->
     <section
       id="top"
-      class="relative bg-gradient-to-br from-blue-800 via-indigo-700 to-sky-600 text-white pt-10 pb-16 sm:pt-14 sm:pb-20 lg:pt-20 lg:pb-24 overflow-hidden"
+      class="relative bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-950 text-white pt-10 pb-16 sm:pt-14 sm:pb-20 lg:pt-20 lg:pb-24 overflow-hidden"
     >
       <!-- Luminous Cyan & Sky Glows -->
       <div class="pointer-events-none absolute -top-32 -left-24 w-96 h-96 rounded-full bg-cyan-400/25 blur-3xl"></div>
@@ -211,7 +211,7 @@
                   <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                   <span>{{ c.mockLiveTag }}</span>
                 </div>
-                <span class="text-[10px] font-mono font-bold text-blue-600">WS • S3 • GPS</span>
+                <span class="text-[10px] font-mono font-bold text-blue-800">WS • S3 • GPS</span>
               </div>
 
               <!-- Executive Car Live Telemetry Card -->
@@ -232,13 +232,13 @@
                     <span>→ Lotte</span>
                   </div>
                   <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div class="h-full w-2/3 rounded-full bg-gradient-to-r from-blue-600 via-sky-500 to-emerald-500"></div>
+                    <div class="h-full w-2/3 rounded-full bg-gradient-to-r from-blue-800 via-blue-600 to-emerald-500"></div>
                   </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-bold">
-                    <Gauge class="w-3.5 h-3.5 text-blue-600" />
+                    <Gauge class="w-3.5 h-3.5 text-blue-800" />
                     {{ c.mockKmBadge }}
                   </span>
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
@@ -268,7 +268,7 @@
               <!-- Sequential Shared-Pool Time-Slot Strip -->
               <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
                 <div class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                  <CalendarClock class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <CalendarClock class="w-3.5 h-3.5 text-blue-800 shrink-0" />
                   <span class="truncate">{{ c.mockSlotsTitle }}</span>
                 </div>
                 <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold text-center">
@@ -316,7 +316,7 @@
                   :class="[
                     'w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm',
                     idx === 0
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-blue-800 text-white'
                       : idx === 1
                       ? 'bg-indigo-600 text-white'
                       : idx === 2
@@ -340,7 +340,7 @@
               </p>
             </div>
 
-            <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-blue-600">
+            <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-blue-800">
               <span>VnDriveZ Enterprise</span>
               <ArrowUpRight class="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
             </div>
@@ -366,7 +366,7 @@
 
         <!-- Desktop & Tablet Royal-Blue Header Comparison Table -->
         <div class="hidden md:block mt-12 rounded-3xl overflow-hidden border border-slate-200 bg-white shadow-xl shadow-blue-950/8">
-          <div class="grid grid-cols-12 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 text-white text-xs sm:text-sm font-extrabold">
+          <div class="grid grid-cols-12 bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white text-xs sm:text-sm font-extrabold">
             <div class="col-span-3 px-6 py-4 flex items-center text-blue-100">
               {{ c.compColTopic }}
             </div>
@@ -408,7 +408,7 @@
             :key="idx"
             class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden"
           >
-            <div class="px-4 py-3 bg-gradient-to-r from-blue-700 to-indigo-700 text-white font-extrabold text-sm flex items-center justify-between">
+            <div class="px-4 py-3 bg-gradient-to-r from-blue-900 to-indigo-950 text-white font-extrabold text-sm flex items-center justify-between">
               <span>{{ row.topic }}</span>
               <span class="text-[10px] font-mono text-cyan-200">0{{ idx + 1 }}</span>
             </div>
@@ -458,7 +458,7 @@
             :class="[
               'p-3.5 sm:p-4 rounded-2xl border text-left transition-all flex items-center gap-3',
               activeTourIdx === idx
-                ? 'bg-gradient-to-r from-blue-700 to-indigo-700 text-white border-blue-700 shadow-lg shadow-blue-700/20'
+                ? 'bg-gradient-to-r from-blue-900 to-indigo-950 text-white border-blue-700 shadow-lg shadow-blue-700/20'
                 : 'bg-white hover:bg-blue-50 text-slate-700 border-slate-200 shadow-2xs'
             ]"
           >
@@ -482,7 +482,7 @@
         <!-- Active Product Tour Vibrant Sapphire-Blue Split Card -->
         <div
           v-if="activeTour"
-          class="mt-6 rounded-3xl bg-gradient-to-br from-blue-800 via-indigo-700 to-sky-700 text-white p-6 sm:p-8 lg:p-10 border border-blue-500/40 shadow-2xl shadow-blue-950/15"
+          class="mt-6 rounded-3xl bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-950 text-white p-6 sm:p-8 lg:p-10 border border-blue-800/40 shadow-2xl shadow-blue-950/15"
         >
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <!-- Left Feature Details -->
@@ -523,11 +523,11 @@
               <div v-if="activeTour.id === 'dispatch'" class="rounded-2xl bg-white text-slate-900 border border-blue-200/80 shadow-xl p-4 sm:p-5 space-y-3.5">
                 <div class="flex items-center justify-between flex-wrap gap-2">
                   <div class="text-xs font-extrabold text-slate-900 flex items-center gap-2">
-                    <CalendarClock class="w-4 h-4 text-blue-600" />
+                    <CalendarClock class="w-4 h-4 text-blue-800" />
                     <span>Google-Calendar Dispatch Matrix</span>
                   </div>
                   <div class="flex items-center gap-1 text-[10px] font-bold">
-                    <span class="px-2 py-0.5 rounded bg-blue-600 text-white">Day</span>
+                    <span class="px-2 py-0.5 rounded bg-blue-800 text-white">Day</span>
                     <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">Week</span>
                     <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">Timeline</span>
                   </div>
@@ -579,7 +579,7 @@
 
                 <div class="grid grid-cols-4 gap-1.5 text-[10px] font-bold text-center">
                   <div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">✓ Origin A</div>
-                  <div class="p-2 rounded-xl bg-blue-600 text-white shadow-xs">→ Stop 1</div>
+                  <div class="p-2 rounded-xl bg-blue-800 text-white shadow-xs">→ Stop 1</div>
                   <div class="p-2 rounded-xl bg-slate-100 text-slate-600">Stop 2</div>
                   <div class="p-2 rounded-xl bg-slate-100 text-slate-600">Dest B</div>
                 </div>
@@ -607,7 +607,7 @@
               <div v-else-if="activeTour.id === 'attendance'" class="rounded-2xl bg-white text-slate-900 border border-blue-200/80 shadow-xl p-4 sm:p-5 space-y-3.5">
                 <div class="flex items-center justify-between gap-2">
                   <div class="text-xs font-extrabold text-slate-900 flex items-center gap-2">
-                    <Camera class="w-4 h-4 text-blue-600" />
+                    <Camera class="w-4 h-4 text-blue-800" />
                     <span>S3 Selfie Clock-In & Dual Km Reconciliation</span>
                   </div>
                   <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">AWS S3</span>
@@ -639,7 +639,7 @@
               <div v-else class="rounded-2xl bg-white text-slate-900 border border-blue-200/80 shadow-xl p-4 sm:p-5 space-y-3">
                 <div class="flex items-center justify-between gap-2">
                   <div class="text-xs font-extrabold text-slate-900 flex items-center gap-2">
-                    <MessageSquareText class="w-4 h-4 text-blue-600" />
+                    <MessageSquareText class="w-4 h-4 text-blue-800" />
                     <span>Trip #TRP-2089 • VI ⇄ EN ⇄ JA Chat</span>
                   </div>
                   <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">&lt;50ms WS</span>
@@ -671,7 +671,7 @@
     <!-- 5. 3-APP SEPARATED ECOSYSTEM SHOWCASE (#ecosystem — Rich Ocean-Indigo Gradient + Crisp White Cards) -->
     <section
       id="ecosystem"
-      class="py-16 sm:py-20 lg:py-24 bg-gradient-to-br from-blue-800 via-indigo-700 to-sky-700 text-white"
+      class="py-16 sm:py-20 lg:py-24 bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-950 text-white"
     >
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="max-w-3xl mx-auto text-center space-y-3">
@@ -703,7 +703,7 @@
                         ? 'text-indigo-600'
                         : app.variant === 'driver'
                         ? 'text-emerald-600'
-                        : 'text-blue-600'
+                        : 'text-blue-800'
                     ]"
                   >
                     {{ app.roleTag }}
@@ -753,7 +753,7 @@
                 :href="customerWebUrl"
                 target="_blank"
                 rel="noopener"
-                class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-blue-600/20 transition"
+                class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-blue-800 hover:bg-blue-500 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-blue-600/20 transition"
               >
                 <span>{{ app.ctaPrimary }}</span>
                 <ArrowUpRight class="w-4 h-4" />
@@ -787,7 +787,7 @@
               class="rounded-3xl bg-slate-50 border border-slate-200/90 p-5 sm:p-6 space-y-3 hover:border-blue-400 hover:bg-white hover:shadow-lg transition"
             >
               <div class="flex items-center justify-between">
-                <span class="text-2xl font-black bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                <span class="text-2xl font-black bg-gradient-to-r from-blue-800 to-indigo-900 bg-clip-text text-transparent">
                   {{ item.num }}
                 </span>
                 <ShieldCheck class="w-5 h-5 text-emerald-600" />
@@ -803,7 +803,7 @@
         </div>
 
         <!-- 4-Step Fast Onboarding Banner (Vibrant Royal/Sky Blue Gradient) -->
-        <div class="rounded-3xl bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-600 text-white p-6 sm:p-8 lg:p-10 shadow-xl shadow-blue-700/15">
+        <div class="rounded-3xl bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-950 text-white p-6 sm:p-8 lg:p-10 shadow-xl shadow-blue-700/15">
           <div class="text-center max-w-2xl mx-auto mb-8">
             <h3 class="text-xl sm:text-2xl font-black tracking-tight">{{ c.onboardTitle }}</h3>
           </div>
@@ -852,7 +852,7 @@
               <ChevronDown
                 :class="[
                   'w-5 h-5 text-slate-500 shrink-0 transition-transform duration-200',
-                  openFaqIdx === idx ? 'rotate-180 text-blue-600' : ''
+                  openFaqIdx === idx ? 'rotate-180 text-blue-800' : ''
                 ]"
               />
             </button>
@@ -886,7 +886,7 @@
             <!-- Service Coverage Hubs -->
             <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
               <div class="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                <MapPin class="w-4 h-4 text-blue-600" />
+                <MapPin class="w-4 h-4 text-blue-800" />
                 <span>{{ locale === 'ja' ? '主要対応エリア' : locale === 'en' ? 'Active Service Hubs' : 'Khu vực vận hành trọng điểm' }}</span>
               </div>
               <div class="flex flex-wrap gap-2 text-xs font-bold text-slate-700">
@@ -901,7 +901,7 @@
             </div>
 
             <!-- Direct Portal Shortcuts (Royal Blue Card) -->
-            <div class="p-5 rounded-2xl bg-gradient-to-r from-blue-700 to-indigo-700 text-white space-y-3 shadow-md">
+            <div class="p-5 rounded-2xl bg-gradient-to-r from-blue-900 to-indigo-950 text-white space-y-3 shadow-md">
               <div class="text-xs font-extrabold text-cyan-200 uppercase tracking-wider">
                 {{ locale === 'ja' ? '今すぐデモ画面にアクセス' : locale === 'en' ? 'Instant Live Demo Access' : 'Truy cập nhanh hệ thống Live Demo' }}
               </div>
@@ -945,7 +945,7 @@
                   <button
                     type="button"
                     @click="resetLeadForm"
-                    class="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold transition"
+                    class="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition"
                   >
                     {{ locale === 'ja' ? '新しいお問い合わせを送る' : locale === 'en' ? 'Submit Another Inquiry' : 'Gửi yêu cầu tư vấn khác' }}
                   </button>
@@ -1020,7 +1020,7 @@
                 <button
                   type="submit"
                   :disabled="leadSubmitting"
-                  class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 disabled:opacity-60 disabled:pointer-events-none text-white font-extrabold text-sm shadow-lg shadow-blue-700/20 flex items-center justify-center gap-2 transition"
+                  class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-900 to-indigo-950 hover:from-blue-600 hover:to-indigo-600 disabled:opacity-60 disabled:pointer-events-none text-white font-extrabold text-sm shadow-lg shadow-blue-700/20 flex items-center justify-center gap-2 transition"
                 >
                   <Loader2 v-if="leadSubmitting" class="w-4 h-4 animate-spin" />
                   <Send v-else class="w-4 h-4" />

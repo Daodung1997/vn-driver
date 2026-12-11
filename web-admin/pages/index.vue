@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-5">
     <!-- Top Executive Welcome & Quick Actions Banner (Vibrant Royal-Ocean Blue) -->
-    <div class="bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-600 rounded-2xl p-5 text-white shadow-md shadow-blue-900/10 flex flex-wrap items-center justify-between gap-4">
+    <div class="bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-950 rounded-2xl p-5 text-white shadow-md shadow-blue-900/10 flex flex-wrap items-center justify-between gap-4">
       <div>
         <div class="text-[11px] uppercase tracking-wider text-cyan-200 font-extrabold">{{ t('dashHeroBadge') }}</div>
         <h1 class="text-lg font-extrabold text-white mt-0.5">
@@ -40,7 +40,7 @@
       <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs flex flex-col justify-between">
         <div class="flex items-center justify-between">
           <span class="text-xs font-semibold text-slate-500">{{ t('kpiVehicles') }}</span>
-          <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+          <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
             <Car class="w-4 h-4" />
           </div>
         </div>
@@ -59,7 +59,7 @@
             <CalendarClock class="w-4 h-4" />
           </div>
         </div>
-        <div class="text-2xl font-extrabold text-blue-600 mt-2">{{ summary.today_trips ?? 0 }}</div>
+        <div class="text-2xl font-extrabold text-blue-800 mt-2">{{ summary.today_trips ?? 0 }}</div>
         <div class="text-[11px] text-emerald-600 font-semibold mt-2 flex items-center gap-1">
           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
           <span>{{ t('kpiActiveRolling', { count: summary.active_trips ?? 0 }) }}</span>
@@ -87,7 +87,7 @@
           </div>
         </div>
         <div class="text-2xl font-extrabold text-amber-600 mt-2">{{ summary.pending_approvals ?? 0 }}</div>
-        <NuxtLink to="/approvals" class="text-[11px] text-blue-600 font-semibold mt-2 hover:underline">
+        <NuxtLink to="/approvals" class="text-[11px] text-blue-800 font-semibold mt-2 hover:underline">
           {{ t('kpiOneTapLink') }}
         </NuxtLink>
       </div>
@@ -126,7 +126,7 @@
             <h2 class="text-sm font-bold text-slate-900">{{ t('dashTodayScheduleTitle') }}</h2>
             <p class="text-xs text-slate-500">{{ t('dashTodayScheduleSub') }}</p>
           </div>
-          <NuxtLink to="/dispatch" class="w-full sm:w-auto text-center px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shrink-0">
+          <NuxtLink to="/dispatch" class="w-full sm:w-auto text-center px-3.5 py-1.5 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-xs font-semibold transition shrink-0">
             {{ t('dashOpenMatrixBtn') }}
           </NuxtLink>
         </div>
@@ -187,7 +187,7 @@
       <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5">
         <div class="flex items-center justify-between mb-4">
           <h2 class="text-sm font-bold text-slate-900">{{ t('dashRealtimeAlertsTitle') }}</h2>
-          <NuxtLink to="/approvals" class="text-xs font-semibold text-blue-600 hover:underline">{{ t('dashViewAllLink') }}</NuxtLink>
+          <NuxtLink to="/approvals" class="text-xs font-semibold text-blue-800 hover:underline">{{ t('dashViewAllLink') }}</NuxtLink>
         </div>
 
         <div class="space-y-3">
@@ -225,7 +225,7 @@
             <h2 class="text-sm font-bold text-slate-900">{{ t('quotaPanelTitle') }}</h2>
             <p class="text-xs text-slate-500">{{ t('quotaPanelSub') }}</p>
           </div>
-          <NuxtLink to="/approvals" class="text-xs font-semibold text-blue-600 hover:underline shrink-0">
+          <NuxtLink to="/approvals" class="text-xs font-semibold text-blue-800 hover:underline shrink-0">
             {{ t('kpiOneTapLink') }}
           </NuxtLink>
         </div>

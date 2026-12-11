@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-blue-800 via-indigo-700 to-sky-600 flex flex-col justify-between p-5 sm:p-6 relative overflow-hidden">
+  <div class="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-950 flex flex-col justify-between p-5 sm:p-6 relative overflow-hidden">
     <div class="pointer-events-none absolute -top-32 -left-32 w-96 h-96 rounded-full bg-cyan-400/25 blur-3xl"></div>
     <div class="pointer-events-none absolute top-1/3 -right-32 w-96 h-96 rounded-full bg-sky-300/20 blur-3xl"></div>
     <div class="pointer-events-none absolute -bottom-32 left-1/4 w-96 h-96 rounded-full bg-indigo-400/25 blur-3xl"></div>

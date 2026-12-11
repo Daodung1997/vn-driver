@@ -15,7 +15,7 @@
       <!-- EXECUTIVE DOSSIER HERO CARD                                       -->
       <!-- ================================================================= -->
       <div class="ui-card overflow-hidden">
-        <div class="h-20 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-600 relative overflow-hidden">
+        <div class="h-20 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-950 relative overflow-hidden">
           <div class="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-blue-500/15 blur-2xl"></div>
           <div class="absolute left-1/3 -bottom-10 w-44 h-44 rounded-full bg-indigo-400/15 blur-2xl"></div>
         </div>
@@ -24,7 +24,7 @@
           <div class="flex flex-wrap items-end justify-between gap-4 -mt-8 relative z-10">
             <div class="flex items-end gap-4 min-w-0">
               <div
-                class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 ring-4 ring-white shadow-lg overflow-hidden flex items-center justify-center text-white font-extrabold text-lg shrink-0"
+                class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-800 to-indigo-900 ring-4 ring-white shadow-lg overflow-hidden flex items-center justify-center text-white font-extrabold text-lg shrink-0"
                 :class="heroImageUrl ? 'cursor-pointer' : ''"
                 @click="heroImageUrl && (lightboxUrl = heroImageUrl)"
               >
@@ -93,7 +93,7 @@
       <div v-if="resource === 'accounts'" class="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div class="lg:col-span-2 ui-card overflow-hidden">
           <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center gap-3">
-            <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
               <User class="w-4 h-4" />
             </div>
             <h3 class="text-xs font-bold text-slate-800">{{ t('secBasicInfo') }}</h3>
@@ -116,7 +116,7 @@
             <div class="py-3.5 grid grid-cols-3 gap-4">
               <span class="text-slate-500 font-medium">{{ t('colCompany') }}</span>
               <div class="col-span-2">
-                <NuxtLink v-if="record.company_id" :to="`/masters/companies/${record.company_id}`" class="inline-flex items-center gap-1.5 font-bold text-blue-600 hover:underline">
+                <NuxtLink v-if="record.company_id" :to="`/masters/companies/${record.company_id}`" class="inline-flex items-center gap-1.5 font-bold text-blue-800 hover:underline">
                   <Building2 class="w-3.5 h-3.5" />
                   <span>{{ record.company_name }}</span>
                 </NuxtLink>
@@ -174,7 +174,7 @@
       <div v-else-if="resource === 'vehicles'" class="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div class="lg:col-span-2 ui-card overflow-hidden">
           <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center gap-3">
-            <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
               <Car class="w-4 h-4" />
             </div>
             <h3 class="text-xs font-bold text-slate-800">{{ t('secOperationalSpecs') }}</h3>
@@ -206,7 +206,7 @@
           <div class="p-5 space-y-3">
             <div class="p-3.5 rounded-xl border border-slate-200/90 bg-slate-50/50 space-y-1">
               <span class="text-[11px] text-slate-400 font-medium block">{{ t('colFixedDriver') }}</span>
-              <NuxtLink v-if="record.fixed_driver_id" :to="`/masters/drivers/${record.fixed_driver_id}`" class="font-bold text-blue-600 hover:underline flex items-center justify-between">
+              <NuxtLink v-if="record.fixed_driver_id" :to="`/masters/drivers/${record.fixed_driver_id}`" class="font-bold text-blue-800 hover:underline flex items-center justify-between">
                 <span>👨‍✈️ {{ record.fixed_driver_name }}</span>
                 <ArrowUpRight class="w-3.5 h-3.5" />
               </NuxtLink>
@@ -215,7 +215,7 @@
 
             <div class="p-3.5 rounded-xl border border-slate-200/90 bg-slate-50/50 space-y-1">
               <span class="text-[11px] text-slate-400 font-medium block">{{ t('colCompanyTenant') }}</span>
-              <NuxtLink v-if="record.company_id" :to="`/masters/companies/${record.company_id}`" class="font-bold text-blue-600 hover:underline flex items-center justify-between">
+              <NuxtLink v-if="record.company_id" :to="`/masters/companies/${record.company_id}`" class="font-bold text-blue-800 hover:underline flex items-center justify-between">
                 <span>🏢 {{ record.company_name }}</span>
                 <ArrowUpRight class="w-3.5 h-3.5" />
               </NuxtLink>
@@ -230,7 +230,7 @@
       <!-- ================================================================= -->
       <div v-else class="ui-card overflow-hidden">
         <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-100 flex items-center gap-3">
-          <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+          <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center">
             <FileText class="w-4 h-4" />
           </div>
           <h3 class="text-xs font-bold text-slate-800">{{ t('secBasicInfo') }}</h3>
@@ -252,7 +252,7 @@
             <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100"><span class="text-slate-400 block mb-0.5">{{ t('fieldLicenseExp') }}</span><b class="font-mono text-slate-900">{{ record.license_expiry }}</b></div>
             <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
               <span class="text-slate-400 block mb-0.5">{{ t('colAssignedCar') }}</span>
-              <NuxtLink v-if="record.fixed_vehicle_id" :to="`/masters/vehicles/${record.fixed_vehicle_id}`" class="font-bold text-blue-600 hover:underline">
+              <NuxtLink v-if="record.fixed_vehicle_id" :to="`/masters/vehicles/${record.fixed_vehicle_id}`" class="font-bold text-blue-800 hover:underline">
                 🚘 {{ record.fixed_vehicle_plate }} ({{ record.fixed_vehicle_model }})
               </NuxtLink>
               <span v-else class="font-semibold">{{ t('spareDriverLabel') }}</span>
@@ -287,14 +287,14 @@
             </div>
             <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
               <span class="text-slate-400 block mb-0.5">{{ t('colCompany') }}</span>
-              <NuxtLink v-if="record.company_id" :to="`/masters/companies/${record.company_id}`" class="font-bold text-blue-600 hover:underline">
+              <NuxtLink v-if="record.company_id" :to="`/masters/companies/${record.company_id}`" class="font-bold text-blue-800 hover:underline">
                 🏢 {{ record.company_name }}
               </NuxtLink>
               <span v-else>—</span>
             </div>
             <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100">
               <span class="text-slate-400 block mb-0.5">{{ t('colLinkedCar') }}</span>
-              <NuxtLink v-if="record.dedicated_vehicle_id" :to="`/masters/vehicles/${record.dedicated_vehicle_id}`" class="font-bold text-blue-600 hover:underline">
+              <NuxtLink v-if="record.dedicated_vehicle_id" :to="`/masters/vehicles/${record.dedicated_vehicle_id}`" class="font-bold text-blue-800 hover:underline">
                 🚘 {{ record.dedicated_vehicle_plate }}
               </NuxtLink>
               <span v-else>{{ t('perTripLabel') }}</span>
@@ -330,7 +330,7 @@
                 <span class="text-blue-700 font-semibold block mb-0.5">{{ t('geofenceRadiusLabel', { radius: record.geofence_radius_m }) }}</span>
                 <span class="font-mono font-bold text-slate-900">{{ record.lat }}, {{ record.lng }}</span>
               </div>
-              <a :href="`https://maps.google.com/?q=${record.lat},${record.lng}`" target="_blank" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700 transition inline-flex items-center gap-1">
+              <a :href="`https://maps.google.com/?q=${record.lat},${record.lng}`" target="_blank" class="px-3 py-1.5 rounded-xl bg-blue-800 text-white font-bold hover:bg-blue-700 transition inline-flex items-center gap-1">
                 <span>{{ t('openInGoogleMaps') }}</span>
                 <ArrowUpRight class="w-3.5 h-3.5" />
               </a>
@@ -364,7 +364,7 @@
             <div class="space-y-0.5">
               <div class="font-mono font-bold text-slate-900">
                 <span class="text-slate-500">{{ item.old_phone || '—' }}</span>
-                <span class="mx-1.5 text-blue-600">→</span>
+                <span class="mx-1.5 text-blue-800">→</span>
                 <span class="text-emerald-700">{{ item.new_phone || '—' }}</span>
               </div>
               <div v-if="item.note" class="text-[11px] text-slate-600">📝 {{ item.note }}</div>
@@ -437,7 +437,7 @@
               </div>
               <div class="min-w-0 flex-1">
                 <div class="font-bold text-slate-800 truncate">{{ att.name }}</div>
-                <div class="text-[10.5px] text-blue-600 font-semibold mt-0.5">
+                <div class="text-[10.5px] text-blue-800 font-semibold mt-0.5">
                   {{ locale === 'ja' ? 'S3ファイルを開く ↗' : locale === 'en' ? 'Open S3 File ↗' : 'Mở / Tải từ S3 ↗' }}
                 </div>
               </div>
@@ -584,7 +584,7 @@ const kpiTiles = computed(() => {
   const r = record.value || {}
   if (resource.value === 'accounts') {
     return [
-      { label: t('fieldRole'), value: te(r.role) || '-', icon: ShieldCheck, iconBg: 'bg-blue-50 text-blue-600' },
+      { label: t('fieldRole'), value: te(r.role) || '-', icon: ShieldCheck, iconBg: 'bg-blue-50 text-blue-800' },
       { label: t('secActiveSessions'), value: String(activeSessions.value.length), icon: KeyRound, iconBg: 'bg-indigo-50 text-indigo-600' },
       { label: t('bioDevicesBadge', { count: r.biometric_devices_count ?? 0 }), value: String(r.biometric_devices_count ?? 0), icon: Award, iconBg: 'bg-emerald-50 text-emerald-600' },
       { label: t('colLang'), value: String(r.preferred_lang || 'vi').toUpperCase(), icon: Globe, iconBg: 'bg-amber-50 text-amber-600' }
@@ -592,7 +592,7 @@ const kpiTiles = computed(() => {
   }
   if (resource.value === 'vehicles') {
     return [
-      { label: t('fieldOdometerKm'), value: `${Math.round(r.current_odometer_km || 0).toLocaleString()} km`, icon: Gauge, iconBg: 'bg-blue-50 text-blue-600' },
+      { label: t('fieldOdometerKm'), value: `${Math.round(r.current_odometer_km || 0).toLocaleString()} km`, icon: Gauge, iconBg: 'bg-blue-50 text-blue-800' },
       { label: t('fleetTodayGpsKm'), value: `${(r.today_km || 0).toFixed(1)} km`, icon: MapPin, iconBg: 'bg-emerald-50 text-emerald-600' },
       { label: t('detailTotalTrips'), value: String(extraStats.value.total_trips ?? 0), icon: CalendarClock, iconBg: 'bg-indigo-50 text-indigo-600' },
       { label: t('fieldSeats'), value: `${r.seat_capacity || 4} ${t('seatsUnit')}`, icon: Car, iconBg: 'bg-amber-50 text-amber-600' }
@@ -601,14 +601,14 @@ const kpiTiles = computed(() => {
   if (resource.value === 'drivers') {
     return [
       { label: t('fieldSafetyScore'), value: `⭐ ${r.safety_score ?? 95}/100`, icon: Award, iconBg: 'bg-emerald-50 text-emerald-600' },
-      { label: t('fieldLicenseClass'), value: r.license_class || 'B2', icon: ShieldCheck, iconBg: 'bg-blue-50 text-blue-600' },
+      { label: t('fieldLicenseClass'), value: r.license_class || 'B2', icon: ShieldCheck, iconBg: 'bg-blue-50 text-blue-800' },
       { label: t('detailTotalTrips'), value: String(extraStats.value.total_trips ?? 0), icon: CalendarClock, iconBg: 'bg-indigo-50 text-indigo-600' },
       { label: t('colLanguages'), value: (r.spoken_languages || ['vi']).join('/').toUpperCase(), icon: Globe, iconBg: 'bg-amber-50 text-amber-600' }
     ]
   }
   if (resource.value === 'customers') {
     return [
-      { label: t('colUsageTier'), value: te(r.customer_tier), icon: User, iconBg: 'bg-blue-50 text-blue-600' },
+      { label: t('colUsageTier'), value: te(r.customer_tier), icon: User, iconBg: 'bg-blue-50 text-blue-800' },
       { label: t('colLinkedCar'), value: r.dedicated_vehicle_plate || t('perTripLabel'), icon: Car, iconBg: 'bg-indigo-50 text-indigo-600' },
       { label: t('detailTotalTrips'), value: String(extraStats.value.total_trips ?? 0), icon: CalendarClock, iconBg: 'bg-emerald-50 text-emerald-600' },
       { label: t('colLang'), value: String(r.preferred_lang || 'vi').toUpperCase(), icon: Globe, iconBg: 'bg-amber-50 text-amber-600' }
@@ -616,14 +616,14 @@ const kpiTiles = computed(() => {
   }
   if (resource.value === 'companies') {
     return [
-      { label: t('fieldMonthlyQuota'), value: `${r.monthly_km_quota || 0} km`, icon: CreditCard, iconBg: 'bg-blue-50 text-blue-600' },
+      { label: t('fieldMonthlyQuota'), value: `${r.monthly_km_quota || 0} km`, icon: CreditCard, iconBg: 'bg-blue-50 text-blue-800' },
       { label: t('detailTotalVehicles'), value: String(extraStats.value.vehicles_count ?? 0), icon: Car, iconBg: 'bg-emerald-50 text-emerald-600' },
       { label: t('detailTotalUsers'), value: String(extraStats.value.users_count ?? 0), icon: User, iconBg: 'bg-indigo-50 text-indigo-600' },
       { label: t('detailTotalTrips'), value: String(extraStats.value.trips_count ?? 0), icon: CalendarClock, iconBg: 'bg-amber-50 text-amber-600' }
     ]
   }
   return [
-    { label: t('fieldLocType'), value: te(r.location_type || 'OFFICE'), icon: MapPin, iconBg: 'bg-blue-50 text-blue-600' },
+    { label: t('fieldLocType'), value: te(r.location_type || 'OFFICE'), icon: MapPin, iconBg: 'bg-blue-50 text-blue-800' },
     { label: t('fieldGeofenceRadius'), value: `${r.geofence_radius_m || 150}m`, icon: ShieldCheck, iconBg: 'bg-emerald-50 text-emerald-600' },
     { label: t('fieldLatitude'), value: String(r.lat ?? '-'), icon: Globe, iconBg: 'bg-indigo-50 text-indigo-600' },
     { label: t('fieldLongitude'), value: String(r.lng ?? '-'), icon: Globe, iconBg: 'bg-amber-50 text-amber-600' }

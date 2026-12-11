@@ -42,7 +42,7 @@
               <div class="flex flex-wrap items-center gap-2">
                 <label
                   :class="[
-                    'min-w-[132px] px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] cursor-pointer inline-flex items-center justify-center gap-1.5 transition',
+                    'min-w-[132px] px-3 py-1.5 rounded-xl bg-blue-800 hover:bg-blue-900 text-white font-bold text-[11px] cursor-pointer inline-flex items-center justify-center gap-1.5 transition',
                     uploadingPrimary ? 'opacity-60 pointer-events-none' : ''
                   ]"
                 >
@@ -134,7 +134,7 @@
           <label class="font-bold text-slate-700 text-[11.5px]">{{ attachmentsLabel }}</label>
           <label
             :class="[
-              'min-w-[164px] px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] cursor-pointer inline-flex items-center justify-center gap-1.5 transition',
+              'min-w-[164px] px-3.5 py-1.5 rounded-xl bg-blue-800 hover:bg-blue-900 text-white font-bold text-[11px] cursor-pointer inline-flex items-center justify-center gap-1.5 transition',
               uploadingAttachment ? 'opacity-60 pointer-events-none' : ''
             ]"
           >

@@ -13,7 +13,7 @@
           :class="[
             'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5',
             dimension === d.id
-              ? 'bg-blue-600 text-white shadow-xs'
+              ? 'bg-blue-800 text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
@@ -37,7 +37,7 @@
             :class="[
               'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
               period === p.id
-                ? 'bg-blue-600 text-white shadow-xs'
+                ? 'bg-blue-800 text-white shadow-xs'
                 : 'text-blue-800 hover:bg-blue-100/70'
             ]"
           >
@@ -56,7 +56,7 @@
             :class="[
               'px-2.5 py-1 rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1',
               monthLayout === 'MATRIX'
-                ? 'bg-blue-600 text-white shadow-2xs'
+                ? 'bg-blue-800 text-white shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900'
             ]"
           >
@@ -69,7 +69,7 @@
             :class="[
               'px-2.5 py-1 rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1',
               monthLayout === 'GRID'
-                ? 'bg-blue-600 text-white shadow-2xs'
+                ? 'bg-blue-800 text-white shadow-2xs'
                 : 'text-slate-600 hover:text-slate-900'
             ]"
           >
@@ -130,7 +130,7 @@
 
           <div class="flex-1 min-w-[200px] max-w-xs">
             <label class="ui-filter-label">
-              <Search class="w-3 h-3 text-blue-600" />
+              <Search class="w-3 h-3 text-blue-800" />
               <span>{{ locale === 'ja' ? 'キーワード検索' : locale === 'en' ? 'Quick Search' : 'Tìm kiếm nhanh' }}</span>
             </label>
             <div class="relative">
@@ -166,7 +166,7 @@
           <button
             type="button"
             @click="openCreateModal()"
-            class="flex-1 sm:flex-initial justify-center h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm shadow-blue-600/20 transition inline-flex items-center gap-1.5"
+            class="flex-1 sm:flex-initial justify-center h-9 px-4 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold shadow-sm shadow-blue-600/20 transition inline-flex items-center gap-1.5"
           >
             <Plus class="w-3.5 h-3.5" />
             <span>{{ t('dispCreateBtn') }}</span>
@@ -188,7 +188,7 @@
           :class="[
             'px-2 py-0.5 rounded-lg font-semibold transition flex items-center gap-1 border whitespace-nowrap',
             activeColorFilter === chip.id
-              ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+              ? 'bg-blue-800 text-white border-blue-800 shadow-2xs'
               : 'bg-slate-50/80 hover:bg-slate-100 text-slate-700 border-slate-200/80'
           ]"
         >
@@ -304,7 +304,7 @@
                   <button
                     type="button"
                     @click="openEditTripModal(tr)"
-                    class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold transition shadow-2xs inline-flex items-center gap-1.5"
+                    class="px-3 py-1.5 rounded-xl bg-blue-800 hover:bg-blue-900 text-white font-semibold transition shadow-2xs inline-flex items-center gap-1.5"
                   >
                     <Sparkles class="w-3.5 h-3.5" />
                     <span>{{ t('queueQuickAssignBtn') }}</span>
@@ -353,8 +353,8 @@
       <!-- VIEW B: DAY HOURLY TIMELINE (04:00 -> 22:00) + DRAG SELECT & DND      -->
       <!-- ===================================================================== -->
       <div v-else-if="period === 'DAY'" class="min-w-[880px] lg:min-w-0 w-full relative">
-        <div class="grid grid-cols-[164px_1fr] sm:grid-cols-[220px_1fr] lg:grid-cols-[264px_1fr] border-b border-blue-600 bg-blue-800 text-white sticky top-0 z-30">
-          <div class="p-2.5 font-extrabold text-xs border-r border-blue-700 sticky left-0 bg-blue-800 z-30 flex items-center justify-between">
+        <div class="grid grid-cols-[164px_1fr] sm:grid-cols-[220px_1fr] lg:grid-cols-[264px_1fr] border-b border-blue-800 bg-blue-950 text-white sticky top-0 z-30">
+          <div class="p-2.5 font-extrabold text-xs border-r border-blue-700 sticky left-0 bg-blue-950 z-30 flex items-center justify-between">
             <span>{{ dimensionHeaderLabel }}</span>
             <span class="font-mono text-[10px] text-cyan-200">{{ selectedDate }}</span>
           </div>
@@ -415,11 +415,11 @@
             >
               <span
                 v-if="isDragRangeStartCell(row.id, h)"
-                class="px-1.5 py-0.5 rounded bg-blue-600 text-white font-mono text-[10px] font-bold shadow-xs z-20 whitespace-nowrap"
+                class="px-1.5 py-0.5 rounded bg-blue-800 text-white font-mono text-[10px] font-bold shadow-xs z-20 whitespace-nowrap"
               >
                 {{ dragRangeLabel }}
               </span>
-              <span v-else class="opacity-0 group-hover:opacity-100 text-xs font-bold text-blue-600">+</span>
+              <span v-else class="opacity-0 group-hover:opacity-100 text-xs font-bold text-blue-800">+</span>
             </div>
 
             <!-- Resource Blocks -->
@@ -489,8 +489,8 @@
           <col v-for="d in weekDays" :key="'wk-col-' + d.dateStr" />
         </colgroup>
         <thead class="sticky top-0 z-30">
-          <tr class="bg-blue-800 text-white">
-            <th class="px-2.5 py-2 text-left bg-blue-800 border-r border-blue-700 overflow-hidden">
+          <tr class="bg-blue-950 text-white">
+            <th class="px-2.5 py-2 text-left bg-blue-950 border-r border-blue-900 overflow-hidden">
               <div class="truncate font-extrabold">{{ dimensionHeaderLabel }}</div>
               <div class="font-mono text-[10px] text-cyan-200 font-normal truncate">
                 {{ weekDays[0]?.dateStr.slice(5) }} → {{ weekDays[6]?.dateStr.slice(5) }}
@@ -609,8 +609,8 @@
           <col class="w-[42px] lg:w-[48px]" />
         </colgroup>
         <thead class="sticky top-0 z-30">
-          <tr class="bg-blue-800 text-white">
-            <th class="px-2 py-1.5 text-left bg-blue-800 border-r border-blue-700 overflow-hidden">
+          <tr class="bg-blue-950 text-white">
+            <th class="px-2 py-1.5 text-left bg-blue-950 border-r border-blue-900 overflow-hidden">
               <div class="truncate font-extrabold">{{ dimensionHeaderLabel }}</div>
               <div class="font-mono text-[9.5px] text-cyan-200 font-normal">{{ monthLabel }}</div>
             </th>
@@ -627,7 +627,7 @@
               <div class="font-mono font-extrabold text-[10.5px] leading-none">{{ day.dayNum }}</div>
               <div class="text-[8.5px] text-blue-100 leading-none mt-0.5 truncate">{{ day.wdShort }}</div>
             </th>
-            <th class="px-1 py-1.5 text-center bg-blue-800 border-l border-blue-700 text-[10px] font-bold overflow-hidden">
+            <th class="px-1 py-1.5 text-center bg-blue-950 border-l border-blue-900 text-[10px] font-bold overflow-hidden">
               {{ t('colMonthSum') }}
             </th>
           </tr>
@@ -713,7 +713,7 @@
       <!-- VIEW D2: MONTH 7-COLUMN CALENDAR GRID (MON -> SUN, ZERO H-SCROLL!)    -->
       <!-- ===================================================================== -->
       <div v-else class="w-full min-w-[660px] lg:min-w-0">
-        <div class="grid grid-cols-7 bg-blue-800 text-white sticky top-0 z-30 border-b border-blue-700">
+        <div class="grid grid-cols-7 bg-blue-950 text-white sticky top-0 z-30 border-b border-blue-700">
           <div
             v-for="(wdName, wIdx) in weekHeaderLabels"
             :key="wIdx"
@@ -749,7 +749,7 @@
                 :class="[
                   'px-1.5 py-0.5 rounded-lg font-mono text-[11px] font-extrabold transition',
                   cell.isToday
-                    ? 'bg-blue-600 text-white shadow-2xs'
+                    ? 'bg-blue-800 text-white shadow-2xs'
                     : 'text-slate-700 hover:bg-slate-200/80'
                 ]"
               >
@@ -763,7 +763,7 @@
                 >
                   {{ getMonthGridTrips(cell.dateStr).length }}
                 </span>
-                <span class="opacity-0 group-hover:opacity-100 text-blue-600 font-extrabold text-xs px-1">+</span>
+                <span class="opacity-0 group-hover:opacity-100 text-blue-800 font-extrabold text-xs px-1">+</span>
               </div>
             </div>
 
@@ -843,7 +843,7 @@
           novalidate
           class="w-full max-w-[660px] h-[100dvh] bg-slate-100/85 border-l border-slate-200 shadow-2xl flex flex-col text-xs animate-slide-in-right"
         >
-          <div class="px-4 py-3 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-center justify-between shrink-0">
+          <div class="px-4 py-3 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-950 text-white flex items-center justify-between shrink-0">
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="px-2 py-0.5 rounded-md bg-white/15 border border-white/20 text-[10px] uppercase tracking-wider text-cyan-100 font-extrabold shrink-0">
                 {{ t('drawerDispatchBadge') }}
@@ -964,7 +964,7 @@
             >
               <template #conflict-banner>
                 <div v-if="recLoading" class="text-[11px] text-slate-500 flex items-center gap-1.5 pt-0.5">
-                  <Loader2 class="w-3.5 h-3.5 animate-spin text-blue-600" />
+                  <Loader2 class="w-3.5 h-3.5 animate-spin text-blue-800" />
                   <span>{{ t('smartSlotCheckLoading') }}</span>
                 </div>
                 <div
@@ -1000,7 +1000,7 @@
                   :class="[
                     'px-2.5 py-1 rounded-lg border text-[10.5px] font-bold inline-flex items-center gap-1 transition',
                     showSmartRecs
-                      ? 'bg-blue-600 text-white border-blue-600'
+                      ? 'bg-blue-800 text-white border-blue-800'
                       : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200'
                   ]"
                 >
@@ -1196,7 +1196,7 @@
                     :class="[
                       'p-2 rounded-lg border text-left transition flex flex-col gap-0.5',
                       form.vehicle_id === rv.id
-                        ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
+                        ? 'bg-blue-800 text-white border-blue-700 shadow-xs'
                         : 'bg-white hover:border-blue-400 border-slate-200/90 text-slate-800'
                     ]"
                   >
@@ -1399,7 +1399,7 @@
                       v-model="form.notes"
                       rows="2"
                       :placeholder="t('phTripNotes')"
-                      class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200/95 bg-white text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/12"
+                      class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200/95 bg-white text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-blue-800 focus:ring-4 focus:ring-blue-500/12"
                     ></textarea>
                   </UiField>
                 </div>
@@ -1612,7 +1612,7 @@
     <Transition name="drawer-fade">
       <div v-if="selectedTrip" @click.self="selectedTrip = null" class="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px] z-50 flex justify-end select-text">
         <div class="w-full max-w-lg h-[100dvh] bg-white border-l border-slate-200 shadow-2xl flex flex-col text-xs animate-slide-in-right">
-          <div class="px-4 sm:px-5 py-3.5 sm:py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-start justify-between gap-3 shrink-0">
+          <div class="px-4 sm:px-5 py-3.5 sm:py-4 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-950 text-white flex items-start justify-between gap-3 shrink-0">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span :class="['px-2 py-0.5 rounded-md text-white font-bold text-[10px] ring-1 ring-white/30', tripColorBg(selectedTrip)]">
@@ -1702,7 +1702,7 @@
                   :class="[
                     'px-2 py-1.5 rounded-lg text-[10px] font-bold border transition truncate',
                     selectedTrip.status === st
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                      ? 'bg-blue-800 text-white border-blue-800 shadow-2xs'
                       : 'bg-white hover:bg-blue-50 text-slate-700 border-slate-200'
                   ]"
                 >
@@ -1820,7 +1820,7 @@
                   :class="[
                     'py-1.5 px-2 rounded-lg text-[11px] font-bold border transition',
                     directNotifTarget === m.id
-                      ? 'bg-blue-600 text-white border-blue-600'
+                      ? 'bg-blue-800 text-white border-blue-800'
                       : 'bg-white text-slate-700 border-blue-200 hover:bg-blue-50'
                   ]"
                 >
@@ -1838,7 +1838,7 @@
                   type="button"
                   :disabled="!directNotifMessage.trim() || sendingDirectNotif"
                   @click="sendDirectTripNotification"
-                  class="px-3 h-8 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs inline-flex items-center gap-1 shrink-0 transition"
+                  class="px-3 h-8 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white font-bold text-xs inline-flex items-center gap-1 shrink-0 transition"
                 >
                   <Loader2 v-if="sendingDirectNotif" class="w-3.5 h-3.5 animate-spin" />
                   <BellRing v-else class="w-3.5 h-3.5" />
@@ -1936,7 +1936,7 @@
           @submit.prevent="submitQuickTimeModal"
           class="w-full max-w-xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-xs"
         >
-          <div class="px-5 py-4 bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 text-white flex items-start justify-between gap-3">
+          <div class="px-5 py-4 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-950 text-white flex items-start justify-between gap-3">
             <div class="min-w-0">
               <div class="text-[10px] uppercase tracking-wider text-cyan-200 font-extrabold">{{ t('quickSetTimeTitle') }}</div>
               <h3 class="text-sm font-extrabold text-white mt-0.5 truncate">{{ quickTimeTrip.title }}</h3>
@@ -2315,7 +2315,7 @@
 
         <!-- C) MULTI-TRIP DAY OVERFLOW (+N) TOOLTIP -->
         <template v-else-if="hoverTip.kind === 'OVERFLOW' && hoverTip.overflowTrips.length">
-          <div class="h-1.5 w-full bg-blue-600"></div>
+          <div class="h-1.5 w-full bg-blue-800"></div>
           <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
             <span class="font-extrabold text-[11px] text-slate-900 truncate">{{ hoverTip.overflowLabel }}</span>
             <span class="font-mono text-[10.5px] font-bold text-blue-700 shrink-0">

@@ -12,7 +12,7 @@
         <div class="p-3 rounded-xl bg-gradient-to-b from-slate-50/95 to-blue-50/25 border border-slate-200/85 space-y-2.5">
           <div>
             <label class="ui-filter-label">
-              <Search class="w-3 h-3 text-blue-600" />
+              <Search class="w-3 h-3 text-blue-800" />
               <span>{{ locale === 'ja' ? '車両番号・運転手検索' : locale === 'en' ? 'Search Plate / Chauffeur' : 'Tìm kiếm biển số / tài xế' }}</span>
             </label>
             <div class="relative">
@@ -47,7 +47,7 @@
                 :class="[
                   'px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition border',
                   statusFilter === sf.id
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                    ? 'bg-blue-800 text-white border-blue-800 shadow-2xs'
                     : 'bg-white hover:bg-blue-50 text-slate-600 border-slate-200/90'
                 ]"
               >
@@ -66,7 +66,7 @@
           :class="[
             'p-3 rounded-xl border cursor-pointer transition-all',
             activeVehicle?.id === v.id
-              ? 'border-blue-600 bg-blue-50/40 ring-2 ring-blue-500/15'
+              ? 'border-blue-800 bg-blue-50/40 ring-2 ring-blue-500/15'
               : 'border-slate-200/90 hover:border-blue-300'
           ]"
         >
@@ -116,7 +116,7 @@
         <button
           v-if="visibleLimit < filteredVehicles.length"
           @click="visibleLimit += 30"
-          class="w-full py-2 rounded-xl border border-slate-200 text-xs font-semibold text-blue-600 hover:bg-blue-50 transition"
+          class="w-full py-2 rounded-xl border border-slate-200 text-xs font-semibold text-blue-800 hover:bg-blue-50 transition"
         >
           {{ t('fleetShowMoreBtn', { shown: visibleVehicles.length, total: filteredVehicles.length }) }}
         </button>
@@ -138,7 +138,7 @@
             :class="[
               'px-2.5 py-1 rounded-lg font-bold transition',
               activeTileLayerId === ly.id
-                ? 'bg-blue-600 text-white shadow-2xs'
+                ? 'bg-blue-800 text-white shadow-2xs'
                 : 'text-slate-700 hover:bg-slate-100'
             ]"
           >
@@ -153,7 +153,7 @@
             :class="[
               'px-2.5 py-1 rounded-lg font-bold transition inline-flex items-center gap-1',
               showAllPlates
-                ? 'bg-blue-600 text-white'
+                ? 'bg-blue-800 text-white'
                 : 'text-slate-700 hover:bg-slate-100'
             ]"
           >
@@ -176,7 +176,7 @@
           class="hidden sm:flex absolute bottom-3 left-3 z-[400] max-w-[calc(100%-1.5rem)] bg-white/95 backdrop-blur-md text-slate-800 px-3 py-2 rounded-xl shadow-lg ring-1 ring-slate-900/10 border border-slate-300/90 flex-wrap items-center gap-1.5 text-[11px] font-bold"
         >
           <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-900 border border-blue-200/90">
-            <span class="w-4 h-1 rounded-full bg-blue-600 shrink-0"></span>
+            <span class="w-4 h-1 rounded-full bg-blue-800 shrink-0"></span>
             <span>{{ t('roadLegendDriven') }}</span>
           </span>
           <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200/90">
@@ -189,7 +189,7 @@
             <span>{{ te('ON_TRIP') }}</span>
           </span>
           <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-blue-50/90 text-blue-900 border border-blue-200/80">
-            <span class="w-2.5 h-2.5 rounded-full bg-blue-600 ring-2 ring-white shadow-2xs shrink-0"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-800 ring-2 ring-white shadow-2xs shrink-0"></span>
             <span>{{ te('FIXED') }}</span>
           </span>
           <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-violet-50/90 text-violet-900 border border-violet-200/80">
@@ -208,7 +208,7 @@
         class="sm:hidden bg-white text-slate-800 px-3 py-2 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold"
       >
         <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
-          <span class="w-3 h-1 rounded-full bg-blue-600"></span>
+          <span class="w-3 h-1 rounded-full bg-blue-800"></span>
           <span>{{ t('roadLegendDriven') }}</span>
         </span>
         <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200">
@@ -220,7 +220,7 @@
           <span>{{ te('ON_TRIP') }}</span>
         </span>
         <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
-          <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+          <span class="w-2 h-2 rounded-full bg-blue-800"></span>
           <span>{{ te('FIXED') }}</span>
         </span>
         <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 text-violet-900 border border-violet-200">
@@ -375,7 +375,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-700">
               <span class="inline-flex items-center gap-1 font-semibold">
-                <span class="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] font-extrabold inline-flex items-center justify-center">A</span>
+                <span class="w-4 h-4 rounded-full bg-blue-800 text-white text-[9px] font-extrabold inline-flex items-center justify-center">A</span>
                 <span>{{ roadGuidance.originLabel }}</span>
               </span>
 

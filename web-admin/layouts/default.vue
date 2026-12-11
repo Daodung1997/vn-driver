@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-slate-100/90 flex flex-col">
     <!-- Rich Vibrant Royal-Ocean Blue Top Horizontal Enterprise Navigation Bar -->
-    <header class="h-14 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 text-white border-b border-blue-600/50 px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sticky top-0 z-40 shadow-md shadow-blue-900/10">
+    <header class="h-14 bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white border-b border-blue-900/50 px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sticky top-0 z-40 shadow-md shadow-blue-900/10">
       <!-- Left: Mobile Hamburger + Brand + Desktop Horizontal Navigation Links -->
       <div class="flex items-center gap-2 sm:gap-2.5 lg:gap-3.5 min-w-0">
         <button
@@ -155,7 +155,7 @@
       class="fixed inset-0 bg-slate-950/40 backdrop-blur-[2px] z-50 flex lg:hidden"
     >
       <div class="w-[84vw] max-w-[320px] h-[100dvh] bg-white shadow-2xl flex flex-col border-r border-slate-200">
-        <div class="px-4 py-3.5 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 text-white flex items-center justify-between shrink-0">
+        <div class="px-4 py-3.5 bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white flex items-center justify-between shrink-0">
           <div class="flex items-center gap-2">
             <span class="font-extrabold text-sm tracking-tight">VnDriveZ Admin</span>
             <span
@@ -190,7 +190,7 @@
             class="w-10 h-10 rounded-full object-cover border border-blue-200 shrink-0"
             alt="Avatar"
           />
-          <div v-else class="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-extrabold shrink-0">
+          <div v-else class="w-10 h-10 rounded-full bg-blue-800 text-white flex items-center justify-center text-xs font-extrabold shrink-0">
             {{ userInitials }}
           </div>
           <div class="min-w-0 flex-1">
@@ -209,7 +209,7 @@
             :class="[
               'flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition',
               (item.to === '/' ? route.path === '/' : route.path.startsWith(item.to))
-                ? 'bg-blue-600 text-white shadow-sm'
+                ? 'bg-blue-800 text-white shadow-sm'
                 : 'text-slate-700 hover:bg-slate-100'
             ]"
           >
@@ -223,7 +223,7 @@
               @click="showMobileMenu = false"
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
             >
-              <Globe class="w-4 h-4 shrink-0 text-blue-600" />
+              <Globe class="w-4 h-4 shrink-0 text-blue-800" />
               <span>{{ locale === 'ja' ? 'サービス紹介ページ' : locale === 'en' ? 'Landing Page' : 'Trang giới thiệu VnDriveZ' }}</span>
             </NuxtLink>
             <button
@@ -231,7 +231,7 @@
               @click="showMobileMenu = false; openNotifManagementPage()"
               class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition text-left"
             >
-              <Bell class="w-4 h-4 shrink-0 text-blue-600" />
+              <Bell class="w-4 h-4 shrink-0 text-blue-800" />
               <span>{{ locale === 'ja' ? '通知履歴管理' : locale === 'en' ? 'Notification History' : 'Quản lý lịch sử thông báo' }}</span>
             </button>
           </div>
@@ -257,7 +257,7 @@
       class="fixed inset-0 bg-slate-950/30 backdrop-blur-[2px] z-50 flex justify-end"
     >
       <div class="w-full max-w-md h-[100dvh] bg-slate-50 border-l border-slate-200 shadow-2xl flex flex-col text-xs">
-        <div class="px-4 py-3 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 text-white flex items-center justify-between shrink-0">
+        <div class="px-4 py-3 bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white flex items-center justify-between shrink-0">
           <div class="flex items-center gap-2">
             <Bell class="w-4 h-4 text-cyan-200" />
             <div>
@@ -300,7 +300,7 @@
             :class="[
               'px-2.5 py-1 rounded-lg font-bold text-[11px] whitespace-nowrap transition border inline-flex items-center gap-1.5',
               notifFilter === tab.id
-                ? 'bg-blue-600 text-white border-blue-600'
+                ? 'bg-blue-800 text-white border-blue-800'
                 : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200'
             ]"
           >
@@ -366,7 +366,7 @@
               </span>
               <span
                 v-if="!n.is_read"
-                class="w-2 h-2 rounded-full bg-blue-600 shrink-0 mt-1"
+                class="w-2 h-2 rounded-full bg-blue-800 shrink-0 mt-1"
               ></span>
             </div>
             <p class="text-[11px] text-slate-600 leading-relaxed">{{ notifBody(n) }}</p>
@@ -382,7 +382,7 @@
           <button
             type="button"
             @click="openNotifManagementPage"
-            class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition"
+            class="w-full py-2 px-3 rounded-xl bg-blue-800 hover:bg-blue-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition"
           >
             <span>{{ locale === 'ja' ? '履歴一覧・通知管理ページを開く →' : locale === 'en' ? 'View Full History & Manage Notifications →' : 'Xem toàn bộ lịch sử & Quản lý thông báo →' }}</span>
           </button>
@@ -405,14 +405,14 @@
               class="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow"
               alt="Avatar"
             />
-            <div v-else class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-extrabold text-lg flex items-center justify-center shadow">
+            <div v-else class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-800 to-indigo-900 text-white font-extrabold text-lg flex items-center justify-center shadow">
               {{ userInitials }}
             </div>
           </div>
           <div class="min-w-0 flex-1 space-y-1.5">
             <div class="font-bold text-slate-900 truncate">{{ user?.email }} • {{ te(user?.role) }}</div>
             <div class="flex items-center gap-2 flex-wrap">
-              <label class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer transition inline-flex items-center gap-1.5">
+              <label class="px-3 py-1.5 rounded-xl bg-blue-800 hover:bg-blue-900 text-white font-bold cursor-pointer transition inline-flex items-center gap-1.5">
                 <span>{{ uploadingAvatar ? '...' : (locale === 'ja' ? 'S3へ写真アップロード' : locale === 'en' ? 'Upload S3 Avatar' : 'Tải ảnh đại diện S3') }}</span>
                 <input type="file" accept="image/*" class="hidden" :disabled="uploadingAvatar" @change="onPickSelfAvatar" />
               </label>

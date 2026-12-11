@@ -39,7 +39,7 @@
           :class="[
             'px-2 py-0.5 rounded-md text-[10.5px] font-semibold border transition',
             isStartDateOffset(0)
-              ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+              ? 'bg-blue-800 text-white border-blue-800 shadow-2xs'
               : 'bg-slate-50 hover:bg-blue-50 text-slate-700 border-slate-200'
           ]"
         >
@@ -51,7 +51,7 @@
           :class="[
             'px-2 py-0.5 rounded-md text-[10.5px] font-semibold border transition',
             isStartDateOffset(1)
-              ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+              ? 'bg-blue-800 text-white border-blue-800 shadow-2xs'
               : 'bg-slate-50 hover:bg-blue-50 text-slate-700 border-slate-200'
           ]"
         >
@@ -136,7 +136,7 @@
         :class="[
           'px-2 py-0.5 rounded-md text-[10px] font-semibold border transition',
           !isMultiDay && startTimePart === tpl.start && endTimePart === tpl.end
-            ? 'bg-blue-600 text-white border-blue-600'
+            ? 'bg-blue-800 text-white border-blue-800'
             : 'bg-slate-50 hover:bg-blue-50 hover:text-blue-700 text-slate-600 border-slate-200'
         ]"
       >
@@ -151,7 +151,7 @@
         :class="[
           'px-1.5 py-0.5 rounded-md text-[10px] font-semibold border transition',
           durationMinutes === dur.mins
-            ? 'bg-blue-600 text-white border-blue-600'
+            ? 'bg-blue-800 text-white border-blue-800'
             : 'bg-slate-50 hover:bg-blue-50 text-slate-600 border-slate-200'
         ]"
       >
@@ -186,7 +186,7 @@
         class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-700 transition"
       >
         <span class="flex items-center gap-1.5">
-          <Repeat class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+          <Repeat class="w-3.5 h-3.5 text-blue-800 shrink-0" />
           <span>{{ t('recurrenceTitle') }}</span>
           <span
             v-if="recurrenceFreq !== 'NONE'"
@@ -243,7 +243,7 @@
               :class="[
                 'w-7 h-7 rounded-full text-[11px] font-extrabold transition flex items-center justify-center border',
                 daysOfWeek.includes(wd.iso)
-                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                  ? 'bg-blue-800 text-white border-blue-800 shadow-xs'
                   : 'bg-white hover:bg-blue-50 text-slate-600 border-slate-200'
               ]"
             >

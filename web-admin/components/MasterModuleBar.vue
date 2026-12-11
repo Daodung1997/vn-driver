@@ -10,7 +10,7 @@
           :class="[
             'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0',
             resource === m.slug
-              ? 'bg-blue-600 text-white shadow-xs'
+              ? 'bg-blue-800 text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
           ]"
         >
@@ -28,9 +28,9 @@
       <div class="flex flex-wrap items-center gap-1.5 min-w-0">
         <NuxtLink
           to="/masters/accounts"
-          class="inline-flex items-center gap-1.5 hover:text-blue-600 transition shrink-0"
+          class="inline-flex items-center gap-1.5 hover:text-blue-800 transition shrink-0"
         >
-          <Database class="w-3.5 h-3.5 text-blue-600 shrink-0" />
+          <Database class="w-3.5 h-3.5 text-blue-800 shrink-0" />
           <span>{{ t('masterBreadcrumbRoot') }}</span>
         </NuxtLink>
         <ChevronRight class="w-3.5 h-3.5 text-slate-300 shrink-0" />
@@ -38,7 +38,7 @@
           :to="`/masters/${resource}`"
           :class="[
             'transition truncate',
-            mode === 'list' ? 'font-bold text-blue-700' : 'hover:text-blue-600 font-semibold text-slate-700'
+            mode === 'list' ? 'font-bold text-blue-700' : 'hover:text-blue-800 font-semibold text-slate-700'
           ]"
         >
           {{ currentModuleLabel }}

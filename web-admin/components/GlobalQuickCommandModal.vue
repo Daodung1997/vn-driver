@@ -7,7 +7,7 @@
     >
       <div class="w-full max-w-2xl bg-white rounded-3xl border border-slate-200 shadow-2xl shadow-blue-950/25 overflow-hidden text-xs">
         <!-- Search Input Header -->
-        <div class="px-4 py-3.5 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-800 text-white flex items-center gap-3">
+        <div class="px-4 py-3.5 bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white flex items-center gap-3">
           <Search class="w-4 h-4 text-cyan-200 shrink-0" />
           <input
             ref="inputRef"
@@ -45,7 +45,7 @@
                   <div class="font-extrabold text-slate-900">{{ act.title }}</div>
                   <div class="text-[11px] text-slate-500 mt-0.5">{{ act.sub }}</div>
                 </div>
-                <ArrowUpRight class="w-4 h-4 text-blue-600 shrink-0" />
+                <ArrowUpRight class="w-4 h-4 text-blue-800 shrink-0" />
               </button>
             </div>
           </div>
@@ -77,7 +77,7 @@
                   <button
                     type="button"
                     @click="go(`/fleet?plate=${encodeURIComponent(v.plate_number)}`)"
-                    class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px]"
+                    class="px-2.5 py-1 rounded-lg bg-blue-800 hover:bg-blue-900 text-white font-bold text-[11px]"
                   >
                     📍 Map
                   </button>

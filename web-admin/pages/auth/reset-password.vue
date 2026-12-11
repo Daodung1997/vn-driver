@@ -50,7 +50,7 @@
       <button
         type="submit"
         :disabled="loading"
-        class="w-full h-11 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed disabled:pointer-events-none text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition"
+        class="w-full h-11 rounded-xl bg-gradient-to-r from-blue-800 to-indigo-900 hover:from-blue-900 hover:to-indigo-950 disabled:opacity-60 disabled:cursor-not-allowed disabled:pointer-events-none text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition"
       >
         <Loader2 v-if="loading" class="w-4 h-4 animate-spin" />
         <span>{{ loading ? '...' : t('resetPassword') }}</span>
@@ -58,7 +58,7 @@
     </form>
 
     <div class="mt-5 text-center">
-      <NuxtLink to="/auth/login" class="text-xs font-semibold text-slate-600 hover:text-blue-600">
+      <NuxtLink to="/auth/login" class="text-xs font-semibold text-slate-600 hover:text-blue-800">
         ← {{ t('backToLogin') }}
       </NuxtLink>
     </div>

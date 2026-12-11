@@ -7,7 +7,7 @@
     <!-- 1-CLICK QUICK DOWNLOAD HUB (ANDROID & IOS • PRODUCTION & DEV)       -->
     <!-- =================================================================== -->
     <div class="rounded-2xl overflow-hidden border border-blue-200/80 bg-white shadow-xs">
-      <div class="px-5 py-3.5 bg-gradient-to-r from-blue-800 via-indigo-700 to-sky-600 text-white flex flex-wrap items-center justify-between gap-3">
+      <div class="px-5 py-3.5 bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-950 text-white flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center">
             <Smartphone class="w-4 h-4 text-cyan-200" />
@@ -176,7 +176,7 @@
             <span class="text-xs font-extrabold text-slate-800">{{ L.filterPanelTitle }}</span>
             <span
               v-if="activeFilterCount > 0"
-              class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-extrabold"
+              class="px-2 py-0.5 rounded-full bg-blue-800 text-white text-[10px] font-extrabold"
             >
               {{ activeFilterCount }}
             </span>
@@ -197,7 +197,7 @@
           <!-- 1. Keyword Search -->
           <div class="w-full sm:w-64 lg:w-72">
             <label class="ui-filter-label">
-              <Search class="w-3 h-3 text-blue-600" />
+              <Search class="w-3 h-3 text-blue-800" />
               <span>{{ L.filterSearchLabel }}</span>
             </label>
             <div class="relative">
@@ -231,7 +231,7 @@
                 :class="[
                   'h-7 px-2.5 rounded-lg font-bold transition text-[11px] inline-flex items-center',
                   filters.platform === pf.value
-                    ? 'bg-blue-600 text-white shadow-2xs'
+                    ? 'bg-blue-800 text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-100'
                 ]"
               >
@@ -420,7 +420,7 @@
                     type="button"
                     :disabled="downloadingId === row.id"
                     @click="downloadVersion(row)"
-                    class="min-w-[112px] h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-extrabold text-[11px] inline-flex items-center justify-center gap-1.5 shadow-2xs transition"
+                    class="min-w-[112px] h-8 px-3 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-60 text-white font-extrabold text-[11px] inline-flex items-center justify-center gap-1.5 shadow-2xs transition"
                     :title="resolvedLink(row.download_url)"
                   >
                     <Loader2 v-if="downloadingId === row.id" class="w-3.5 h-3.5 animate-spin" />
@@ -599,7 +599,7 @@
             </label>
             <label
               :class="[
-                'min-w-[180px] px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-2xs transition',
+                'min-w-[180px] px-3.5 py-2 rounded-xl bg-blue-800 hover:bg-blue-900 text-white font-bold text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-2xs transition',
                 uploadingBinary ? 'opacity-60 pointer-events-none' : ''
               ]"
             >
@@ -1045,7 +1045,7 @@ const envStatusTabs = computed(() => [
   {
     value: '',
     label: locale.value === 'ja' ? '全環境' : locale.value === 'en' ? 'All Status' : 'Tất cả Trạng thái',
-    activeClass: 'bg-blue-600 text-white shadow-2xs'
+    activeClass: 'bg-blue-800 text-white shadow-2xs'
   },
   {
     value: 'PRODUCTION',
