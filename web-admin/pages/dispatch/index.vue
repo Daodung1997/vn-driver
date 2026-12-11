@@ -155,6 +155,14 @@
 
         <!-- Primary Dispatch Actions -->
         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <NuxtLink
+            to="/masters/auto-rules"
+            class="flex-1 sm:flex-initial justify-center h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200/90 text-slate-800 text-xs font-bold transition inline-flex items-center gap-1.5 shadow-2xs"
+            :title="locale === 'ja' ? '24時間自動ステータス整理設定' : locale === 'en' ? '24h Auto-Reconciliation Rules' : 'Cấu hình tự động đối soát trạng thái 24h'"
+          >
+            <span>🔄</span>
+            <span>{{ locale === 'ja' ? '24h自動整理' : locale === 'en' ? '24h Auto-Rules' : 'Đối soát 24h' }}</span>
+          </NuxtLink>
           <button
             type="button"
             @click="openBlockDrawer"
@@ -201,6 +209,28 @@
             ]"
           >
             {{ chip.count }}
+          </span>
+        </button>
+
+        <button
+          v-if="inactiveTripsCount > 0 || showInactiveTrips"
+          type="button"
+          @click="showInactiveTrips = !showInactiveTrips"
+          :class="[
+            'px-2 py-0.5 rounded-lg font-semibold transition flex items-center gap-1 border whitespace-nowrap',
+            showInactiveTrips
+              ? 'bg-slate-800 text-white border-slate-800 shadow-2xs'
+              : 'bg-slate-50/80 hover:bg-slate-100 text-slate-600 border-slate-200/80'
+          ]"
+        >
+          <span>{{ locale === 'ja' ? '未実施・取消を表示' : locale === 'en' ? 'Show Unexecuted/Cancelled' : 'Hiện K.Thực hiện / Đã hủy' }}</span>
+          <span
+            :class="[
+              'px-1.5 py-0.2 rounded-full text-[10px] font-bold',
+              showInactiveTrips ? 'bg-white/20 text-white' : 'bg-white text-slate-600 border border-slate-200/80'
+            ]"
+          >
+            {{ inactiveTripsCount }}
           </span>
         </button>
 
@@ -1693,7 +1723,7 @@
             <!-- 1-Click Trip Lifecycle Status Progression -->
             <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
               <div class="font-bold text-slate-800">{{ t('inspLifecycleTitle') }}</div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                 <button
                   v-for="st in lifecycleStatuses"
                   :key="st"
@@ -2435,14 +2465,17 @@ const periods = computed(() => [
   { id: 'MONTH' as const, label: t('perMonth') }
 ])
 
-const lifecycleStatuses = ['SCHEDULED', 'DEPARTED', 'IN_PROGRESS', 'COMPLETED']
+const lifecycleStatuses = ['SCHEDULED', 'DEPARTED', 'IN_PROGRESS', 'COMPLETED', 'NOT_EXECUTED']
 
 const dayHours = Array.from({ length: 19 }, (_, i) => i + 4)
 
 const trips = ref<any[]>([])
 const blocks = ref<any[]>([])
+const showInactiveTrips = ref(false)
+const isInactiveTripStatus = (st?: string) => st === 'CANCELLED' || st === 'NOT_EXECUTED'
+const inactiveTripsCount = computed(() => trips.value.filter(tr => isInactiveTripStatus(tr.status)).length)
 
-const activeNonCancelledTrips = computed(() => trips.value.filter(tr => tr.status !== 'CANCELLED'))
+const activeNonCancelledTrips = computed(() => trips.value.filter(tr => !isInactiveTripStatus(tr.status)))
 
 const colorFilterChips = computed(() => {
   const all = activeNonCancelledTrips.value
@@ -3276,7 +3309,7 @@ const entityRows = computed(() => {
 })
 
 const actionNeededTrips = computed(() =>
-  trips.value.filter(tr => tr.status !== 'CANCELLED' && tr.dispatch_color_status !== 'READY_GREEN')
+  trips.value.filter(tr => !isInactiveTripStatus(tr.status) && tr.dispatch_color_status !== 'READY_GREEN')
 )
 
 const filteredQueueTrips = computed(() => {
@@ -3304,7 +3337,7 @@ const tripsLookupMap = computed(() => {
   const map = new Map<string, any[]>()
   const dim = dimension.value
   for (const tr of trips.value) {
-    if (tr.status === 'CANCELLED' || !matchesColorFilter(tr)) continue
+    if ((!showInactiveTrips.value && isInactiveTripStatus(tr.status)) || !matchesColorFilter(tr)) continue
     const eid =
       dim === 'VEHICLE'
         ? tr.vehicle_id
@@ -3463,7 +3496,7 @@ const monthGridTripsMap = computed(() => {
   const idSet = visibleEntityIdSet.value
 
   for (const tr of trips.value) {
-    if (tr.status === 'CANCELLED' || !matchesColorFilter(tr)) continue
+    if ((!showInactiveTrips.value && isInactiveTripStatus(tr.status)) || !matchesColorFilter(tr)) continue
     // If branch / category / entity search narrowed entityRows, honor it when entity is assigned
     if ((filterBranch.value || filterVehicleCat.value) && idSet.size > 0) {
       const eid = dim === 'VEHICLE' ? tr.vehicle_id : dim === 'DRIVER' ? tr.driver_id : tr.primary_passenger_id

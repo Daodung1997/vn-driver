@@ -61,7 +61,7 @@ pub async fn dashboard_summary(
             .await?;
 
     let today_trips: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM dispatch_trips WHERE scheduled_start::date = CURRENT_DATE AND status <> 'CANCELLED'",
+        "SELECT COUNT(*) FROM dispatch_trips WHERE scheduled_start::date = CURRENT_DATE AND status NOT IN ('CANCELLED', 'NOT_EXECUTED')",
     )
     .fetch_one(&state.db)
     .await?;
@@ -90,19 +90,19 @@ pub async fn dashboard_summary(
             .await?;
 
     let unassigned_trips: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM dispatch_trips WHERE status <> 'CANCELLED' AND (vehicle_id IS NULL OR dispatch_color_status = 'ALERT_RED')",
+        "SELECT COUNT(*) FROM dispatch_trips WHERE status NOT IN ('CANCELLED', 'NOT_EXECUTED') AND (vehicle_id IS NULL OR dispatch_color_status = 'ALERT_RED')",
     )
     .fetch_one(&state.db)
     .await?;
 
     let hold_trips: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM dispatch_trips WHERE status <> 'CANCELLED' AND dispatch_color_status = 'HOLD_ORANGE'",
+        "SELECT COUNT(*) FROM dispatch_trips WHERE status NOT IN ('CANCELLED', 'NOT_EXECUTED') AND dispatch_color_status = 'HOLD_ORANGE'",
     )
     .fetch_one(&state.db)
     .await?;
 
     let missing_info_trips: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM dispatch_trips WHERE status <> 'CANCELLED' AND dispatch_color_status = 'MISSING_YELLOW'",
+        "SELECT COUNT(*) FROM dispatch_trips WHERE status NOT IN ('CANCELLED', 'NOT_EXECUTED') AND dispatch_color_status = 'MISSING_YELLOW'",
     )
     .fetch_one(&state.db)
     .await?;

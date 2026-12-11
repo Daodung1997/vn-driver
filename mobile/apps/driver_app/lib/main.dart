@@ -1932,7 +1932,8 @@ class _DriverHomeShellState extends State<DriverHomeShell>
                                   children: [
                                     if (isToday &&
                                         status != 'COMPLETED' &&
-                                        status != 'CANCELLED')
+                                        status != 'CANCELLED' &&
+                                        status != 'NOT_EXECUTED')
                                       Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 8,
@@ -2274,7 +2275,8 @@ class _DriverHomeShellState extends State<DriverHomeShell>
                                 ],
 
                                 if (status != 'COMPLETED' &&
-                                    status != 'CANCELLED') ...[
+                                    status != 'CANCELLED' &&
+                                    status != 'NOT_EXECUTED') ...[
                                   const SizedBox(height: 12),
                                   Row(
                                     children: List.generate(4, (i) {

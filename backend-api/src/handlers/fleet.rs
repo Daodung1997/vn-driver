@@ -76,7 +76,7 @@ pub async fn get_live_fleet(
             OR ($3::uuid IS NOT NULL AND v.company_id = $3)
             OR EXISTS (SELECT 1 FROM passenger_profiles pp WHERE pp.user_id = $2 AND pp.dedicated_vehicle_id = v.id)
             OR EXISTS (SELECT 1 FROM vehicle_shared_members vsm WHERE vsm.user_id = $2 AND vsm.vehicle_id = v.id)
-            OR EXISTS (SELECT 1 FROM dispatch_trips dt WHERE dt.primary_passenger_id = $2 AND dt.vehicle_id = v.id AND dt.status <> 'CANCELLED')
+            OR EXISTS (SELECT 1 FROM dispatch_trips dt WHERE dt.primary_passenger_id = $2 AND dt.vehicle_id = v.id AND dt.status NOT IN ('CANCELLED', 'NOT_EXECUTED'))
         )
         ORDER BY
             CASE WHEN $4::bool = TRUE AND v.fixed_driver_id = $2 THEN 0 ELSE 1 END ASC,
@@ -317,7 +317,7 @@ pub async fn ingest_telemetry(
                 SELECT EXISTS(
                     SELECT 1 FROM dispatch_trips
                     WHERE vehicle_id = $1
-                      AND status <> 'CANCELLED'
+                      AND status NOT IN ('CANCELLED', 'NOT_EXECUTED')
                       AND scheduled_start <= NOW() + INTERVAL '90 minutes'
                       AND scheduled_end >= NOW() - INTERVAL '90 minutes'
                 )
@@ -652,7 +652,7 @@ pub async fn get_vehicle_history(
                 itinerary_stops
             FROM dispatch_trips
             WHERE vehicle_id = $1
-              AND status NOT IN ('CANCELLED', 'COMPLETED')
+              AND status NOT IN ('CANCELLED', 'NOT_EXECUTED', 'COMPLETED')
             ORDER BY
                 CASE status
                     WHEN 'IN_PROGRESS' THEN 1
@@ -2743,7 +2743,7 @@ pub async fn get_compliance_and_quota_summary(
                 5
             ) AS days_idle
         FROM vehicles v
-        LEFT JOIN dispatch_trips t ON t.vehicle_id = v.id AND t.status <> 'CANCELLED'
+        LEFT JOIN dispatch_trips t ON t.vehicle_id = v.id AND t.status NOT IN ('CANCELLED', 'NOT_EXECUTED')
         WHERE v.vehicle_category = 'BACKUP'
         GROUP BY v.id
         HAVING COALESCE((CURRENT_DATE - MAX(t.scheduled_start::date))::int, 5) >= 3

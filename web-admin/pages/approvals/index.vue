@@ -1,5 +1,38 @@
 <template>
-  <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+  <div class="space-y-4">
+    <!-- Quick 24h Auto-Reconciliation Banner -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-800 border border-blue-200/80 flex items-center justify-center font-bold shrink-0">🔄</span>
+        <div class="min-w-0">
+          <div class="font-bold text-slate-900">
+            {{ locale === 'ja' ? '24時間自動承認期限チェック・未退勤整理' : locale === 'en' ? '24h Automatic Overdue Approval & Shift Reconciliation' : 'Tự động đối soát 24h: Đóng ca cũ & Hủy phê duyệt quá hạn' }}
+          </div>
+          <div class="text-[11px] text-slate-500 truncate">
+            {{ locale === 'ja' ? '期限切れ申請の自動取消日数やルールを変更、または今すぐスキャンを実行できます。' : locale === 'en' ? 'Configure expire days or trigger an immediate overdue scan across trips, shifts, and expenses.' : 'Tự động hủy các phiếu chấm công/chi phí chờ duyệt quá hạn và đóng ca quên tan ca theo cấu hình.' }}
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          :disabled="reconcileRunning"
+          @click="runQuickReconcile"
+          class="h-8 px-3 rounded-xl bg-blue-800 hover:bg-blue-900 disabled:opacity-60 text-white font-bold inline-flex items-center gap-1.5 transition"
+        >
+          <Loader2 v-if="reconcileRunning" class="w-3.5 h-3.5 animate-spin" />
+          <span>{{ reconcileRunning ? '...' : (locale === 'ja' ? '今すぐ整理実行' : locale === 'en' ? 'Scan Overdue Now' : 'Quét quá hạn ngay') }}</span>
+        </button>
+        <NuxtLink
+          to="/masters/auto-rules"
+          class="h-8 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200/80 font-bold inline-flex items-center gap-1 transition"
+        >
+          <span>⚙️ {{ locale === 'ja' ? 'ルール設定' : locale === 'en' ? '24h Settings' : 'Cấu hình 24h' }}</span>
+        </NuxtLink>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
     <!-- 1. 1-Tap Attendance & OT Approval -->
     <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3.5 sm:p-5 space-y-4">
       <div class="flex flex-wrap items-start justify-between gap-2">
@@ -101,6 +134,8 @@
                   ? 'bg-emerald-100 text-emerald-800'
                   : item.approval_status === 'REJECTED'
                   ? 'bg-rose-100 text-rose-800'
+                  : item.approval_status === 'CANCELLED'
+                  ? 'bg-slate-200 text-slate-700'
                   : 'bg-amber-100 text-amber-800'
               ]"
             >
@@ -289,6 +324,8 @@
                   ? 'bg-emerald-100 text-emerald-800'
                   : ex.approval_status === 'REJECTED'
                   ? 'bg-rose-100 text-rose-800'
+                  : ex.approval_status === 'CANCELLED'
+                  ? 'bg-slate-200 text-slate-700'
                   : 'bg-amber-100 text-amber-800'
               ]"
             >
@@ -502,6 +539,7 @@
         </div>
       </div>
     </Teleport>
+    </div>
   </div>
 </template>
 
@@ -524,6 +562,25 @@ const bulkAttLoading = ref(false)
 const bulkExpLoading = ref(false)
 const bulkAlertLoading = ref(false)
 const sosLoading = ref(false)
+const reconcileRunning = ref(false)
+
+const runQuickReconcile = async () => {
+  if (reconcileRunning.value) return
+  reconcileRunning.value = true
+  try {
+    const res = await apiFetch('/masters/housekeeping/run', { method: 'POST', body: '{}' })
+    const total = res.data?.summary?.total_changes ?? 0
+    toast.success(
+      locale.value === 'ja' ? '日次自動整理完了' : locale.value === 'en' ? '24h Reconciliation Done' : 'Đã chạy đối soát tự động 24h',
+      locale.value === 'ja' ? `${total} 件を更新しました` : locale.value === 'en' ? `Updated ${total} overdue records` : `Đã chuyển trạng thái ${total} bản ghi quá hạn.`
+    )
+    await loadAll()
+  } catch (e: any) {
+    toast.error('Error', e.message)
+  } finally {
+    reconcileRunning.value = false
+  }
+}
 
 const attFilter = ref<'ALL' | 'PENDING' | 'PROCESSED'>('ALL')
 const expFilter = ref<'ALL' | 'PENDING' | 'PROCESSED'>('ALL')

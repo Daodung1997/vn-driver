@@ -1341,7 +1341,7 @@ class _CustomerHomeShellState extends State<CustomerHomeShell>
     final slotEnd = slotStart.add(const Duration(hours: 1));
     for (final s in _sharedBookedSlots) {
       final m = s as Map<String, dynamic>;
-      if (m['status'] == 'CANCELLED') continue;
+      if (m['status'] == 'CANCELLED' || m['status'] == 'NOT_EXECUTED') continue;
       final st = TripScheduleSorter.parseLocal(m['scheduled_start']);
       final et = TripScheduleSorter.parseLocal(m['scheduled_end']);
       if (st.isBefore(slotEnd) && et.isAfter(slotStart)) return m;
@@ -1859,7 +1859,8 @@ class _CustomerHomeShellState extends State<CustomerHomeShell>
                                   children: [
                                     if (isToday &&
                                         status != 'COMPLETED' &&
-                                        status != 'CANCELLED')
+                                        status != 'CANCELLED' &&
+                                        status != 'NOT_EXECUTED')
                                       Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 8,

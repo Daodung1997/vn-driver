@@ -41,7 +41,7 @@ class TripScheduleSorter {
 
   static bool isNewlyCreated(Map<String, dynamic> trip, {DateTime? now}) {
     final status = (trip['status'] ?? '').toString();
-    if (status == 'COMPLETED' || status == 'CANCELLED') return false;
+    if (status == 'COMPLETED' || status == 'CANCELLED' || status == 'NOT_EXECUTED') return false;
     final rawCreated = trip['created_at'];
     if (rawCreated == null) return false;
     final created = DateTime.tryParse(rawCreated.toString())?.toLocal();
@@ -58,7 +58,7 @@ class TripScheduleSorter {
 
   static bool isHistoryTrip(Map<String, dynamic> trip, {DateTime? now}) {
     final status = (trip['status'] ?? '').toString();
-    if (status == 'COMPLETED' || status == 'CANCELLED') return true;
+    if (status == 'COMPLETED' || status == 'CANCELLED' || status == 'NOT_EXECUTED') return true;
     if (isInProgressStatus(status)) return false;
     final ref = (now ?? DateTime.now()).toLocal();
     final todayStart = DateTime(ref.year, ref.month, ref.day);

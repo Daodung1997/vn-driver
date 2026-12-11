@@ -73,7 +73,8 @@ import {
   Building2,
   MapPin,
   GitBranch,
-  Smartphone
+  Smartphone,
+  Clock
 } from 'lucide-vue-next'
 
 export type MasterResourceSlug =
@@ -85,6 +86,7 @@ export type MasterResourceSlug =
   | 'locations'
   | 'branches'
   | 'app-versions'
+  | 'auto-rules'
 
 const props = withDefaults(
   defineProps<{
@@ -127,6 +129,16 @@ const modulesList = computed(() => [
         : locale.value === 'en'
         ? 'App Versions'
         : 'Phiên bản App'
+  },
+  {
+    slug: 'auto-rules' as const,
+    icon: Clock,
+    shortLabel:
+      locale.value === 'ja'
+        ? '24h自動処理'
+        : locale.value === 'en'
+        ? '24h Auto-Rules'
+        : 'Đối soát 24h'
   }
 ])
 

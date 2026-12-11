@@ -829,7 +829,7 @@ async fn validate_assignment_and_conflicts(
             SELECT trip_code, title, scheduled_start, scheduled_end
             FROM dispatch_trips
             WHERE vehicle_id = $1
-              AND status <> 'CANCELLED'
+              AND status NOT IN ('CANCELLED', 'NOT_EXECUTED')
               AND ($2::uuid IS NULL OR id <> $2)
               AND scheduled_start < $4
               AND scheduled_end > $3
@@ -905,7 +905,7 @@ async fn validate_assignment_and_conflicts(
             SELECT trip_code, title, scheduled_start, scheduled_end
             FROM dispatch_trips
             WHERE driver_id = $1
-              AND status <> 'CANCELLED'
+              AND status NOT IN ('CANCELLED', 'NOT_EXECUTED')
               AND ($2::uuid IS NULL OR id <> $2)
               AND scheduled_start < $4
               AND scheduled_end > $3
@@ -954,7 +954,7 @@ async fn validate_assignment_and_conflicts(
                 FROM dispatch_trips t
                 LEFT JOIN users u ON u.id = t.primary_passenger_id
                 WHERE t.primary_passenger_id = $1
-                  AND t.status <> 'CANCELLED'
+                  AND t.status NOT IN ('CANCELLED', 'NOT_EXECUTED')
                   AND ($2::uuid IS NULL OR t.id <> $2)
                   AND t.scheduled_start < $4
                   AND t.scheduled_end > $3
@@ -992,7 +992,7 @@ async fn validate_assignment_and_conflicts(
             r#"
             SELECT trip_code, title, scheduled_start, scheduled_end
             FROM dispatch_trips
-            WHERE status <> 'CANCELLED'
+            WHERE status NOT IN ('CANCELLED', 'NOT_EXECUTED')
               AND ($2::uuid IS NULL OR id <> $2)
               AND LOWER(TRIM(COALESCE(guest_name, ''))) = LOWER($1)
               AND scheduled_start < $4
@@ -1032,7 +1032,7 @@ async fn validate_assignment_and_conflicts(
             SELECT trip_code, title, scheduled_start, scheduled_end
             FROM dispatch_trips
             WHERE primary_passenger_id IS NULL
-              AND status <> 'CANCELLED'
+              AND status NOT IN ('CANCELLED', 'NOT_EXECUTED')
               AND ($2::uuid IS NULL OR id <> $2)
               AND TRIM(COALESCE(passenger_contact_phone, '')) = $1
               AND scheduled_start < $4
@@ -1754,7 +1754,7 @@ pub async fn update_trip(
     };
     let final_status = req.status.clone().unwrap_or_else(|| current.status.clone());
 
-    if final_status != "CANCELLED" {
+    if !matches!(final_status.as_str(), "CANCELLED" | "NOT_EXECUTED") {
         let upd_ctx_str = format!(
             "{} {} {} {}",
             new_title,
@@ -1945,7 +1945,7 @@ pub async fn update_trip(
         recips.push(p);
     }
     let notify_mgrs = matches!(auth.role.as_str(), "DRIVER" | "CUSTOMER" | "PASSENGER")
-        || matches!(req.status.as_deref(), Some("DEPARTED" | "ARRIVED_PICKUP" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED"));
+        || matches!(req.status.as_deref(), Some("DEPARTED" | "ARRIVED_PICKUP" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NOT_EXECUTED"));
 
     let (cat, sev, t_vi, t_en, t_ja, b_vi, b_en, b_ja) = match req.status.as_deref() {
         Some("DEPARTED") => (
@@ -1997,6 +1997,16 @@ pub async fn update_trip(
             format!("Chuyến '{}' đã bị hủy.", final_title),
             format!("Trip '{}' has been cancelled.", final_title),
             format!("「{}」はキャンセルされました。", final_title),
+        ),
+        Some("NOT_EXECUTED") => (
+            "DISPATCH",
+            "WARNING",
+            format!("⏹️ Không thực hiện chuyến: {}", final_title),
+            format!("⏹️ Trip marked Not Executed: {}", final_title),
+            format!("⏹️ 未実施へ変更: {}", final_title),
+            format!("Chuyến '{}' đã chuyển sang trạng thái Không thực hiện.", final_title),
+            format!("Trip '{}' was marked as Not Executed.", final_title),
+            format!("「{}」は未実施ステータスに更新されました。", final_title),
         ),
         _ => (
             "DISPATCH",
@@ -2845,7 +2855,7 @@ pub async fn create_resource_block(
             SELECT COALESCE(booking_code, trip_code)
             FROM dispatch_trips
             WHERE vehicle_id = $1
-              AND status <> 'CANCELLED'
+              AND status NOT IN ('CANCELLED', 'NOT_EXECUTED')
               AND scheduled_start < $3
               AND scheduled_end > $2
             ORDER BY scheduled_start ASC
@@ -2862,7 +2872,7 @@ pub async fn create_resource_block(
             SELECT COALESCE(booking_code, trip_code)
             FROM dispatch_trips
             WHERE driver_id = $1
-              AND status <> 'CANCELLED'
+              AND status NOT IN ('CANCELLED', 'NOT_EXECUTED')
               AND scheduled_start < $3
               AND scheduled_end > $2
             ORDER BY scheduled_start ASC
@@ -3021,7 +3031,7 @@ pub async fn get_shared_vehicle_slots(
         {}
         WHERE t.vehicle_id = $1
           AND t.scheduled_start::date = $2
-          AND t.status <> 'CANCELLED'
+          AND t.status NOT IN ('CANCELLED', 'NOT_EXECUTED')
         ORDER BY t.scheduled_start ASC
         "#,
         TRIP_SELECT_SQL
@@ -3213,7 +3223,7 @@ pub async fn get_dispatch_recommendations(
                 WHEN EXISTS (
                     SELECT 1 FROM dispatch_trips dt
                     WHERE dt.driver_id = v.fixed_driver_id
-                      AND dt.status <> 'CANCELLED'
+                      AND dt.status NOT IN ('CANCELLED', 'NOT_EXECUTED')
                       AND ($3::uuid IS NULL OR dt.id <> $3)
                       AND dt.scheduled_start < $2 AND dt.scheduled_end > $1
                 ) THEN FALSE
@@ -3234,7 +3244,7 @@ pub async fn get_dispatch_recommendations(
             (
                 SELECT COUNT(*) FROM dispatch_trips dt2
                 WHERE dt2.vehicle_id = v.id
-                  AND dt2.status <> 'CANCELLED'
+                  AND dt2.status NOT IN ('CANCELLED', 'NOT_EXECUTED')
                   AND dt2.scheduled_start::date = $1::date
             ) AS today_trips_count
         FROM vehicles v
@@ -3247,7 +3257,7 @@ pub async fn get_dispatch_recommendations(
           AND NOT EXISTS (
               SELECT 1 FROM dispatch_trips dt
               WHERE dt.vehicle_id = v.id
-                AND dt.status <> 'CANCELLED'
+                AND dt.status NOT IN ('CANCELLED', 'NOT_EXECUTED')
                 AND ($3::uuid IS NULL OR dt.id <> $3)
                 AND dt.scheduled_start < $2 AND dt.scheduled_end > $1
           )
@@ -3318,7 +3328,7 @@ pub async fn get_dispatch_recommendations(
           AND NOT EXISTS (
               SELECT 1 FROM dispatch_trips dt
               WHERE dt.driver_id = u.id
-                AND dt.status <> 'CANCELLED'
+                AND dt.status NOT IN ('CANCELLED', 'NOT_EXECUTED')
                 AND ($3::uuid IS NULL OR dt.id <> $3)
                 AND dt.scheduled_start < $2 AND dt.scheduled_end > $1
           )
@@ -3375,7 +3385,7 @@ pub async fn get_dispatch_recommendations(
                 dispatch_color_status AS color_status
             FROM dispatch_trips
             WHERE vehicle_id = $1
-              AND status <> 'CANCELLED'
+              AND status NOT IN ('CANCELLED', 'NOT_EXECUTED')
               AND ($4::uuid IS NULL OR id <> $4)
               AND scheduled_end > $2 AND scheduled_start < $3
             UNION ALL

@@ -77,6 +77,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tracing::warn!("S3 startup bucket check warning: {:?}", e);
     }
     services::hazard_sync::spawn_background_hazard_sync(app_state.clone());
+    services::daily_reconcile::spawn_background_daily_reconcile(app_state.clone());
 
     let extra_origins: Vec<String> = std::env::var("CORS_ALLOWED_ORIGINS")
         .unwrap_or_default()
@@ -293,6 +294,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             patch(handlers::masters::toggle_branch_status),
         )
         .route("/masters/email-logs", get(handlers::masters::list_email_logs))
+        .route(
+            "/masters/housekeeping",
+            get(services::daily_reconcile::get_housekeeping_overview)
+                .put(services::daily_reconcile::update_housekeeping_settings),
+        )
+        .route(
+            "/masters/housekeeping/run",
+            post(services::daily_reconcile::trigger_housekeeping_now),
+        )
         // Google-Calendar Dispatch, Recurrence, Backup Swap & Sequential Shared Pool Slots
         .route("/dispatch/calendar", get(handlers::dispatch::get_calendar))
         .route(
